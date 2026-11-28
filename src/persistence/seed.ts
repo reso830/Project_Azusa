@@ -1,5 +1,5 @@
 import Holidays from 'date-holidays';
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../domain/audit/actor';
 import { getServerTodayIsoDate } from '../domain/calendar/iso-week';
@@ -11,7 +11,7 @@ import { defaultLocations } from '../domain/organization/default-locations';
 import { absenceTypes, holidays, locations } from './schema';
 
 type SeedOptions = { actor?: string; today?: string };
-type HolidayWriter = Pick<PgliteDatabase, 'insert' | 'update' | 'delete'>;
+type HolidayWriter = Pick<PgliteDatabase, 'execute' | 'update' | 'delete'>;
 type Location = typeof locations.$inferSelect;
 
 const initialAbsenceTypes = [
@@ -79,7 +79,23 @@ async function insertLibraryHolidays(
       ];
     }),
   );
-  if (rows.length) await db.insert(holidays).values(rows).onConflictDoNothing();
+  if (!rows.length) return;
+
+  // Baseline migration folders also run this seeder. Use the F002 column set.
+  await db.execute(sql`
+    INSERT INTO ${holidays}
+      (id, location_id, date, name, source, confirmed, created_by, updated_by)
+    VALUES ${sql.join(
+      rows.map(
+        (
+          row,
+        ) => sql`(${crypto.randomUUID()}, ${row.locationId}, ${row.date}, ${row.name},
+          ${row.source}, ${row.confirmed}, ${row.createdBy}, ${row.updatedBy})`,
+      ),
+      sql`, `,
+    )}
+    ON CONFLICT DO NOTHING
+  `);
 }
 
 // Use the caller's transaction so the rows and seed tracking are committed together.

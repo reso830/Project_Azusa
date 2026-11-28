@@ -148,6 +148,10 @@ it('upgrades all F003 rows and normalizes only stale workday settings', async ()
     await runMigrations({ db, dbDir, today });
     expect(await snapshotRows(client, legacyTables)).toEqual({
       ...before,
+      holidays: before.holidays!.map((holiday) => ({
+        ...holiday,
+        overrides_library_key: null,
+      })),
       teams: before.teams!.map((team) => ({
         ...team,
         hours_per_day:
