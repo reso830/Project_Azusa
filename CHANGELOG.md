@@ -4,6 +4,8 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 
 ## [0.5.0] - 2026-11-30
 
+The operator accepted F005 on 2026-12-01 at PR #8 head `059a633`. See the [Phase 07 verification record](specs/005-team-calendar-availability/tasks.md).
+
 ### Added
 
 - F005 Team Calendar at `/calendar` shows Sprint availability and development hours, and supports dated absences, planned overtime, ceremonies, meetings, and milestones.

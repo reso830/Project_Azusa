@@ -13,13 +13,13 @@ The roadmap contains **5 milestones and 19 features**. Feature checkboxes should
 
 ## Roadmap at a glance
 
-- [ ] **M0 — Foundations** (F001–F005)
+- [x] **M0 — Foundations** (F001–F005)
 - [ ] **M1 — Team PI Planning** (F006–F012)
 - [ ] **M2 — Sprint Execution** (F013–F015)
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 4 / 19 features implemented and accepted (F001–F004). Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, and F004 on 2026-11-27. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), and [F004](../specs/004-capacity-engine-planner/tasks.md) verification records. F005–F019 remain planned.
+**Progress:** 5 / 19 features implemented and accepted (F001–F005), completing M0 — Foundations. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, and F005 on 2026-12-01. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), and [F005](../specs/005-team-calendar-availability/tasks.md) verification records. F006–F019 remain planned.
 
 ---
 
@@ -49,7 +49,7 @@ The roadmap contains **5 milestones and 19 features**. Feature checkboxes should
   - Use golden tests and one canonical seed dataset. Preserve the 8-hour workday rule and do not introduce a separate focus factor.
   - Dependencies: F002, F003. Calendar data may initially be supplied through seed/test records; F005 provides the full calendar experience.
 
-- [ ] **F005 — Team Calendar & Availability**
+- [x] **F005 — Team Calendar & Availability**
   - Team Calendar as the single source of truth for dated leave/absence and calendar-driven capacity: Days off / Dev hours views, local holidays, absences, ceremonies entered per Sprint with dates, meetings with attendees, Team milestones, and planned overtime. Include per-member/day and Team totals, commitment status and vs-PI/vs-Sprint comparisons where applicable.
   - Calendar configuration and editing are owned by this feature; there is no separate Settings feature.
   - Dependencies: F002, F004.
