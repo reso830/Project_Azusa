@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.5.0 includes F001 foundations, F002 organization and cadence, F003 work categories and allocation, F004 capacity engine and planner, and F005 Team Calendar and availability. Start here, then read the current feature's task slice. F006–F019 entries identify future ownership.
+Azusa 0.5.1 includes F001 foundations, F002 organization and cadence, F003 work categories and allocation, F004 capacity engine and planner, and F005 Team Calendar and availability. Start here, then read the current feature's task slice. F006–F019 entries identify future ownership.
 
 ## Entry points and boundaries
 

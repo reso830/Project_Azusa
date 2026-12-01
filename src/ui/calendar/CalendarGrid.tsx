@@ -181,13 +181,14 @@ export function CalendarGrid({
   const weight = (isWeekend: boolean) =>
     (availableWidth * (isWeekend ? 0.55 : 1)) / units;
   const todayIndex = days.findIndex(({ isToday }) => isToday);
+  const weeks: ((typeof isoWeeks)[number] & { current: boolean })[] = [];
   let weekStart = 0;
-  const weeks = isoWeeks.map((week) => {
+  for (const week of isoWeeks) {
     const current =
       todayIndex >= weekStart && todayIndex < weekStart + week.span;
+    weeks.push({ ...week, current });
     weekStart += week.span;
-    return { ...week, current };
-  });
+  }
   const catalog = new Map(view.absenceTypes.map((type) => [type.id, type]));
   const overheadTitle = (hours: number, clamped: boolean) =>
     `${hours} h post-FTE overhead. ${clamped ? 'Capacity was clamped to zero before overtime. ' : ''}${sprintEquation}`;

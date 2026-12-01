@@ -94,6 +94,7 @@ export function TeamCalendarWorkspace() {
   useEffect(() => {
     if (!linked) {
       linkEntry.current = undefined;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Allow the same deep link to be used after the router clears it.
       if (!raw && dismissed) setDismissed('');
       return;
     }

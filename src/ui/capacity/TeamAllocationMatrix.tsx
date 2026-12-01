@@ -47,16 +47,20 @@ export function CapacityColumnWidths({
   }, []);
   const weight = ids.length + (expanded && ids.includes(expanded) ? 1.8 : 0);
   const available = Math.max(viewportWidth, minWidth) - 300;
+  const widths: number[] = [];
   let units = 0;
+  for (const id of ids) {
+    const left = Math.round((available * units) / weight);
+    units += id === expanded ? 2.8 : 1;
+    const right = Math.round((available * units) / weight);
+    widths.push(right - left);
+  }
   return (
     <colgroup ref={group}>
       <col style={{ width: 300 }} />
-      {ids.map((id) => {
-        const left = Math.round((available * units) / weight);
-        units += id === expanded ? 2.8 : 1;
-        const right = Math.round((available * units) / weight);
-        return <col key={id} style={{ width: right - left }} />;
-      })}
+      {ids.map((id, index) => (
+        <col key={id} style={{ width: widths[index] }} />
+      ))}
     </colgroup>
   );
 }
