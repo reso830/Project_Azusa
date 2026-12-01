@@ -45,6 +45,7 @@ async function main() {
     [
       require.resolve('next/dist/bin/next'),
       'dev',
+      '--webpack',
       '--hostname',
       '127.0.0.1',
       '--port',
