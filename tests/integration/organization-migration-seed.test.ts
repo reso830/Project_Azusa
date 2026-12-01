@@ -199,10 +199,32 @@ it('preserves edits and overrides, including after jurisdiction change and rollo
         overrides.some((override) => override.date === row.date),
       ),
     ).toHaveLength(2);
+    await db
+      .update(schema.absenceTypes)
+      .set({ color: '#4A7FD4' })
+      .where(eq(schema.absenceTypes.code, 'AL'));
+    await db
+      .update(schema.absenceTypes)
+      .set({ color: '#123456' })
+      .where(eq(schema.absenceTypes.code, 'SL'));
     await seedReferenceData(db, { today });
     expect(await holidayRows()).toEqual(original);
     expect(await db.select().from(schema.locations)).toHaveLength(6);
-    expect(await db.select().from(schema.absenceTypes)).toHaveLength(6);
+    expect(
+      Object.fromEntries(
+        (await db.select().from(schema.absenceTypes)).map(({ code, color }) => [
+          code,
+          color,
+        ]),
+      ),
+    ).toEqual({
+      AL: '#C00000',
+      SL: '#123456',
+      HD: '#BF9000',
+      WFH: '#7030A0',
+      BT: '#C4398D',
+      ON_SITE: '#EAE6DF',
+    });
     expect(
       (
         await db

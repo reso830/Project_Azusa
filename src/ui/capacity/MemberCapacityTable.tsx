@@ -7,6 +7,7 @@ import type {
 } from '../../domain/capacity/types';
 import {
   capacityNumber,
+  capacityWarnings,
   ForecastBreakdown,
   MemberBreakdown,
 } from './BreakdownPopover';
@@ -17,6 +18,38 @@ import {
   capacityTableWidth,
 } from './TeamAllocationMatrix';
 import styles from './capacity.module.css';
+
+const shortWarningMarkers = {
+  over_deducted: '⚠',
+  events_exceed_day: '⚠D',
+  events_exceed_sprint: '⚠S',
+};
+const warningMarkers = {
+  over_deducted: 'Over-deducted',
+  events_exceed_day: 'Day events',
+  events_exceed_sprint: 'Sprint events',
+};
+
+function CellWarningMarkers({
+  warnings,
+  compact,
+}: {
+  warnings: MemberIterationBreakdown['warnings'];
+  compact?: boolean;
+}) {
+  return warnings.map((code) => (
+    <span
+      key={code}
+      className={styles.holiday}
+      data-warning={code}
+      role="img"
+      aria-label={capacityWarnings[code].label}
+      title={capacityWarnings[code].label}
+    >
+      {compact ? shortWarningMarkers[code] : warningMarkers[code]}
+    </span>
+  ));
+}
 
 function CellMarkers({ cell }: { cell: MemberIterationBreakdown }) {
   return (
@@ -34,9 +67,7 @@ function CellMarkers({ cell }: { cell: MemberIterationBreakdown }) {
           {cell.hasEstimatedHoliday ? ' est.' : ''}
         </span>
       )}
-      {cell.hasOverDeductedWarning && (
-        <span className={styles.holiday}>Over-deducted</span>
-      )}
+      <CellWarningMarkers warnings={cell.warnings} />
     </>
   );
 }
@@ -541,17 +572,12 @@ export function MemberCapacityTable({
                                 </strong>
                               }
                             />
-                            {cell.hasOverDeductedWarning && (
-                              <span
-                                className={styles.holiday}
-                                title="Over-deducted"
-                                role="img"
-                                aria-label="Over-deducted"
-                              >
-                                {' '}
-                                ⚠
-                              </span>
-                            )}
+                            <div className={styles.markers}>
+                              <CellWarningMarkers
+                                warnings={cell.warnings}
+                                compact
+                              />
+                            </div>
                           </div>
                         </div>
                       ) : (

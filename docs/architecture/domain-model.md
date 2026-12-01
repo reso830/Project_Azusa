@@ -2,7 +2,7 @@
 
 **Baseline:** Data Model v0.6 (2026-11-20), Roadmap v0.2, and Constitution Principle III. The source is `azusa-handoff/docs/azusa-data-model.md` inside the [v2 handoff](../handoffs/azusa-handoff-v2.zip), with its work-item and Sprint-planning decisions. This document carries that blueprint into the repository; it is not a finalized physical schema.
 
-**Implementation status** — F001 provides infrastructure metadata. F002 implements ART, Team, Member, dated Team assignments, PI, Iteration, Location, Holiday, Absence Type, and Absence persistence. Team Iteration schedules are derived. F003 implements ART-owned Categories and TeamCategoryAllocation overrides. These configuration screens live in `/organization`. F004 implements the Capacity Engine, Team-scoped OverheadDeduction (called OverheadReserve in v0.6), TeamPiVelocityOverride, and the planner at `/capacity`. F005–F019 capabilities remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
+**Implementation status** — F001 provides infrastructure metadata. F002 implements ART, Team, Member, dated Team assignments, PI, Iteration, Location, Holiday, Absence Type, and Absence persistence. Team Iteration schedules are derived. F003 implements ART-owned Categories and TeamCategoryAllocation overrides. These configuration screens live in `/organization`. F004 implements the Capacity Engine, Team-scoped OverheadDeduction (called OverheadReserve in v0.6), TeamPiVelocityOverride, and the planner at `/capacity`. F005 implements dated availability and events in `/calendar` and operational holiday management. M0 completion awaits F005 operator acceptance. F006–F019 capabilities remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
 
 ## Ownership and planning scope
 
@@ -24,10 +24,11 @@
 | Iteration / Sprint    | PI, custom name, scheduled dates, development/IP kind. Admin/RTE configures count, dates, and 2/3/4-week lengths. YYWW naming is optional and based on ISO ending week. Sample dates/counts are illustrative.                                              |
 | Team Sprint schedule  | Team/iteration scheduled dates or relative working-day offset; stagger does not create a new ART iteration identity.                                                                                                                                       |
 | Location / Holiday    | Country/subdivision, IANA zone, calendar source; dated holiday portion/source/confirmation with library seed and company/manual overrides. Member location controls local holidays.                                                                        |
-| Absence / AbsenceType | Member/date/portion/type/planned/active-or-cancelled, `affects_capacity`, optional `extra_hours`. Leave/sick deduct; WFH/business trip are attendance-only; planned overtime adds hours. Reserved leave still uses a placeholder date that can later move. |
-| SprintCeremony        | Team/iteration/date/name/duration, entered per Sprint with dates, not a fixed-day template. Whole Team attends; calendar cells and date tint reflect it.                                                                                                   |
+| Absence / AbsenceType | Member/date/portion/type/planned/active-or-cancelled, `affects_capacity`, optional note. The catalog governs capacity impact. Legacy `extra_hours` is unused. Reserved leave still uses a placeholder date that can later move. |
+| SprintCeremony        | Team/Sprint, name, and clock-time duration. A Sprint has at most one recurring Daily stand-up. Other ceremonies have a date. Assigned Members attend.                                                                                                   |
 | Meeting               | Team/date/name/duration with whole-Team or named attendees; deduct only each attendee's time that day.                                                                                                                                                     |
-| Milestone             | Team/date/name, generic type, no capacity effect. `scope=team` now; `train` reserved for ART board. SM/PO enters it on the calendar; milestone red takes precedence over ceremony tint.                                                                    |
+| PlannedOvertime | One record per Member and date. Stores integer minutes in 15-minute steps. It contributes after FTE and deductions when the date is in the assigned Sprint calendar window. |
+| Milestone             | Team/date/name and `scope=team`. Milestones have zero capacity effect and take precedence over ceremony tint. ART milestones belong to a later feature.                                                                    |
 
 ## Capacity and work allocation
 
@@ -49,13 +50,17 @@ For each capacity-contributing Member `m` and Team Sprint `i`, Team-scheduled we
 ```text
 available_minutes(m,i) = assigned Team-scheduled working time after holidays and absences
 pre_fte_minutes(m,i) = max(0, available_minutes(m,i) - overhead_minutes(m,i))
-dev_days_raw(m,i) = pre_fte_minutes(m,i) * fte_factor(m) / workday_minutes
+post_fte_minutes(m,i) = pre_fte_minutes(m,i) * fte_factor(m)
+dev_minutes_raw(m,i) = max(0, post_fte_minutes(m,i) - effective_event_minutes(m,i)) + overtime_minutes(m,i)
+dev_days_raw(m,i) = dev_minutes_raw(m,i) / workday_minutes
 team_dev_days_raw(i) = sum(dev_days_raw(m,i)) for eligible Members
 velocity(i) = Sprint override ?? Team/PI override ?? rolling normalized velocity ?? Team seed
 forecast_sp_display(i) = round(team_dev_days_raw(i) * velocity(i))
 ```
 
-The rolling velocity uses the **ratio of sums** of completed development SP to actual development days over up to four completed Sprints, including IP. F004 exposes the Team/PI override and Team seed. F013 and F015 own Sprint overrides and completed-history inputs respectively. PI forecasts sum displayed Sprint SP, and whole-SP category budgets use largest-remainder allocation per Sprint. Team deduction mode supports prorated fixed days or one-off percent of available time. Both persist fixed pre-FTE hours. F005 owns deductions for ceremonies and meetings and additions for planned overtime. See [ADR 0004](decisions/0004-capacity-engine-and-planner.md).
+Effective event minutes sum applicable ceremony and attended meeting minutes on assigned working dates, capped at each date's available minutes after FTE scaling. A full-day holiday or absence leaves no daily capacity for event deductions. The Sprint result clamps after event deductions and then adds overtime for eligible assigned dates, including weekends in the calendar window. The calendar reconciles pre-FTE overhead as a separate Sprint-level column expressed after FTE scaling. See [ADR 0005](decisions/0005-team-calendar-and-availability.md).
+
+The rolling velocity uses the **ratio of sums** of completed development SP to actual development days over up to four completed Sprints, including IP. F004 exposes the Team/PI override and Team seed. F013 and F015 own Sprint overrides and completed-history inputs respectively. PI forecasts sum displayed Sprint SP, and whole-SP category budgets use largest-remainder allocation per Sprint. Team deduction mode supports prorated fixed days or one-off percent of available time. Both persist fixed pre-FTE hours. See [ADR 0004](decisions/0004-capacity-engine-and-planner.md).
 
 Future planned SP includes committed and Stretch slice SP and buffer SP. Load divides planned SP by the applicable displayed forecast or budget. The on-target range is 85–115%.
 

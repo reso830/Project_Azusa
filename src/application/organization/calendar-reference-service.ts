@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lt, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, or } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
 import { getServerTodayIsoDate } from '../../domain/calendar/iso-week';
@@ -18,6 +18,7 @@ import {
   absences,
   absenceTypes,
   holidays,
+  holidaySuppressions,
   locations,
   members,
 } from '../../persistence/schema';
@@ -26,6 +27,10 @@ import {
   seedLocationHolidays,
   supportsHolidaySubdivision,
 } from '../../persistence/seed';
+import {
+  holidayWindow,
+  readHolidaySuppressionKeys,
+} from '../calendar/holiday-management-service';
 import {
   ConflictError,
   type OrganizationOptions,
@@ -56,10 +61,11 @@ function validateSubdivision(
 function holidayYear(year?: number) {
   return year === undefined
     ? undefined
-    : and(
-        gte(holidays.date, `${year}-01-01`),
-        lt(holidays.date, `${year + 1}-01-01`),
-      );
+    : holidayWindow(`${year}-01-01`, `${year}-12-31`);
+}
+
+function isInHolidayYear(date: string, year?: number) {
+  return year === undefined || date.startsWith(`${year}-`);
 }
 
 async function getLocation(db: PgliteDatabase, id: string) {
@@ -91,6 +97,8 @@ export async function listLocations(
         id: holidays.id,
         date: holidays.date,
         source: holidays.source,
+        name: holidays.name,
+        overridesLibraryKey: holidays.overridesLibraryKey,
         locationId: holidays.locationId,
       })
       .from(holidays)
@@ -103,8 +111,18 @@ export async function listLocations(
           holidayYear(year),
         ),
       );
+    const suppressions = await readHolidaySuppressionKeys(
+      tx,
+      rows.map(({ location }) => location.id),
+      year === undefined ? undefined : `${year}-01-01`,
+      year === undefined ? undefined : `${year}-12-31`,
+    );
     const counts = new Map<string, number>();
-    for (const holiday of resolveEffectiveLocationHolidays(holidayRows)) {
+    for (const holiday of resolveEffectiveLocationHolidays(
+      holidayRows,
+      suppressions,
+    )) {
+      if (!isInHolidayYear(holiday.date, year)) continue;
       counts.set(holiday.locationId, (counts.get(holiday.locationId) ?? 0) + 1);
     }
     return rows.map(({ location, memberCount }) => ({
@@ -198,12 +216,20 @@ export async function deleteLocation(db: PgliteDatabase, locationId: string) {
   const { id } = validate(IdPathSchema, { id: locationId });
   return writeOrganization(
     db,
-    async (tx) =>
-      requireRecord(
+    async (tx) => {
+      if (
+        await tx.$count(
+          holidaySuppressions,
+          eq(holidaySuppressions.locationId, id),
+        )
+      )
+        throw new ConflictError('This Location has holiday suppressions.');
+      return requireRecord(
         await tx.delete(locations).where(eq(locations.id, id)).returning(),
         'Location',
-      ),
-    'This Location is referenced by Members or Holidays.',
+      );
+    },
+    'This Location is referenced by Members, Holidays, or holiday suppressions.',
   );
 }
 
@@ -220,10 +246,18 @@ export async function listLocationHolidays(
       .from(holidays)
       .where(and(eq(holidays.locationId, id), holidayYear(year)))
       .orderBy(asc(holidays.date), asc(holidays.name), asc(holidays.id));
-    const effectiveIds = new Set(
-      resolveEffectiveLocationHolidays(rows).map((row) => row.id),
+    const suppressions = await readHolidaySuppressionKeys(
+      tx,
+      [id],
+      year === undefined ? undefined : `${year}-01-01`,
+      year === undefined ? undefined : `${year}-12-31`,
     );
-    return rows.map((row) => ({ ...row, effective: effectiveIds.has(row.id) }));
+    const effectiveIds = new Set(
+      resolveEffectiveLocationHolidays(rows, suppressions).map(({ id }) => id),
+    );
+    return rows
+      .filter(({ date }) => isInHolidayYear(date, year))
+      .map((row) => ({ ...row, effective: effectiveIds.has(row.id) }));
   });
 }
 

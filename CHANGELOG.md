@@ -2,6 +2,20 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.5.0] - 2026-11-30
+
+The operator accepted F005 on 2026-12-01 at PR #8 head `059a633`. See the [Phase 07 verification record](specs/005-team-calendar-availability/tasks.md).
+
+### Added
+
+- F005 Team Calendar at `/calendar` shows Sprint availability and development hours, and supports dated absences, planned overtime, ceremonies, meetings, and milestones.
+- Provisional Holiday Management at `/calendar/holidays` shows the selected ART's Locations and overlapping PIs, and supports company holidays, public holiday refresh, overrides, and suppressions. Holiday records are shared by Location.
+
+### Changed
+
+- Team Calendar and Capacity Planner use the same capacity calculations. Ceremonies and attended meetings deduct clock time after FTE scaling, and planned overtime adds clock time after deductions. With no ceremonies, meetings, or planned overtime, `/capacity` numbers are unchanged at upgrade. Logging applicable ceremonies or meetings reduces development capacity and can lower forecast SP.
+- Migration `0004_team_calendar_availability.sql` adds calendar tables and holiday override links. Planned overtime uses integer minutes in its own table. `absences.extra_hours` is deprecated and legacy values are preserved.
+
 ## [0.4.0] - 2026-11-27
 
 The operator accepted F004 on 2026-11-27 at PR #7 head `79d9472`. See the [Phase 07 verification record](specs/004-capacity-engine-planner/tasks.md).

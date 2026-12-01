@@ -1,9 +1,10 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQLWrapper } from 'drizzle-orm';
 import {
   boolean,
   check,
   doublePrecision,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -11,7 +12,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { auditColumns } from './common';
-import { members } from './organization';
+import { iterations, members, teams } from './organization';
 
 export const locations = pgTable(
   'locations',
@@ -72,6 +73,7 @@ export const holidays = pgTable(
       .notNull()
       .default('library'),
     confirmed: boolean('confirmed').notNull().default(true),
+    overridesLibraryKey: text('overrides_library_key'),
   },
   (t) => [
     check(
@@ -88,6 +90,13 @@ export const holidays = pgTable(
       .on(t.locationId, t.date, t.name)
       .where(sql`${t.source} = 'library'`),
     index('holidays_location_date_idx').on(t.locationId, t.date),
+    check(
+      'holidays_override_key_valid',
+      sql`${t.overridesLibraryKey} is null or (${t.source} = 'manual' and length(trim(${t.overridesLibraryKey})) > 0)`,
+    ),
+    uniqueIndex('holidays_manual_override_key_unique')
+      .on(t.locationId, t.overridesLibraryKey)
+      .where(sql`${t.overridesLibraryKey} is not null`),
   ],
 );
 
@@ -141,5 +150,156 @@ export const absences = pgTable(
       sql`${t.extraHours} is null or ${t.extraHours} >= 0`,
     ),
     index('absences_member_date_idx').on(t.memberId, t.date),
+  ],
+);
+
+const isoDatePattern = (column: SQLWrapper) =>
+  sql`${column} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`;
+
+const nonblank = (column: SQLWrapper) => sql`length(trim(${column})) > 0`;
+
+const quarterHourDuration = (column: SQLWrapper) =>
+  sql`${column} > 0 and ${column} <= 1440 and ${column} % 15 = 0`;
+
+export const holidaySuppressions = pgTable(
+  'holiday_suppressions',
+  {
+    ...auditColumns(),
+    locationId: text('location_id')
+      .notNull()
+      .references(() => locations.id, { onDelete: 'restrict' }),
+    librarySourceKey: text('library_source_key').notNull(),
+    originalDate: text('original_date').notNull(),
+    originalName: text('original_name').notNull(),
+  },
+  (t) => [
+    check('holiday_suppressions_key_nonempty', nonblank(t.librarySourceKey)),
+    check('holiday_suppressions_date_valid', isoDatePattern(t.originalDate)),
+    check('holiday_suppressions_name_nonempty', nonblank(t.originalName)),
+    uniqueIndex('holiday_suppressions_location_key_unique').on(
+      t.locationId,
+      t.librarySourceKey,
+    ),
+    index('holiday_suppressions_location_date_idx').on(
+      t.locationId,
+      t.originalDate,
+    ),
+  ],
+);
+
+export const plannedOvertime = pgTable(
+  'planned_overtime',
+  {
+    ...auditColumns(),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'restrict' }),
+    date: text('date').notNull(),
+    durationMinutes: integer('duration_minutes').notNull(),
+    note: text('note'),
+  },
+  (t) => [
+    check('planned_overtime_date_valid', isoDatePattern(t.date)),
+    check(
+      'planned_overtime_duration_valid',
+      quarterHourDuration(t.durationMinutes),
+    ),
+    uniqueIndex('planned_overtime_member_date_unique').on(t.memberId, t.date),
+  ],
+);
+
+export const sprintCeremonies = pgTable(
+  'sprint_ceremonies',
+  {
+    ...auditColumns(),
+    teamId: text('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'restrict' }),
+    iterationId: text('iteration_id')
+      .notNull()
+      .references(() => iterations.id, { onDelete: 'restrict' }),
+    isRecurringDaily: boolean('is_recurring_daily').notNull().default(false),
+    date: text('date'),
+    name: text('name').notNull(),
+    durationMinutes: integer('duration_minutes').notNull(),
+  },
+  (t) => [
+    check(
+      'sprint_ceremonies_date_valid',
+      sql`(${t.isRecurringDaily} and ${t.date} is null)
+        or (not ${t.isRecurringDaily} and ${t.date} is not null and ${isoDatePattern(t.date)})`,
+    ),
+    check('sprint_ceremonies_name_nonempty', nonblank(t.name)),
+    check(
+      'sprint_ceremonies_duration_valid',
+      quarterHourDuration(t.durationMinutes),
+    ),
+    uniqueIndex('sprint_ceremonies_daily_unique')
+      .on(t.teamId, t.iterationId)
+      .where(sql`${t.isRecurringDaily} = true`),
+    index('sprint_ceremonies_team_iter_idx').on(
+      t.teamId,
+      t.iterationId,
+      t.date,
+    ),
+    index('sprint_ceremonies_iteration_idx').on(t.iterationId),
+  ],
+);
+
+export const meetings = pgTable(
+  'meetings',
+  {
+    ...auditColumns(),
+    teamId: text('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'restrict' }),
+    date: text('date').notNull(),
+    name: text('name').notNull(),
+    durationMinutes: integer('duration_minutes').notNull(),
+    wholeTeam: boolean('whole_team').notNull().default(true),
+  },
+  (t) => [
+    check('meetings_date_valid', isoDatePattern(t.date)),
+    check('meetings_name_nonempty', nonblank(t.name)),
+    check('meetings_duration_valid', quarterHourDuration(t.durationMinutes)),
+    index('meetings_team_date_idx').on(t.teamId, t.date),
+  ],
+);
+
+export const meetingAttendees = pgTable(
+  'meeting_attendees',
+  {
+    ...auditColumns(),
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'restrict' }),
+  },
+  (t) => [
+    uniqueIndex('meeting_attendees_unique').on(t.meetingId, t.memberId),
+    index('meeting_attendees_member_idx').on(t.memberId),
+  ],
+);
+
+export const milestones = pgTable(
+  'milestones',
+  {
+    ...auditColumns(),
+    teamId: text('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'restrict' }),
+    date: text('date').notNull(),
+    name: text('name').notNull(),
+    scope: text('scope', { enum: ['team'] })
+      .notNull()
+      .default('team'),
+  },
+  (t) => [
+    check('milestones_date_valid', isoDatePattern(t.date)),
+    check('milestones_name_nonempty', nonblank(t.name)),
+    check('milestones_scope_valid', sql`${t.scope} in ('team')`),
+    index('milestones_team_date_idx').on(t.teamId, t.date),
   ],
 );

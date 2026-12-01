@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { calculateLoad } from '@/domain/capacity/load';
 import {
   calculateTeamPiCapacity,
+  calculateTeamSprintCalendarCapacity,
   computeBulkOverheadDeductionHours,
   getWorkdayMinutes,
   snapToQuarterHour,
@@ -518,4 +519,401 @@ it('breaks exact budget ties by category order then ID and suppresses invalid sp
     calculateSprintCategoryBudgets(2, 2.1, { ...allocation, isValid: false }),
   ).toBeNull();
   expect(calculateSprintCategoryBudgets(null, null, allocation)).toBeNull();
+});
+
+it('applies clock-time events and weekend overtime after FTE in both capacity views', () => {
+  const source = capacityGoldenFixture();
+  const iteration = source.iterations[0]!;
+  const member = { ...source.members[0]!, fteFactor: 0.5 };
+  const input: CapacityEngineInput = {
+    ...source,
+    iterations: [iteration],
+    members: [member],
+    assignments: [
+      {
+        memberId: member.memberId,
+        teamId: source.team.id,
+        startDate: iteration.startDate,
+        endDate: null,
+      },
+    ],
+    holidays: [],
+    absences: [],
+    overheadDeductions: [],
+    ceremonies: [
+      {
+        teamId: source.team.id,
+        iterationId: iteration.id,
+        date: iteration.startDate,
+        isRecurringDaily: false,
+        durationMinutes: 120,
+      },
+      {
+        teamId: source.team.id,
+        iterationId: iteration.id,
+        date: null,
+        isRecurringDaily: true,
+        durationMinutes: 15,
+      },
+    ],
+    meetings: [
+      {
+        teamId: source.team.id,
+        date: iteration.startDate,
+        durationMinutes: 60,
+        wholeTeam: false,
+        attendeeMemberIds: [member.memberId],
+      },
+    ],
+    plannedOvertime: [
+      { memberId: member.memberId, date: '2027-01-17', durationMinutes: 120 },
+    ],
+  };
+  const calendar = calculateTeamSprintCalendarCapacity(input, iteration.id);
+  expect(calendar.members[0]?.dailyCells[0]?.devHours).toBe(0.75);
+  expect(
+    calendar.members[0]?.dailyCells.find(({ date }) => date === '2027-01-17')
+      ?.devHours,
+  ).toBe(2);
+  expect(calendar.teamSprintDevHours).toBe(
+    calculateTeamPiCapacity(input).iterations[0]?.teamDevHours,
+  );
+});
+
+function calendarFixture() {
+  const source = capacityGoldenFixture();
+  const [first, second] = source.iterations;
+  const member = { ...source.members[0]!, fteFactor: 0.5 };
+  const input: CapacityEngineInput = {
+    ...source,
+    iterations: [first!, second!],
+    members: [member],
+    assignments: [
+      {
+        memberId: member.memberId,
+        teamId: source.team.id,
+        startDate: first!.startDate,
+        endDate: null,
+      },
+    ],
+    holidays: [],
+    absences: [],
+    overheadDeductions: [],
+  };
+  return { input, first: first!, second: second!, member };
+}
+
+it('clamps daily and Sprint events independently and excludes non-dev roles', () => {
+  const { input, first, member } = calendarFixture();
+  const sm = { ...member, memberId: 'sm', role: 'SM' as const };
+  const teammate = { ...member, memberId: 'teammate' };
+  const date = first.startDate;
+  const calendarInput: CapacityEngineInput = {
+    ...input,
+    members: [member, sm, teammate],
+    assignments: [member, sm, teammate].map(({ memberId }) => ({
+      ...input.assignments[0]!,
+      memberId,
+    })),
+    absences: [
+      {
+        id: 'half',
+        memberId: member.memberId,
+        date,
+        name: 'Half day',
+        portion: 'am',
+        status: 'active',
+        affectsCapacity: true,
+      },
+    ],
+    overheadDeductions: [
+      {
+        teamId: input.team.id,
+        iterationId: first.id,
+        memberId: member.memberId,
+        categoryId: 'overhead',
+        deductedHours: 75.5,
+        source: 'pi_plan',
+      },
+    ],
+    meetings: [
+      {
+        teamId: input.team.id,
+        date,
+        durationMinutes: 180,
+        wholeTeam: false,
+        attendeeMemberIds: [member.memberId],
+      },
+    ],
+  };
+  const result = calculateTeamSprintCalendarCapacity(calendarInput, first.id);
+  expect(result.members[0]).toMatchObject({
+    warnings: ['events_exceed_day', 'events_exceed_sprint'],
+    sprintOverheadHours: 75.5,
+    sprintOverheadPostFteHours: 37.75,
+    sprintDevHours: 0,
+  });
+  expect(result.members[0]?.dailyCells[0]).toMatchObject({
+    devHours: 0,
+    warnings: ['events_exceed_day'],
+  });
+  expect(result.members[1]).toMatchObject({
+    sprintDevHours: null,
+    contributesToDevCapacity: false,
+  });
+  expect(result.members[1]?.dailyCells[0]?.devHours).toBeNull();
+  expect(result.members[2]?.dailyCells[0]?.devHours).toBe(4);
+  expect(result).toMatchObject({
+    teamSprintOverheadHours: 75.5,
+    teamSprintOverheadPostFteHours: 37.75,
+    teamHasClampedMember: true,
+    teamSprintDevHours: 40,
+  });
+  expect(
+    calculateTeamPiCapacity(calendarInput).iterations[0]?.teamDevHours,
+  ).toBe(result.teamSprintDevHours);
+});
+
+it('deduplicates weighted holidays and protects overtime on full holidays and leave', () => {
+  const { input, first, member } = calendarFixture();
+  const date = first.startDate;
+  const next = '2027-01-05';
+  const holiday = {
+    locationId: member.location.id,
+    date,
+    name: 'Holiday',
+    confirmed: false,
+  };
+  const calendarInput: CapacityEngineInput = {
+    ...input,
+    holidays: [
+      { ...holiday, id: 'a', source: 'company', portion: 'full' },
+      { ...holiday, id: 'b', source: 'manual', portion: 'half' },
+    ],
+    absences: [
+      {
+        id: 'leave',
+        memberId: member.memberId,
+        date: next,
+        name: 'Annual leave',
+        portion: 'full',
+        status: 'active',
+        affectsCapacity: true,
+      },
+    ],
+    ceremonies: [
+      {
+        teamId: input.team.id,
+        iterationId: first.id,
+        date: null,
+        isRecurringDaily: true,
+        durationMinutes: 15,
+      },
+    ],
+    plannedOvertime: [date, next].map((date) => ({
+      date,
+      memberId: member.memberId,
+      durationMinutes: 90,
+    })),
+  };
+  const calendar = calculateTeamSprintCalendarCapacity(calendarInput, first.id);
+  const breakdown =
+    calculateTeamPiCapacity(calendarInput).members[0]!.cells[0]!;
+  expect(calendar.holidays.map(({ devDaysLost }) => devDaysLost)).toEqual([
+    0.5, 0,
+  ]);
+  expect(calendar.holidays[0]?.confirmed).toBe(false);
+  expect(breakdown.holidayDaysRaw * member.fteFactor).toBe(0.5);
+  expect(breakdown.calendarEventMinutes).toBe(8 * 15);
+  expect(
+    calendar.members[0]?.dailyCells.slice(0, 2).map(({ devHours }) => devHours),
+  ).toEqual([1.5, 1.5]);
+  const moved = calculateTeamSprintCalendarCapacity(
+    {
+      ...calendarInput,
+      holidays: [
+        { ...holiday, id: 'lib', source: 'library', portion: 'full' },
+        {
+          ...holiday,
+          id: 'moved',
+          date: '2027-03-15',
+          source: 'manual',
+          portion: 'full',
+          overridesLibraryKey: `${date}|holiday`,
+        },
+      ],
+    },
+    first.id,
+  );
+  expect(moved.holidays).toEqual([]);
+  expect(moved.members[0]?.dailyCells[0]?.devHours).toBe(5.25);
+});
+
+it('attributes final-Sprint trailing overtime to a weekend-starting assignment', () => {
+  const { input, second, member } = calendarFixture();
+  const date = '2027-01-31';
+  const calendarInput: CapacityEngineInput = {
+    ...input,
+    assignments: [{ ...input.assignments[0]!, startDate: date }],
+    plannedOvertime: [{ memberId: member.memberId, date, durationMinutes: 90 }],
+  };
+  const calendar = calculateTeamSprintCalendarCapacity(
+    calendarInput,
+    second.id,
+  );
+  expect(calendar.iteration.calendarEndDate).toBe(date);
+  expect(calendar.members[0]?.dailyCells.at(-1)).toMatchObject({
+    date,
+    assigned: true,
+    devHours: 1.5,
+  });
+  expect(
+    calculateTeamPiCapacity(calendarInput).iterations[1]?.teamDevHours,
+  ).toBe(1.5);
+  expect(calendar.teamSprintDevHours).toBe(1.5);
+});
+
+it('compares each Sprint with its immutable baseline, including departed Members', () => {
+  const { input, first, second, member } = calendarFixture();
+  const newMember = { ...member, memberId: 'new' };
+  const pi = {
+    committedAt: '2027-01-04',
+    byIteration: new Map([
+      [
+        first.id,
+        new Map([
+          [member.memberId, 1800],
+          ['departed', 600],
+        ]),
+      ],
+      [second.id, new Map([[member.memberId, 1200]])],
+    ]),
+  };
+  const sprint = {
+    committedAt: '2027-01-05',
+    byIteration: new Map([
+      [first.id, new Map([[member.memberId, 1500]])],
+      [second.id, new Map([[member.memberId, 2400]])],
+    ]),
+  };
+  const committed: CapacityEngineInput = {
+    ...input,
+    members: [member, newMember],
+    assignments: [
+      ...input.assignments,
+      { ...input.assignments[0]!, memberId: newMember.memberId },
+    ],
+    commitments: { pi, sprint },
+  };
+  const one = calculateTeamSprintCalendarCapacity(committed, first.id);
+  const two = calculateTeamSprintCalendarCapacity(committed, second.id);
+  expect(one).toMatchObject({ teamVsPiHours: 40, teamVsSprintHours: 55 });
+  expect(two).toMatchObject({ teamVsPiHours: 60, teamVsSprintHours: 40 });
+  expect(one.members[0]).toMatchObject({ vsPiHours: 10, vsSprintHours: 15 });
+  expect(two.members[0]).toMatchObject({ vsPiHours: 20, vsSprintHours: 0 });
+  expect(one.members[1]).toMatchObject({
+    vsPiHours: null,
+    isNewSincePiCommitment: true,
+  });
+  const missing = calculateTeamSprintCalendarCapacity(
+    {
+      ...committed,
+      commitments: {
+        pi: { ...pi, byIteration: new Map([[first.id, new Map()]]) },
+      },
+    },
+    second.id,
+  );
+  expect(missing.teamVsPiHours).toBeNull();
+  expect(missing.members[0]).toMatchObject({
+    vsPiHours: null,
+    isNewSincePiCommitment: false,
+  });
+});
+
+it('shows zero for an eligible weekend-only assignment without planned overtime', () => {
+  const { input, second } = calendarFixture();
+  const date = '2027-01-31';
+  const calendarInput: CapacityEngineInput = {
+    ...input,
+    assignments: [{ ...input.assignments[0]!, startDate: date }],
+  };
+  const calendar = calculateTeamSprintCalendarCapacity(
+    calendarInput,
+    second.id,
+  );
+  expect(calendar.members[0]).toMatchObject({
+    contributesToDevCapacity: true,
+    sprintDevHours: 0,
+    sprintDevDaysRaw: 0,
+  });
+  expect(calendar.members[0]?.dailyCells.at(-1)).toMatchObject({
+    date,
+    assigned: true,
+    devHours: 0,
+    devMinutes: 0,
+  });
+  expect(
+    calculateTeamPiCapacity(calendarInput).iterations[1]?.teamDevHours,
+  ).toBe(0);
+});
+
+it('does not warn about Sprint clamping caused only by floating-point noise', () => {
+  const { input, first, member } = calendarFixture();
+  const calendar = calculateTeamSprintCalendarCapacity(
+    {
+      ...input,
+      members: [{ ...member, fteFactor: 0.12 }],
+      ceremonies: [
+        {
+          teamId: input.team.id,
+          iterationId: first.id,
+          date: null,
+          isRecurringDaily: true,
+          durationMinutes: 60,
+        },
+      ],
+    },
+    first.id,
+  );
+  expect(calendar.members[0]).toMatchObject({
+    warnings: ['events_exceed_day'],
+    sprintDevHours: 0,
+  });
+  expect(calendar.teamHasClampedMember).toBe(false);
+});
+
+it('attributes only the effective half-day holiday when leave overlaps it', () => {
+  const { input, first, member } = calendarFixture();
+  const date = first.startDate;
+  const overlap: CapacityEngineInput = {
+    ...input,
+    holidays: [
+      {
+        id: 'half',
+        locationId: member.location.id,
+        date,
+        name: 'Half holiday',
+        portion: 'half',
+        source: 'company',
+        confirmed: true,
+      },
+    ],
+    absences: [
+      {
+        id: 'leave',
+        memberId: member.memberId,
+        date,
+        name: 'Full leave',
+        portion: 'full',
+        status: 'active',
+        affectsCapacity: true,
+      },
+    ],
+  };
+  const calendar = calculateTeamSprintCalendarCapacity(overlap, first.id);
+  const breakdown = calculateTeamPiCapacity(overlap).members[0]?.cells[0];
+  expect(calendar.holidays[0]?.devDaysLost).toBe(0.25);
+  expect(breakdown).toMatchObject({ holidayDaysRaw: 0.5, absenceDaysRaw: 0.5 });
+  expect(calendar.members[0]?.dailyCells[0]?.devHours).toBe(0);
 });

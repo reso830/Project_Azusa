@@ -15,6 +15,7 @@ const documents = [
   'docs/architecture/decisions/0002-organization-cadence-and-holiday-seeding.md',
   'docs/architecture/decisions/0003-work-categories-and-allocation.md',
   'docs/architecture/decisions/0004-capacity-engine-and-planner.md',
+  'docs/architecture/decisions/0005-team-calendar-and-availability.md',
   'docs/operations/database-and-recovery.md',
 ];
 const read = (file: string) => readFile(path.resolve(file), 'utf8');
@@ -104,7 +105,7 @@ it('retains the nineteen-feature roadmap across five milestones without acceptin
     features
       .filter(({ checked }) => checked.toLowerCase() === 'x')
       .map(({ id }) => id),
-  ).toEqual(['F001', 'F002', 'F003', 'F004']);
+  ).toEqual(['F001', 'F002', 'F003', 'F004', 'F005']);
 });
 
 it('keeps application release metadata synchronized', async () => {

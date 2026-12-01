@@ -1,0 +1,1181 @@
+.workspace {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 18px;
+  color: #1a1b22;
+}
+.titleRow,
+.toolbar,
+.commitments,
+.actions,
+.tableActions,
+.formActions,
+.inlineEdit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.titleRow {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+.titleRow h1 {
+  margin: 0 auto 0 0;
+  font: 700 28px/1.25 var(--font-heading);
+}
+.titleRow a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: #fff;
+  color: #1a1b22;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.card {
+  margin: 0;
+  min-width: 0;
+  padding: 18px;
+  border-radius: 14px;
+  background: #fff;
+}
+.toolbar {
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.toggle {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 10px;
+  background: #ececee;
+}
+.toggle button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #1a1b22;
+  font-size: 13px;
+  font-weight: 500;
+}
+.toggle button[aria-checked='true'] {
+  font-weight: 600;
+  background: #1a1b22;
+  color: white;
+}
+.instructions {
+  color: #67635c;
+  font-size: 12px;
+}
+.commitments {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.commitments span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  background: #fbefd9;
+  color: #8a4f05;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.commitments span[data-committed='true'] {
+  background: #ececee;
+  color: #3f4148;
+}
+.banner {
+  padding: 10px 14px;
+  margin: 0;
+  border: 1px solid #e6c888;
+  border-radius: 8px;
+  background: #fff5db;
+  color: #51310e;
+}
+.banner button {
+  margin-left: 8px;
+}
+.gridScroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+.grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+.grid td,
+.grid th {
+  padding: 0;
+}
+.grid .monthEdge > :is(.cell, .dayHeader) {
+  box-shadow: inset 2px 0 #1a1b22;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.grid .week {
+  border-left: 2px solid #1a1b22;
+  color: #6f6961;
+  font: 700 11px/1.35 var(--font-sans);
+  text-align: left;
+  padding: 2px 8px;
+}
+.grid .week[data-current='true'] {
+  border-color: #e07f24;
+  color: #a65307;
+}
+.grid [data-today='true'] {
+  position: relative;
+}
+.grid [data-today='true']::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: -2px;
+  border-inline: 2px solid #1a1b22;
+  pointer-events: none;
+}
+.grid thead [data-today='true']::after {
+  border-top: 2px solid #1a1b22;
+  border-radius: 9px 9px 0 0;
+}
+.grid tbody tr:last-child [data-today='true']::after,
+.grid[data-empty='true'] thead [data-today='true']::after {
+  border-bottom: 2px solid #1a1b22;
+  border-radius: 0 0 9px 9px;
+}
+.grid[data-empty='true'] thead [data-today='true']::after {
+  border-radius: 9px;
+}
+.dayHeader,
+.cell {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 7px;
+  color: #1a1b22;
+}
+.dayHeader {
+  flex-direction: column;
+  min-height: 33px;
+  padding: 2px 0;
+  background: transparent;
+  color: #67635c;
+  font: 600 11.5px/1.25 var(--font-sans);
+}
+.dayHeader small {
+  font-size: 10px;
+}
+.dayHeader small[data-month='true'] {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #1a1b22;
+}
+.dayHeader[data-tone='milestone'] small[data-month='true'] {
+  color: #fff;
+}
+.dayHeader[data-tone='weekend'] {
+  background: transparent;
+  color: #6f6961;
+}
+.dayHeader[data-tone='event'] {
+  background: #f8cbad;
+  color: #1a1b22;
+}
+.dayHeader[data-tone='today'] {
+  background: #ffff90;
+}
+.dayHeader[data-tone='milestone'] {
+  background: #d00000;
+  color: #fff;
+}
+.grid .person {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 0 3px;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+}
+.personName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.loc,
+.role {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 2px 4px;
+  font: 600 10px/1.2 var(--font-mono);
+  white-space: nowrap;
+}
+.loc {
+  border-radius: 6px;
+  padding: 3px 7px;
+  font: 700 10.5px/1.2 var(--font-sans);
+  letter-spacing: 0.03em;
+  background: #1a1b22;
+  color: #fff;
+}
+.person .loc {
+  margin-left: auto;
+}
+.role {
+  background: #eeedf0;
+  color: #4a484c;
+}
+.cell {
+  min-height: 30px;
+  gap: 1px;
+  flex-wrap: wrap;
+  position: relative;
+  background: #f5f1eb;
+  padding: 1px;
+  overflow-wrap: anywhere;
+  font: 600 12px/1.15 var(--font-mono);
+}
+.cell[data-tone='weekend'] {
+  background: #808080;
+  color: #000;
+}
+.cell[data-tone='today'] {
+  background: #ffff90;
+}
+.cell[data-tone='unassigned'] {
+  background: #f6f5f3;
+  color: #67635c;
+}
+.cell[data-marker] {
+  background: var(--cell-fill);
+  color: var(--cell-ink);
+}
+.cell[data-markers-mode='days'][data-marker] {
+  font-weight: 700;
+}
+.cell[data-markers-mode='days'][data-marker='holiday'] {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.secondaryMarker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  max-width: 100%;
+  padding: 0 2px;
+  border-radius: 4px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.grid .totalHead {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  text-transform: uppercase;
+  text-align: right;
+  color: #67635c;
+}
+.grid :is(.total, .comparison) {
+  font: 600 13px/1.2 var(--font-mono);
+  text-align: right;
+  padding-right: 3px;
+  overflow-wrap: anywhere;
+}
+.grid .comparison {
+  font-size: 12.5px;
+}
+.grid tfoot th,
+.grid tfoot :is(.total, .comparison) {
+  border-top: 1px solid #ddd5ca;
+  font-weight: 700;
+}
+.grid .teamDay:not([data-tone='weekend']) {
+  border: 1px solid #1a1b22;
+  background: #fff;
+}
+.grid .teamDay {
+  font-weight: 700;
+}
+.grid sup {
+  color: #8b3d00;
+  margin-left: 2px;
+}
+.grid .cell[data-marker] sup {
+  color: inherit;
+}
+.cellValue {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1px;
+  min-width: 0;
+}
+.keySwatches {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+}
+.swatch {
+  border-radius: 5px;
+  text-align: center;
+  font: 600 10px/1.1 var(--font-mono);
+}
+.estimated {
+  color: #4a3a14;
+  font-size: 10px;
+  font-weight: 600;
+}
+.key {
+  border-top: 1px solid #efeae3;
+  margin-top: 18px;
+  padding-top: 14px;
+  display: flex;
+  gap: 24px;
+}
+.key h2 {
+  width: 190px;
+  margin: 0;
+  flex: none;
+  font-size: 16px;
+  font-weight: 600;
+}
+.key ul {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 18px;
+  list-style: none;
+}
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 2px;
+}
+.tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.tableCard {
+  min-width: 0;
+  border-radius: 14px;
+  background: #fff;
+  padding: 14px 16px 8px;
+  overflow: auto;
+}
+.tableCard header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+}
+.tableCard h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tableCard header :is(a, button) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #a65307;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.tableCard table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.tableCard th {
+  padding: 0 6px 8px;
+  color: #67635c;
+  border-bottom: 1px solid #efeae3;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 11px;
+}
+.tableCard td {
+  height: 40px;
+  padding: 3px 6px;
+  border-bottom: 1px solid #f3efe9;
+  font-size: 13px;
+}
+.tableCard td:nth-child(2) {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.dateMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.dateMark span {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.numeric {
+  white-space: nowrap;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.tableActions {
+  gap: 4px;
+  white-space: nowrap;
+}
+.tableActions button,
+.remove {
+  background: transparent;
+  color: #605b53;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px;
+}
+.avatars {
+  display: flex;
+  width: max-content;
+  padding-left: 3px;
+}
+.avatars span {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  margin-left: -3px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: var(--marker);
+  color: var(--marker-ink);
+  font-size: 8px;
+}
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 32px), 440px);
+  max-height: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 20px 22px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #1a1b22;
+  box-shadow: 0 24px 60px #1a1b2238;
+}
+.dialog[open] {
+  display: grid;
+  gap: 16px;
+}
+.dialog::backdrop {
+  background: #1a1b2261;
+}
+.dialogTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dialogTitle h2 {
+  margin: 0 auto 0 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.dialogSubtitle {
+  margin: 0;
+  color: #67635c;
+}
+.milestoneSwatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #d00000;
+}
+.entry {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid #efeae3;
+  font-size: 13px;
+}
+.entry p {
+  margin: 4px 0 0;
+}
+.dialog button {
+  border: 1px solid #c3bdb3;
+  border-radius: 8px;
+  background: #fff;
+  color: #1a1b22;
+  padding: 5px 9px;
+}
+.dialog .close {
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  padding: 2px;
+  font-size: 20px;
+}
+.dialog .primary {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  background: #1a1b22;
+  color: #fff;
+  font-weight: 600;
+}
+.dialog button:disabled {
+  opacity: 0.55;
+}
+.form {
+  display: grid;
+  gap: 8px;
+}
+.form label,
+.field {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fieldLabel {
+  color: #67635c;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.form .check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.formActions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dialog :is(input:not([type='checkbox']), select, textarea) {
+  min-width: 0;
+  min-height: 38px;
+  border: 1px solid #a69d90;
+  border-radius: 8px;
+  padding: 5px 10px;
+  background: #fff;
+  color: #1a1b22;
+  font: inherit;
+}
+.dialog select[multiple] {
+  min-height: 80px;
+}
+.inlineEdit input {
+  flex: 1;
+}
+.workspace :is(button, a, input, select, textarea, [tabindex]):focus-visible,
+.dialog :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid #e07f24;
+  outline-offset: 2px;
+}
+.workspace button,
+.dialog button {
+  cursor: pointer;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .tables {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .key {
+    gap: 12px;
+  }
+  .key h2 {
+    width: 110px;
+  }
+}
+@media (max-width: 800px) {
+  .key {
+    flex-direction: column;
+  }
+  .key ul {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 500px) {
+  .card {
+    padding: 12px;
+  }
+  .key ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Locations and holidays — Settings.dc.html, with the provisional D5 layout. */
+.holidayBack {
+  align-self: flex-start;
+  color: var(--color-orange-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.holidayManagement {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+}
+
+.holidayManagement :focus-visible,
+.holidayBack:focus-visible {
+  outline: 2px solid var(--color-orange-text);
+  outline-offset: 2px;
+}
+
+.holidayToolbar,
+.holidayToolbarActions,
+.holidayCardHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.holidayToolbar {
+  justify-content: space-between;
+}
+
+.holidayToolbar h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.holidayToolbarActions {
+  min-width: 0;
+  gap: 12px;
+}
+
+.holidayYear {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.holidayYear button {
+  min-width: 36px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--color-ink);
+  font-size: 13px;
+}
+
+.holidayYear button[aria-pressed='true'],
+.holidayAction[data-primary='true'] {
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+
+.holidayAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.holidayManagement button:not(:disabled) {
+  cursor: pointer;
+}
+
+.holidayManagement button:disabled {
+  opacity: 0.62;
+}
+
+.holidayCard {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.holidayCardHeading {
+  gap: 8px 14px;
+  padding: 16px 18px 11px;
+}
+
+.holidayCardHeading h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.holidayCardHeading > span {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.holidayScroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.holidayScroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.holidayLocationsTable,
+.holidayGrid {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.holidayLocationsTable {
+  min-width: 740px;
+  font-size: 13px;
+}
+
+.holidayLocationsTable thead,
+.holidayGrid thead {
+  border-block: 1px solid var(--color-hairline-soft);
+  background: #faf8f5;
+}
+
+.holidayLocationsTable thead th,
+.holidayGrid thead th:first-child {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.holidayLocationsTable th,
+.holidayLocationsTable td {
+  padding: 11px 9px;
+}
+
+.holidayLocationsTable thead th {
+  padding-block: 8px;
+  white-space: nowrap;
+}
+
+.holidayLocationsTable tr > :first-child {
+  width: 100px;
+  padding-left: 18px;
+}
+
+.holidayLocationsTable tr > :last-child {
+  padding-right: 18px;
+}
+
+.holidayLocationsTable tbody tr + tr {
+  border-top: 1px solid var(--color-hairline-subtle);
+}
+
+.holidayLocationCode {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.holidayLocationName {
+  font-weight: 500;
+}
+
+.holidayLocationSource,
+.holidayLocationOffset {
+  color: var(--color-secondary);
+}
+
+.holidayLocationSource,
+.holidayLocationRefresh {
+  font-size: 12px;
+}
+
+.holidayLocationRefresh {
+  color: var(--color-muted);
+}
+
+.holidayLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.holidayLegend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.holidaySwatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.holidayManagement [data-kind='public'] {
+  background: #f6eedb;
+}
+
+.holidayManagement [data-kind='company'] {
+  border-color: #f0c08f;
+  background: #fcefe2;
+}
+
+.holidayManagement [data-kind='manual'] {
+  border-color: var(--color-hairline);
+  background: var(--color-surface);
+}
+
+.holidayManagement [data-kind='estimated'],
+.holidayManagement [data-estimated='true'] {
+  border: 1px dashed #c9a85a;
+  background: var(--color-surface);
+}
+
+.holidayManagement [data-kind='weekend'],
+.holidayManagement [data-weekend='true'] {
+  background: #f3efe9;
+  color: var(--color-muted);
+}
+
+.holidayGrid {
+  table-layout: fixed;
+}
+
+.holidayMonthColumn {
+  width: 96px;
+}
+
+.holidayGrid th,
+.holidayGrid td {
+  border-left: 1px solid var(--color-hairline-subtle);
+  vertical-align: top;
+}
+
+.holidayGrid th:first-child {
+  border-left: 0;
+}
+
+.holidayGrid thead th {
+  padding: 10px;
+}
+
+.holidayGrid thead th:first-child,
+.holidayGrid tbody th {
+  padding-inline: 14px;
+}
+
+.holidayGrid tbody th {
+  height: 56px;
+  padding-block: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.holidayGrid tbody tr + tr {
+  border-top: 1px solid var(--color-hairline-soft);
+}
+
+.holidayGrid tbody tr:nth-child(3n + 4) {
+  border-top: 2px solid var(--color-hairline);
+}
+
+.holidayGrid td {
+  padding: 8px;
+}
+
+.holidayCell {
+  display: grid;
+  gap: 5px;
+}
+
+.holidayChip {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #3a2e0c;
+  font-size: 11.5px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.holidayChip:hover:enabled {
+  border-color: var(--color-orange-text);
+}
+
+.holidayChip b,
+.holidayChip small {
+  flex: none;
+}
+
+.holidayChip b {
+  font-variant-numeric: tabular-nums;
+}
+
+.holidayChip span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.holidayChip small {
+  color: var(--color-muted);
+  font-size: 10.5px;
+}
+
+.holidayDialog {
+  position: fixed;
+  inset: 0;
+  width: min(570px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 20px;
+  overflow: auto;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 16px 40px rgb(26 27 34 / 16%);
+  color: var(--color-ink);
+}
+
+.holidayDialog::backdrop {
+  background: rgb(26 27 34 / 35%);
+}
+
+.holidayDialog h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.holidayDialog p {
+  margin-block: 10px;
+  font-size: 13px;
+}
+
+.holidayFields,
+.holidayDateFields {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+}
+
+.holidayFields {
+  margin-top: 14px;
+}
+
+.holidayDateFields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.holidayFields label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.holidayFields input:not([type='checkbox']),
+.holidayFields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #b7afa3;
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.holidayFields label.holidayCheckbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.holidayFields p.holidayEditorLocation {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.holidayDialogActions,
+.holidayRemoval {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.holidayDialogActions {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+
+.holidayDialogActions .holidayAction:not([data-primary]) {
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+
+.holidayRemoval {
+  margin-right: auto;
+}
+
+.holidayRemoval button {
+  min-height: 36px;
+  color: var(--color-orange-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.holidaySuppressionHeading {
+  padding: 16px 18px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.holidaySuppressionHeading span {
+  margin-left: 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.holidaySuppressions {
+  margin: 0;
+  padding: 0 18px 12px;
+  list-style: none;
+}
+
+.holidaySuppressions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--color-hairline-soft);
+  font-size: 13px;
+}
+
+.holidaySuppressions li > span span,
+.holidayEmpty {
+  color: var(--color-muted);
+}
+
+.holidaySuppressions .holidayAction {
+  color: var(--color-orange-text);
+  font-weight: 600;
+}
+
+.holidayEmpty {
+  margin: 0;
+  padding: 12px 18px;
+  font-size: 13px;
+}
+
+.holidayStatus,
+.holidayError {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.holidayStatus {
+  background: var(--color-status-green-bg);
+  color: var(--color-status-green-text);
+}
+
+.holidayError {
+  background: var(--color-status-red-bg);
+  color: var(--color-status-red-text);
+}
+
+.holidayError .holidayAction {
+  margin-top: 8px;
+}
+
+@media (max-width: 1024px) {
+  .holidayLegend {
+    margin-left: 0;
+  }
+}
+.dayValue {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+}

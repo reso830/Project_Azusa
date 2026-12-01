@@ -13,6 +13,7 @@ import {
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
 import { getServerTodayIsoDate } from '../../domain/calendar/iso-week';
+import { computeTeamIterationSchedule } from '../../domain/organization/cadence';
 import { contributesToDevCapacity } from '../../domain/organization/roles';
 import {
   CreateMemberSchema,
@@ -28,6 +29,12 @@ import {
   locations,
   members,
   memberTeamAssignments as assignments,
+  iterations,
+  meetings,
+  meetingAttendees,
+  milestones,
+  plannedOvertime,
+  sprintCeremonies,
   overheadDeductions,
   pis,
   teams,
@@ -226,6 +233,40 @@ export async function updateTeam(
     db,
     async (tx) => {
       const team = await getTeam(tx, id);
+      if (
+        data.sprintOffsetWorkdays !== undefined &&
+        data.sprintOffsetWorkdays !== team.sprintOffsetWorkdays
+      ) {
+        const calendar = await tx
+          .select({ ceremony: sprintCeremonies, iteration: iterations })
+          .from(sprintCeremonies)
+          .innerJoin(
+            iterations,
+            eq(sprintCeremonies.iterationId, iterations.id),
+          )
+          .where(eq(sprintCeremonies.teamId, id));
+        for (const { ceremony, iteration } of calendar) {
+          if (ceremony.date === null) continue;
+          const before = computeTeamIterationSchedule(
+            iteration,
+            id,
+            team.sprintOffsetWorkdays,
+          );
+          if (before.scheduledEndDate < today) continue;
+          const next = computeTeamIterationSchedule(
+            iteration,
+            id,
+            data.sprintOffsetWorkdays,
+          );
+          if (
+            ceremony.date < next.scheduledStartDate ||
+            ceremony.date > next.scheduledEndDate
+          )
+            throw new ConflictError(
+              `This offset would leave ceremony "${ceremony.name}" outside Iteration "${iteration.name}".`,
+            );
+        }
+      }
       if (data.recordStatus === 'active' && team.recordStatus === 'archived') {
         requireActive(
           requireRecord(
@@ -276,6 +317,14 @@ export async function deleteTeam(db: PgliteDatabase, teamId: string) {
         )
       )
         throw new ConflictError('This Team has PI velocity overrides.');
+      if (
+        (await tx.$count(sprintCeremonies, eq(sprintCeremonies.teamId, id))) ||
+        (await tx.$count(meetings, eq(meetings.teamId, id))) ||
+        (await tx.$count(milestones, eq(milestones.teamId, id)))
+      )
+        throw new ConflictError(
+          'This Team has calendar ceremonies, meetings, or milestones.',
+        );
       return requireRecord(
         await tx.delete(teams).where(eq(teams.id, id)).returning(),
         'Team',
@@ -541,6 +590,13 @@ export async function deleteMember(db: PgliteDatabase, memberId: string) {
         throw new ConflictError('This Member has overhead deductions.');
       if (await tx.$count(absences, eq(absences.memberId, id)))
         throw new ConflictError('This Member has Absence records.');
+      if (
+        (await tx.$count(plannedOvertime, eq(plannedOvertime.memberId, id))) ||
+        (await tx.$count(meetingAttendees, eq(meetingAttendees.memberId, id)))
+      )
+        throw new ConflictError(
+          'This Member has planned overtime or meeting attendance records.',
+        );
       await tx.delete(assignments).where(eq(assignments.memberId, id));
       return requireRecord(
         await tx.delete(members).where(eq(members.id, id)).returning(),

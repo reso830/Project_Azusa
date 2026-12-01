@@ -3,6 +3,7 @@ import type {
   TeamPiAllocationView,
 } from '../categories/rules';
 import type { TeamIterationSchedule } from '../organization/cadence';
+import type { HolidaySuppressionKeys } from '../organization/holidays';
 import type { MemberRole } from '../organization/roles';
 
 export type DeductionMode = 'fixed_days' | 'percent';
@@ -87,6 +88,7 @@ type Holiday = {
   portion: 'full' | 'half';
   source: 'library' | 'company' | 'manual';
   confirmed: boolean;
+  overridesLibraryKey?: string | null;
 };
 type Absence = {
   id: string;
@@ -141,16 +143,42 @@ export type CapacityEngineInput = {
     string,
     ReadonlyMap<string, number>
   >;
-  futureAvailability?: {
-    ceremonies?: readonly { iterationId: string; hours: number }[];
-    meetings?: readonly {
-      memberId: string;
-      iterationId: string;
-      hours: number;
-    }[];
-    overtimeHours?: ReadonlyMap<string, ReadonlyMap<string, number>>;
-  };
+  ceremonies?: readonly CalendarCeremony[];
+  meetings?: readonly CalendarMeeting[];
+  plannedOvertime?: readonly CalendarOvertime[];
+  suppressedHolidayKeys?: HolidaySuppressionKeys;
+  commitments?: { pi?: CapacityCommitment; sprint?: CapacityCommitment };
 };
+
+type CalendarCeremony = {
+  teamId: string;
+  iterationId: string;
+  date: string | null;
+  isRecurringDaily: boolean;
+  durationMinutes: number;
+};
+
+type CalendarMeeting = {
+  teamId: string;
+  date: string;
+  wholeTeam: boolean;
+  attendeeMemberIds?: readonly string[];
+  durationMinutes: number;
+};
+
+type CalendarOvertime = {
+  memberId: string;
+  date: string;
+  durationMinutes: number;
+};
+
+type CapacityCommitment = {
+  committedAt: string;
+  byIteration: ReadonlyMap<string, ReadonlyMap<string, number>>;
+};
+
+export type CapacityWarning =
+  'over_deducted' | 'events_exceed_day' | 'events_exceed_sprint';
 
 export type MemberIterationAvailability = {
   scheduledWeekdays: number;
@@ -178,7 +206,12 @@ export type MemberIterationBreakdown = MemberIterationAvailability & {
   devMinutes: number;
   devHours: number;
   hasOverDeductedWarning: boolean;
-  warnings: 'over_deducted'[];
+  calendarEventMinutes: number;
+  calendarEventDaysRaw: number;
+  overtimeMinutes: number;
+  overtimeDaysRaw: number;
+  hasEventsWarning: boolean;
+  warnings: CapacityWarning[];
   overheadDeductions: (Pick<
     OverheadDeduction,
     'categoryId' | 'deductedHours' | 'source'
