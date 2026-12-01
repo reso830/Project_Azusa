@@ -1,6 +1,6 @@
 # Physical data dictionary
 
-F001–F004 / application 0.4.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
+F001–F005 / application 0.5.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
 
 ## `app_metadata` and `auditColumns()`
 
@@ -20,7 +20,7 @@ Timestamps represent UTC instants and serialize as ISO strings (`Z`) in generate
 
 | Key                     | `value` payload                                                                                                           | Write semantics                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.4.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
+| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.5.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
 | `diagnostic.last_check` | `note` nonempty string up to 280 characters, `checkCount` nonnegative integer, `checkedAt` ISO datetime                   | Strict request trims note, defaults to `Manual diagnostic check`; blank/unknown fields rejected. First count 1; SQL-side increment on subsequent writes preserves ID/creation audit. |
 
 `AppMetadataEntrySchema` ties key to payload. `app_metadata` can contain only foundation metadata in a fresh cluster; the diagnostic row appears after a manual check. Health is a derived response, not an extra persisted table.
@@ -40,7 +40,7 @@ All ten tables include the shared audit columns above. Date fields below are inc
 | `locations` | `code`, `name`, `country_code`, nullable `subdivision_code`, `time_zone`, `calendar_source`, nullable `last_refreshed_at`, `seeded_years` (JSON array, default empty), nullable `library_seed_cutoff_date`, `record_status` | Immutable unique nonblank code, nonblank name, two uppercase country letters, and optional one-to-three-character uppercase alphanumeric subdivision. The application normalizes IANA zones and validates subdivisions. Refresh time is an instant. |
 | `holidays` | `location_id`, `date`, `name`, `portion` (default `full`), `source` (default `library`), `confirmed` (default true) | Nonblank name. Portion is `full` or `half`. Source is `library`, `company`, or `manual`. `holidays_library_identity_unique` constrains `(location_id, date, name)` only for library rows. |
 | `absence_types` | `code`, `name`, `color`, `affects_capacity` | Nonblank unique code, nonblank name, and six-digit hex color. |
-| `absences` | `member_id`, `absence_type_id`, `date`, `portion` (default `full`), `planned` (default true), `status` (default `active`), nullable `extra_hours`, nullable `note` | Portion is `full`, `am`, or `pm`. Status is `active` or `cancelled`. Extra hours are nonnegative. Services reject overlapping active capacity-reducing absences on the same Member and date. |
+| `absences` | `member_id`, `absence_type_id`, `date`, `portion` (default `full`), `planned` (default true), `status` (default `active`), nullable `extra_hours`, nullable `note` | Portion is `full`, `am`, or `pm`. Status is `active` or `cancelled`. `extra_hours` is a deprecated legacy field. F005 preserves stored values, excludes them from capacity, and rejects new non-null `extraHours` submissions. Services reject overlapping active capacity-reducing absences on the same Member and date. |
 
 Name and code uniqueness above uses `lower(trim(...))` where specified, including the scoped Team, PI, and Iteration names and the Location and Absence Type codes. The SQL checks constrain `record_status` to `active` or `archived`, with `active` as the default. PI lifecycle and archival are independent. `TeamIterationSchedule` derives Team boundaries from the canonical Iteration and the Team offset by counting Mon–Fri weekdays. It has no table.
 
@@ -48,7 +48,7 @@ Name and code uniqueness above uses `lower(trim(...))` where specified, includin
 
 - `runMigrations()` fills missing default Locations and Absence Types by code, then seeds each Location's missing years. The year set is the server-local year minus one through plus two, union 2026–2028. `seeded_years` records completed years even when no eligible holidays are returned. Library inserts and seed tracking commit together. Startup leaves recorded years and existing reference edits intact.
 - `date-holidays` 3.39.2 supplies public and bank holidays offline. Karnataka (`IN`/`KA`) is supported by that version. If the seed probe yields no regional calendar, the default falls back to country-level India and records `Public holidays, IN` with no subdivision. Islamic/Hijri rule strings set `confirmed = false`.
-- Company and manual rows suppress library rows for the same Location and date when resolving effective holidays. Jurisdiction edits replace only library holidays from the server-local edit date onward. The stored `library_seed_cutoff_date` keeps later seeding from applying that jurisdiction to earlier dates. Operational refresh belongs to F005.
+- Company and manual rows suppress library rows for the same Location and date when resolving effective holidays. Jurisdiction edits replace only library holidays from the server-local edit date onward. The stored `library_seed_cutoff_date` keeps later seeding from applying that jurisdiction to earlier dates. Operational refresh follows the F005 rules below.
 
 ## F003 category and allocation tables
 
@@ -75,12 +75,31 @@ Both capacity tables use shared audit columns and `ON DELETE RESTRICT` foreign k
 
 `TeamPiCapacityView` is a derived read model with Team/PI context, Team settings, per-Member and per-Iteration breakdowns, excluded Members, development-capacity and forecast totals, resolved velocity sources, category budgets, overhead summaries, and warnings. It combines the working plan with organization, availability, and the effective F003 allocation. It has no backing table.
 
+## F005 operational calendar tables
+
+The six new tables use the shared audit columns. Dates use inclusive ISO calendar dates. Durations on overtime, ceremonies, and meetings are integer minutes from 15 to 1440 in 15-minute increments.
+
+| Table | Columns and constraints |
+| --- | --- |
+| `holidays` | F005 adds nullable `overrides_library_key`. Only a `manual` row can carry a nonblank stable library identity. At most one manual override targets a given key per Location. |
+| `holiday_suppressions` | `location_id`, `library_source_key`, `original_date`, and `original_name`. Unique by Location and library key. Restoring removes the suppression. |
+| `planned_overtime` | `member_id`, `date`, `duration_minutes`, nullable `note`. Unique by Member and date. |
+| `sprint_ceremonies` | `team_id`, `iteration_id`, `is_recurring_daily` (default false), nullable `date`, `name`, and `duration_minutes`. A Daily has no date and is unique per Team and Iteration. Other ceremonies require a date within the Team Sprint window. |
+| `meetings` | `team_id`, `date`, `name`, `duration_minutes`, and `whole_team` (default true). Named-attendee meetings use the join table. |
+| `meeting_attendees` | `meeting_id` and `member_id` form a unique pair. Deleting a meeting cascades to its attendee rows. Other F005 parent references restrict deletion. |
+| `milestones` | `team_id`, `date`, `name`, and `scope` (currently `team` only). Milestones have no capacity effect. |
+
+For a calendar window, the service loads holidays whose effective date or referenced source date lies in the window and loads suppressions by original date. Resolution precedes assignment and date filtering. Annual Holiday Management can filter its read by ART while keeping overrides and suppressions shared by Location.
+
+`TeamSprintCalendarView` is the API contract name for the read model returned by `getTeamSprintCalendar`. The shared capacity engine derives its date window, ISO week spans, Member-day availability and development hours, holiday loss, Sprint totals, post-FTE overhead reconciliation, and optional commitment comparisons. The calendar service adds source records, catalog data, and read-only context. The view has no backing table.
+
 ## Migration structures
 
 - `src/persistence/migrations/0000_foundation_init.sql`: initial table and constraints.
 - `src/persistence/migrations/0001_organization_cadence.sql` and `meta/0001_snapshot.json`: F002 tables, checks, foreign keys, indexes, and updated generation snapshot.
 - `src/persistence/migrations/0002_work_categories_allocation.sql` and `meta/0002_snapshot.json`: F003 tables, checks, foreign keys, indexes, and generation snapshot.
 - `src/persistence/migrations/0003_capacity_engine_planner.sql` and `meta/0003_snapshot.json`: F004 tables, Team capacity columns, legacy workday normalization, checks, foreign keys, indexes, and generation snapshot.
+- `src/persistence/migrations/0004_team_calendar_availability.sql` and `meta/0004_snapshot.json`: F005 calendar tables and holiday override links, with existing absence rows and legacy `extra_hours` preserved.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.

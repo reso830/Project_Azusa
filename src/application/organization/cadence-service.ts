@@ -18,6 +18,7 @@ import {
   iterations,
   overheadDeductions,
   pis,
+  sprintCeremonies,
   teamPiVelocityOverrides,
   teams,
   trains,
@@ -323,6 +324,32 @@ export async function updateIteration(
         { ...iteration, ...data },
         await getPi(tx, iteration.piId),
       );
+      if (
+        (data.startDate !== undefined &&
+          data.startDate !== iteration.startDate) ||
+        (data.endDate !== undefined && data.endDate !== iteration.endDate)
+      ) {
+        const calendar = await tx
+          .select({ ceremony: sprintCeremonies, team: teams })
+          .from(sprintCeremonies)
+          .innerJoin(teams, eq(sprintCeremonies.teamId, teams.id))
+          .where(eq(sprintCeremonies.iterationId, id));
+        for (const { ceremony, team } of calendar) {
+          if (ceremony.date === null) continue;
+          const next = computeTeamIterationSchedule(
+            { ...iteration, ...data },
+            team.id,
+            team.sprintOffsetWorkdays,
+          );
+          if (
+            ceremony.date < next.scheduledStartDate ||
+            ceremony.date > next.scheduledEndDate
+          )
+            throw new ConflictError(
+              `This change would leave ceremony "${ceremony.name}" outside Iteration "${iteration.name}".`,
+            );
+        }
+      }
       return requireRecord(
         await tx
           .update(iterations)
@@ -346,6 +373,8 @@ export async function deleteIteration(db: PgliteDatabase, iterationId: string) {
       )
     )
       throw new ConflictError('This Iteration has overhead deductions.');
+    if (await tx.$count(sprintCeremonies, eq(sprintCeremonies.iterationId, id)))
+      throw new ConflictError('This Iteration has Sprint ceremonies.');
     return requireRecord(
       await tx.delete(iterations).where(eq(iterations.id, id)).returning(),
       'Iteration',

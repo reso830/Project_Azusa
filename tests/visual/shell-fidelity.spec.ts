@@ -249,6 +249,12 @@ test('all nine destinations render with their intended screen', async ({
       ).toBeVisible();
       continue;
     }
+    if (destination.href === '/calendar') {
+      await expect(
+        page.getByRole('main').getByRole('link', { name: 'Sprint planning' }),
+      ).toHaveAttribute('href', '/sprint-planning');
+      continue;
+    }
     await expect(page.locator('main')).toContainText(
       `${destination.milestone} · ${destination.feature}`,
     );

@@ -10,7 +10,7 @@ import { HeaderContextSelector } from './HeaderContextSelector';
 import { AsanohaBackground } from './AsanohaBackground';
 import styles from './shell.module.css';
 
-type Overlay = 'navigation' | 'profile' | 'team' | 'pi' | 'search';
+type Overlay = 'navigation' | 'profile' | 'team' | 'pi' | 'sprint' | 'search';
 
 export function FloatingHeader() {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
@@ -27,11 +27,17 @@ export function FloatingHeader() {
   );
   const team = useCallback((open: boolean) => setOpen('team', open), [setOpen]);
   const pi = useCallback((open: boolean) => setOpen('pi', open), [setOpen]);
+  const sprint = useCallback(
+    (open: boolean) => setOpen('sprint', open),
+    [setOpen],
+  );
   const search = useCallback(
     (open: boolean) => setOpen('search', open),
     [setOpen],
   );
-  const organization = usePathname() === '/organization';
+  const pathname = usePathname();
+  const organization = pathname === '/organization';
+  const calendar = pathname === '/calendar';
   return (
     <header className={styles.header}>
       <div aria-hidden="true" className={styles.headerFade}>
@@ -44,9 +50,17 @@ export function FloatingHeader() {
       {!organization && (
         <>
           <HeaderContextSelector
-            open={overlay === 'team' || overlay === 'pi' ? overlay : null}
+            open={
+              overlay === 'team' ||
+              overlay === 'pi' ||
+              (calendar && overlay === 'sprint')
+                ? overlay
+                : null
+            }
+            showSprint={calendar}
             onTeamOpenChange={team}
             onPiOpenChange={pi}
+            onSprintOpenChange={sprint}
           />
           <TodayWidget hiddenForSearchOverlap={overlay === 'search'} />
         </>

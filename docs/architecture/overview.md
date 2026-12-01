@@ -1,6 +1,6 @@
 # Architecture overview
 
-F001–F004 / 0.4.0 runs as one local Next.js 15 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation tradeoffs.
+F001–F005 / 0.5.0 runs as one local Next.js 15 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation tradeoffs.
 
 ## Components and flow
 
@@ -15,6 +15,10 @@ The shell provides local fonts, 42 icons, disclosure navigation, mutually exclus
 The **Categories & Allocation** tab sends category, default, and Team/PI requests to `/api/categories`. Thin route handlers validate requests and delegate to the transactional category service. The service uses pure domain rules to validate complete splits and resolve live inheritance, then reads or writes the two F003 tables. The resolved split feeds the tab and the Capacity Planner's budgets. See [ADR 0003](decisions/0003-work-categories-and-allocation.md).
 
 `src/app/capacity/page.tsx` mounts the planner in `src/ui/capacity/`. The workspace uses the shell Team/PI context or an explicit deep link and sends reads and edits to `src/app/api/capacity/`. These routes validate inputs and delegate to `src/application/capacity/capacity-service.ts`. The service loads cadence, dated membership, availability, settings, deductions, velocity, and the effective F003 allocation. It calls the pure engine in `src/domain/capacity/` and returns a derived `TeamPiCapacityView`. Mutations transact against Team settings or the tables defined in `src/persistence/schema/capacity.ts`. See [ADR 0004](decisions/0004-capacity-engine-and-planner.md).
+
+`/calendar` adds Sprint selection to the shell context and reads the Sprint calendar model from `/api/calendar`. The calendar and capacity services load dated membership, effective holidays, absences, ceremonies, meetings, and overtime into the shared capacity engine. Both pages use its development-hour totals. The calendar API validates and transacts calendar edits. The Capacity Planner breakdown shows post-FTE event deductions and overtime alongside the existing pre-FTE overhead calculation.
+
+The Holidays card links to provisional `/calendar/holidays`. Its Train selector scopes the annual read to Locations used by the selected ART. Holiday writes and suppressions are stored by Location. Refresh regenerates library rows from the bundled calendar data and honors manual overrides and suppressions. See [ADR 0005](decisions/0005-team-calendar-and-availability.md).
 
 ## Exclusive ownership
 
@@ -49,6 +53,6 @@ On Windows, directory renames retry transient `EPERM`, `EACCES`, or `EBUSY` up t
 
 ## Physical and verification scope
 
-F001 creates `app_metadata` and Drizzle tracks migration bookkeeping separately. F002 adds ten organization and calendar tables in `0001_organization_cadence.sql`. F003 adds `categories` and `team_category_allocations` in `0002_work_categories_allocation.sql`. F004 adds the capacity tables and Team settings in `0003_capacity_engine_planner.sql`. Startup seeds reference records and missing holiday years after SQL migration, then writes the healthy marker. The [data dictionary](data-dictionary.md) describes physical structures. The [domain blueprint](domain-model.md) covers the implemented domain and future features.
+F001 creates `app_metadata` and Drizzle tracks migration bookkeeping separately. F002 adds ten organization and calendar tables in `0001_organization_cadence.sql`. F003 adds `categories` and `team_category_allocations` in `0002_work_categories_allocation.sql`. F004 adds the capacity tables and Team settings in `0003_capacity_engine_planner.sql`. F005 adds six operational calendar tables and the holiday override link in `0004_team_calendar_availability.sql`. Startup seeds reference records and missing holiday years after SQL migration, then writes the healthy marker. The [data dictionary](data-dictionary.md) describes physical structures. The [domain blueprint](domain-model.md) covers the implemented domain and future features.
 
 Vitest covers rules, contracts, durability/upgrades, lock failures, backup/restore, and documentation. Playwright isolates port/output/storage for fidelity, E2E/keyboard, and Axe checks. Conformance review and operator UAT remain required for feature acceptance. See the [runbook](../operations/database-and-recovery.md) for commands, troubleshooting, storage, and cleanup.

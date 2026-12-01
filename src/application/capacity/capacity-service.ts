@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
+import { buildSprintCalendarDays } from '../../domain/calendar/grid';
 import { getServerTodayIsoDate } from '../../domain/calendar/iso-week';
 import {
   calculateMemberIterationAvailability,
@@ -22,6 +23,10 @@ import {
   absences,
   categories,
   holidays,
+  meetings,
+  meetingAttendees,
+  plannedOvertime,
+  sprintCeremonies,
   iterations,
   locations,
   members,
@@ -32,6 +37,10 @@ import {
   teams,
   trains,
 } from '../../persistence/schema';
+import {
+  holidayWindow,
+  readHolidaySuppressionKeys,
+} from '../calendar/holiday-management-service';
 import { readTeamPiAllocation } from '../categories/category-service';
 import {
   ConflictError,
@@ -124,11 +133,73 @@ async function getAvailabilityInputs(
   );
   const start =
     schedules.map((schedule) => schedule.scheduledStartDate).sort()[0] ?? today;
-  const end =
-    schedules
-      .map((schedule) => schedule.scheduledEndDate)
-      .sort()
-      .at(-1) ?? today;
+  const last = schedules.at(-1);
+  const end = last
+    ? buildSprintCalendarDays(last, undefined, today).calendarEndDate
+    : today;
+  const dateRange = (
+    column: typeof meetings.date | typeof plannedOvertime.date,
+  ) => and(gte(column, start), lte(column, end));
+  const ceremonies = schedules.length
+    ? await tx
+        .select()
+        .from(sprintCeremonies)
+        .where(
+          and(
+            eq(sprintCeremonies.teamId, team.id),
+            inArray(
+              sprintCeremonies.iterationId,
+              sprints.map(({ id }) => id),
+            ),
+          ),
+        )
+        .orderBy(
+          asc(sprintCeremonies.date),
+          asc(sprintCeremonies.name),
+          asc(sprintCeremonies.id),
+        )
+    : [];
+  const meetingRows = schedules.length
+    ? await tx
+        .select()
+        .from(meetings)
+        .where(and(eq(meetings.teamId, team.id), dateRange(meetings.date)))
+        .orderBy(asc(meetings.date), asc(meetings.name), asc(meetings.id))
+    : [];
+  const attendeeRows = meetingRows.length
+    ? await tx
+        .select({
+          meetingId: meetingAttendees.meetingId,
+          memberId: members.id,
+          fullName: members.fullName,
+          initials: members.initials,
+          avatarColor: members.avatarColor,
+        })
+        .from(meetingAttendees)
+        .innerJoin(members, eq(meetingAttendees.memberId, members.id))
+        .where(
+          inArray(
+            meetingAttendees.meetingId,
+            meetingRows.map(({ id }) => id),
+          ),
+        )
+        .orderBy(asc(members.fullName), asc(members.id))
+    : [];
+  const calendarMeetings = meetingRows.map((meeting) => {
+    const attendees = attendeeRows
+      .filter(({ meetingId }) => meetingId === meeting.id)
+      .map(({ memberId, fullName, initials, avatarColor }) => ({
+        memberId,
+        fullName,
+        initials,
+        avatarColor,
+      }));
+    return {
+      ...meeting,
+      attendees,
+      attendeeMemberIds: attendees.map(({ memberId }) => memberId),
+    };
+  });
   const rosterAssignments = await tx
     .select()
     .from(assignments)
@@ -143,6 +214,9 @@ async function getAvailabilityInputs(
       assignments: rosterAssignments,
       holidays: [],
       absences: [],
+      plannedOvertime: [],
+      ceremonies,
+      meetings: calendarMeetings,
     };
   }
   const roster = (
@@ -168,6 +242,7 @@ async function getAvailabilityInputs(
       timeZone: location.timeZone,
     },
   }));
+  const locationIds = [...new Set(roster.map(({ location }) => location.id))];
   const rosterHolidays = schedules.length
     ? await tx
         .select({
@@ -178,15 +253,13 @@ async function getAvailabilityInputs(
           portion: holidays.portion,
           source: holidays.source,
           confirmed: holidays.confirmed,
+          overridesLibraryKey: holidays.overridesLibraryKey,
         })
         .from(holidays)
         .where(
           and(
-            inArray(holidays.locationId, [
-              ...new Set(roster.map((member) => member.location.id)),
-            ]),
-            gte(holidays.date, start),
-            lte(holidays.date, end),
+            inArray(holidays.locationId, locationIds),
+            holidayWindow(start, end),
           ),
         )
         .orderBy(asc(holidays.date), asc(holidays.name), asc(holidays.id))
@@ -201,6 +274,9 @@ async function getAvailabilityInputs(
           status: absences.status,
           name: absenceTypes.name,
           affectsCapacity: absenceTypes.affectsCapacity,
+          absenceTypeId: absences.absenceTypeId,
+          planned: absences.planned,
+          note: absences.note,
         })
         .from(absences)
         .innerJoin(absenceTypes, eq(absences.absenceTypeId, absenceTypes.id))
@@ -219,6 +295,22 @@ async function getAvailabilityInputs(
     assignments: rosterAssignments,
     holidays: rosterHolidays,
     absences: rosterAbsences,
+    ceremonies,
+    meetings: calendarMeetings,
+    plannedOvertime: schedules.length
+      ? await tx
+          .select()
+          .from(plannedOvertime)
+          .where(
+            and(
+              inArray(plannedOvertime.memberId, memberIds),
+              dateRange(plannedOvertime.date),
+            ),
+          )
+      : [],
+    suppressedHolidayKeys: schedules.length
+      ? await readHolidaySuppressionKeys(tx, locationIds, start, end)
+      : undefined,
   };
 }
 
@@ -233,92 +325,102 @@ export function getTeamPiCapacity(
 ) {
   const { teamId, piId } = validate(CapacityViewQuerySchema, input);
   const today = options.today ?? getServerTodayIsoDate();
-  return db.transaction(async (tx) => {
-    const { team, train } = await getTeamContext(tx, teamId);
-    const pi = await getPi(tx, piId);
-    requireSameArt(team, pi);
-    const sprints = await getIterations(tx, piId);
-    const availability = await getAvailabilityInputs(tx, team, sprints, today);
-    const overheadDeductions = sprints.length
-      ? await tx
-          .select({
-            teamId: deductions.teamId,
-            memberId: deductions.memberId,
-            iterationId: deductions.iterationId,
-            categoryId: deductions.categoryId,
-            deductedHours: deductions.deductedHours,
-            source: deductions.source,
-          })
-          .from(deductions)
-          .where(
-            and(
-              eq(deductions.teamId, teamId),
-              inArray(
-                deductions.iterationId,
-                sprints.map(({ id }) => id),
-              ),
+  return db.transaction(async (tx) =>
+    calculateTeamPiCapacity(
+      await readTeamPiCapacityInput(tx, { teamId, piId }, today),
+    ),
+  );
+}
+
+export async function readTeamPiCapacityInput(
+  tx: Tx,
+  { teamId, piId }: { teamId: string; piId: string },
+  today: string,
+) {
+  const { team, train } = await getTeamContext(tx, teamId);
+  const pi = await getPi(tx, piId);
+  requireSameArt(team, pi);
+  const sprints = await getIterations(tx, piId);
+  const availability = await getAvailabilityInputs(tx, team, sprints, today);
+  const overheadDeductions = sprints.length
+    ? await tx
+        .select({
+          teamId: deductions.teamId,
+          memberId: deductions.memberId,
+          iterationId: deductions.iterationId,
+          categoryId: deductions.categoryId,
+          deductedHours: deductions.deductedHours,
+          source: deductions.source,
+        })
+        .from(deductions)
+        .where(
+          and(
+            eq(deductions.teamId, teamId),
+            inArray(
+              deductions.iterationId,
+              sprints.map(({ id }) => id),
             ),
-          )
-          .orderBy(asc(deductions.categoryId))
-      : [];
-    const overheadCategoryIds = [
-      ...new Set(overheadDeductions.map((deduction) => deduction.categoryId)),
-    ];
-    const overheadCategories = await tx
-      .select({
-        categoryId: categories.id,
-        name: categories.name,
-        shortLabel: categories.shortLabel,
-        color: categories.color,
-        sortOrder: categories.sortOrder,
-        recordStatus: categories.recordStatus,
-      })
-      .from(categories)
-      .where(
-        and(
-          eq(categories.trainId, team.trainId),
-          eq(categories.kind, 'overhead'),
-          or(
-            eq(categories.recordStatus, 'active'),
-            inArray(categories.id, overheadCategoryIds),
           ),
+        )
+        .orderBy(asc(deductions.categoryId))
+    : [];
+  const overheadCategoryIds = [
+    ...new Set(overheadDeductions.map((deduction) => deduction.categoryId)),
+  ];
+  const overheadCategories = await tx
+    .select({
+      categoryId: categories.id,
+      name: categories.name,
+      shortLabel: categories.shortLabel,
+      color: categories.color,
+      sortOrder: categories.sortOrder,
+      recordStatus: categories.recordStatus,
+    })
+    .from(categories)
+    .where(
+      and(
+        eq(categories.trainId, team.trainId),
+        eq(categories.kind, 'overhead'),
+        or(
+          eq(categories.recordStatus, 'active'),
+          inArray(categories.id, overheadCategoryIds),
         ),
-      );
-    const [override] = await tx
-      .select({ velocity: overrides.velocity })
-      .from(overrides)
-      .where(velocityScope(teamId, piId));
-    return calculateTeamPiCapacity({
-      ...availability,
-      today,
-      iterations: sprints,
-      overheadCategories,
-      overheadDeductions,
-      team: {
-        id: team.id,
-        trainId: team.trainId,
-        trainName: train.name,
-        trainRecordStatus: train.recordStatus,
-        name: team.name,
-        hoursPerDay: team.hoursPerDay,
-        sprintOffsetWorkdays: team.sprintOffsetWorkdays,
-        deductionMode: team.deductionMode,
-        seedNormalizedVelocity: team.seedNormalizedVelocity,
-        recordStatus: team.recordStatus,
-      },
-      pi: {
-        id: pi.id,
-        trainId: pi.trainId,
-        name: pi.name,
-        startDate: pi.startDate,
-        endDate: pi.endDate,
-        lifecycleStatus: pi.lifecycleStatus,
-        recordStatus: pi.recordStatus,
-      },
-      allocation: await readTeamPiAllocation(tx, team, pi, today),
-      piVelocityOverride: override?.velocity ?? null,
-    });
-  });
+      ),
+    );
+  const [override] = await tx
+    .select({ velocity: overrides.velocity })
+    .from(overrides)
+    .where(velocityScope(teamId, piId));
+  return {
+    ...availability,
+    today,
+    iterations: sprints,
+    overheadCategories,
+    overheadDeductions,
+    team: {
+      id: team.id,
+      trainId: team.trainId,
+      trainName: train.name,
+      trainRecordStatus: train.recordStatus,
+      name: team.name,
+      hoursPerDay: team.hoursPerDay,
+      sprintOffsetWorkdays: team.sprintOffsetWorkdays,
+      deductionMode: team.deductionMode,
+      seedNormalizedVelocity: team.seedNormalizedVelocity,
+      recordStatus: team.recordStatus,
+    },
+    pi: {
+      id: pi.id,
+      trainId: pi.trainId,
+      name: pi.name,
+      startDate: pi.startDate,
+      endDate: pi.endDate,
+      lifecycleStatus: pi.lifecycleStatus,
+      recordStatus: pi.recordStatus,
+    },
+    allocation: await readTeamPiAllocation(tx, team, pi, today),
+    piVelocityOverride: override?.velocity ?? null,
+  };
 }
 
 export function updateTeamCapacitySettings(

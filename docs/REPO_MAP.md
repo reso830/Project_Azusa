@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.4.0 includes F001 foundations, F002 organization and cadence, F003 work categories and allocation, and F004 capacity engine and planner. Start here, then read the current feature's task slice. F005–F019 entries identify future ownership.
+Azusa 0.5.0 includes F001 foundations, F002 organization and cadence, F003 work categories and allocation, F004 capacity engine and planner, and F005 Team Calendar and availability. Start here, then read the current feature's task slice. F006–F019 entries identify future ownership.
 
 ## Entry points and boundaries
 
@@ -59,6 +59,18 @@ Request flow: `app adapter → application service → domain validation + persi
 | [`src/app/api/capacity/`](../src/app/api/capacity/) | Capacity read, Team settings, velocity override, and individual and bulk overhead routes. |
 | [`page.tsx`](../src/app/capacity/page.tsx) and [`src/ui/capacity/`](../src/ui/capacity/) | Planner entry point and workspace with Team/PI selection, KPIs, allocation, Member table, and calculation breakdown. |
 | [F004 spec package](../specs/004-capacity-engine-planner/) | Spec, plan, tasks, and API contract. Capacity tests cover golden calculations, upgrade and CLI restore, persistence, HTTP, and browser behavior. |
+
+## F005 Team Calendar and availability
+
+| Entry point | Responsibility |
+| --- | --- |
+| [Calendar domain](../src/domain/calendar/) and [capacity engine](../src/domain/capacity/engine.ts) | `schemas.ts` validates calendar inputs, `grid.ts` derives Sprint windows and the Key, and `holiday-overrides.ts` handles library identity. The shared engine calculates post-FTE event and overtime effects and daily development hours. |
+| [Calendar application services](../src/application/calendar/) | `calendar-service.ts` assembles the Sprint read model and owns operational calendar writes. `holiday-management-service.ts` handles annual Location views, company holidays, overrides, suppressions, and refresh. |
+| [Calendar API](../src/app/api/calendar/) | Sprint reads and endpoints for absences, overtime, ceremonies, meetings, milestones, holidays, refresh, and suppression restore. |
+| [Calendar page](../src/app/calendar/page.tsx), [Holiday Management page](../src/app/calendar/holidays/page.tsx), and [calendar UI](../src/ui/calendar/) | Sprint selection, availability and development-hour grids, Key, event tables, editors, and provisional annual Holiday Management. |
+| [Calendar schema](../src/persistence/schema/calendar.ts) and [migration `0004`](../src/persistence/migrations/0004_team_calendar_availability.sql) | Calendar tables, holiday override links, legacy absence-hour compatibility, and Drizzle journal/snapshot. |
+| [Capacity service](../src/application/capacity/capacity-service.ts) and [breakdown popover](../src/ui/capacity/BreakdownPopover.tsx) | Load the same calendar inputs for `/capacity` and surface event deductions, overtime, and capacity warnings. |
+| [F005 spec package](../specs/005-team-calendar-availability/) | Spec, plan, tasks, and contracts. Calendar unit, integration, visual, and end-to-end specs cover the calculation and operational workflows. |
 
 ## Common modification paths
 

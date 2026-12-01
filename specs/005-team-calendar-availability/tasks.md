@@ -28,7 +28,7 @@
 
 **Purpose**: Establish pure TypeScript calendar schemas, grid/legend helpers, override/suppression-aware holiday resolution (`A4`), and extend F004's pure capacity engine (`src/domain/capacity/`) with post-FTE clock-time ceremonies/meetings, post-FTE planned overtime, daily Dev Hours, holiday `devDaysLost`, and optional commitment comparisons (`A1`–`A3`), verified deterministically with Vitest before touching persistence or UI.
 
-- [ ] **T001** `[P]` `[US5]` Implement library holiday identity & override/suppression resolution helpers
+- [x] **T001** `[P]` `[US5]` Implement library holiday identity & override/suppression resolution helpers
   - **Target files/components**: `src/domain/calendar/holiday-overrides.ts`, `src/domain/organization/holidays.ts`
   - **Expected behavior**:
     - Create `makeLibrarySourceKey(date, name)` in `src/domain/calendar/holiday-overrides.ts` returning `"${date}|${name.trim().toLowerCase()}"`.
@@ -37,7 +37,7 @@
   - **Validation/test location**: `tests/unit/calendar-domain.test.ts` (`T004`) and existing F002/F004 unit tests via `npm run test:run`.
   - **Out-of-scope files/components**: Persistence schemas (`Phase 02`), `date-holidays` seeding (`Phase 03`).
 
-- [ ] **T002** `[P]` `[US1, US2, US3, US5]` Create strict Zod v4 calendar schemas (and deprecate F002 `extraHours`) + pure Sprint grid & dynamic legend builders
+- [x] **T002** `[P]` `[US1, US2, US3, US5]` Create strict Zod v4 calendar schemas (and deprecate F002 `extraHours`) + pure Sprint grid & dynamic legend builders
   - **Target files/components**: `src/domain/calendar/schemas.ts`, `src/domain/calendar/grid.ts`, `src/domain/organization/schemas.ts`
   - **Expected behavior**:
     - `schemas.ts`: Define `.strict()` Zod v4 schemas matching `specs/005-team-calendar-availability/contracts/api.md`: `CalendarViewQuerySchema`, `CreateCalendarAbsenceSchema` (required ISO weekday date — rejects floating/undated leave and Sat/Sun), `UpdateCalendarAbsenceSchema` (at least one field; supports `status: 'active' | 'cancelled'`; **rejects `status: 'cancelled'` combined with `date`, `absenceTypeId`, `portion`, or `planned` fields** per `R5`), `UpsertPlannedOvertimeSchema` (`durationMinutes` integer `15..1440`, `% 15 === 0`), `DeletePlannedOvertimeQuerySchema`, `CreateCeremonySchema` (enforcing `isRecurringDaily === true => date === null`, `isRecurringDaily === false => date` ISO weekday, `durationMinutes` `15..1440` `% 15 === 0`), `UpdateCeremonySchema`, `CreateMeetingSchema` (weekday `date`, `wholeTeam === true => empty/omitted attendeeMemberIds`, `wholeTeam === false => non-empty unique attendeeMemberIds`), `UpdateMeetingSchema`, `CreateMilestoneSchema`, `UpdateMilestoneSchema`, `AnnualHolidaysQuerySchema` (`year` `2000..2100`), `CreateOperationalHolidaySchema`, `UpdateOperationalHolidaySchema`, `DeleteHolidayQuerySchema` (optional `suppressLibrary` boolean), and `RefreshHolidaysSchema`.
@@ -47,7 +47,7 @@
   - **Validation/test location**: `tests/unit/calendar-domain.test.ts` (`T004`) and `tests/unit/organization-roles-schemas.test.ts`.
   - **Out-of-scope files/components**: API Route Handlers (`Phase 04`), React UI (`Phase 05`).
 
-- [ ] **T003** `[US1, US4, US5]` Extend pure F004 capacity engine for post-FTE ceremonies/meetings, post-FTE planned overtime, daily Dev Hours, holiday `devDaysLost`, and optional commitment comparisons
+- [x] **T003** `[US1, US4, US5]` Extend pure F004 capacity engine for post-FTE ceremonies/meetings, post-FTE planned overtime, daily Dev Hours, holiday `devDaysLost`, and optional commitment comparisons
   - **Target files/components**: `src/domain/capacity/types.ts`, `src/domain/capacity/engine.ts`
   - **Expected behavior**:
     - In `types.ts`: **Remove** the unused F004 `futureAvailability` placeholder and add unified top-level optional fields on `CapacityEngineInput`: `ceremonies?`, `meetings?`, `plannedOvertime?`, `suppressedHolidayKeys?`, and `commitments?: { pi?: { committedAt: string; byIteration: ReadonlyMap<string, ReadonlyMap<string, number>> }; sprint?: { committedAt: string; byIteration: ReadonlyMap<string, ReadonlyMap<string, number>> } }` (per-Iteration, per-Member committed integer minutes). Add `overridesLibraryKey?: string | null` to the engine's `Holiday` type. Add distinct warning codes (`'over_deducted' | 'events_exceed_day' | 'events_exceed_sprint'`) and expose `calendarEventMinutes`, `calendarEventDaysRaw`, `overtimeMinutes`, `overtimeDaysRaw`, and `hasEventsWarning` on `MemberIterationBreakdown` (`R3`).
@@ -63,7 +63,7 @@
   - **Validation/test location**: `tests/unit/capacity-golden.test.ts`, `tests/unit/capacity-engine.test.ts`, and `tests/unit/calendar-domain.test.ts` (`T004`).
   - **Out-of-scope files/components**: Persistence services (`Phase 03`), UI components (`Phase 05`).
 
-- [ ] **T004** `[US1, US2, US3, US4, US5]` Add comprehensive pure Vitest unit & golden tests for calendar domain rules and extended F004/F005 capacity engine
+- [x] **T004** `[US1, US2, US3, US4, US5]` Add comprehensive pure Vitest unit & golden tests for calendar domain rules and extended F004/F005 capacity engine
   - **Target files/components**: `tests/unit/calendar-domain.test.ts`, `tests/unit/capacity-engine.test.ts`
   - **Expected behavior**:
     - `calendar-domain.test.ts`: Test `makeLibrarySourceKey`, `resolveEffectiveLocationHolidays` (same-date override, moved-date `overridesLibraryKey` override **crossing a Sprint/PI boundary** per `R2`, `suppressedKeys` suppression, idempotency), `buildSprintCalendarDays` (2w, 3w, 4w compact, **`±1`-shifted 3-week Sprint asserting `weeksCount === 3`, `compact === false`, and `4` `CW##` bands with exact day spans** per `R7`, contiguous weekend ownership per `R4`, month dividers), `buildDynamicCalendarKey` (dynamic F002 `AbsenceType[]` + future custom type auto-inclusion), and all strict Zod schemas (rejecting undated/weekend absences, **rejecting `UpdateCalendarAbsenceSchema` combining `status: 'cancelled'` with `date`/`absenceTypeId`/`portion`/`planned` per `R5`**, `CreateAbsenceSchema` non-null `extraHours` per `R1`, `10`-min off-step durations, daily ceremony with non-null date, weekend meeting, non-whole-team meeting with empty attendees, unknown keys).
@@ -78,7 +78,7 @@
 
 **Purpose**: Extend `holidays` with `overrides_library_key`, add `holiday_suppressions`, `planned_overtime`, `sprint_ceremonies`, `meetings`, `meeting_attendees`, and `milestones` in Drizzle with `ON DELETE RESTRICT` foreign keys and canonical integer-minute SQL `CHECK` constraints, commit additive migration `0004_team_calendar_availability.sql` with journal/snapshot metadata, and verify F004→F005 upgrade and CLI `db:backup`/`db:restore` round-trip safety.
 
-- [ ] **T005** `[US2, US3, US5]` Extend `src/persistence/schema/calendar.ts` and commit additive migration `0004_team_calendar_availability.sql`
+- [x] **T005** `[US2, US3, US5]` Extend `src/persistence/schema/calendar.ts` and commit additive migration `0004_team_calendar_availability.sql`
   - **Target files/components**: `src/persistence/schema/calendar.ts`, `src/persistence/migrations/0004_team_calendar_availability.sql`, `src/persistence/migrations/meta/_journal.json`, `src/persistence/migrations/meta/0004_snapshot.json`
   - **Expected behavior**:
     - In `src/persistence/schema/calendar.ts`:
@@ -89,7 +89,7 @@
   - **Validation/test location**: `tests/integration/calendar-migration-backup.test.ts` (`T006`).
   - **Out-of-scope files/components**: `src/persistence/lock.ts`, `src/persistence/backup.ts`.
 
-- [ ] **T006** `[US6]` Add integration tests for F004→F005 migration upgrade, direct SQL constraints, and CLI `db:backup`/`db:restore` round-trip
+- [x] **T006** `[US6]` Add integration tests for F004→F005 migration upgrade, direct SQL constraints, and CLI `db:backup`/`db:restore` round-trip
   - **Target files/components**: `tests/integration/calendar-migration-backup.test.ts`, `tests/integration/migration-upgrade.test.ts` (update only if journal entry count is asserted)
   - **Expected behavior**:
     - Test 1 (F004→F005 upgrade): Apply `0000`–`0003`, insert F001–F004 rows including an `absences` row with a legacy non-null `extra_hours` value (e.g., `2.0`), run `runMigrations()` applying `0004_team_calendar_availability.sql`, and assert 100% of F001–F004 rows survive intact with `holidays.overrides_library_key = null` and the existing `absences.extra_hours` value left unchanged (`R1`).
@@ -105,7 +105,7 @@
 
 **Purpose**: Implement `calendar-service.ts` and `holiday-management-service.ts`, wire F005 ceremonies/meetings/overtime/suppressions into F004's `capacity-service.ts` so `/calendar` and `/capacity` agree identically (`A2`), update F002 delete `409` guards (`FR-014`), and verify every persistence invariant against real PGlite.
 
-- [ ] **T007** `[P]` `[US1, US2, US3, US4]` Implement transactional `src/application/calendar/calendar-service.ts`
+- [x] **T007** `[P]` `[US1, US2, US3, US4]` Implement transactional `src/application/calendar/calendar-service.ts`
   - **Target files/components**: `src/application/calendar/calendar-service.ts`
   - **Expected behavior**:
     - Implement `getTeamSprintCalendar(db, { teamId, piId, iterationId }, opts)` loading Team, ART, PI, Iteration, dated `member_team_assignments` and `planned_overtime` over the full contiguous calendar window `[calendarStartDate .. calendarEndDate]` (`R4`, `R7`), Members (eligible `Team member`s + non-dev roles), Locations, Holidays matching `(date BETWEEN start AND end) OR (overrides_library_key IS NOT NULL AND left(overrides_library_key, 10) BETWEEN start AND end)` + `holiday_suppressions` (`R2`), `AbsenceType` catalog, `Absences`, `overhead_deductions`, `sprint_ceremonies`, `meetings` + `meeting_attendees`, and `milestones`, delegating 100% of math to `calculateTeamSprintCalendarCapacity`.
@@ -119,7 +119,7 @@
   - **Validation/test location**: `tests/integration/calendar-persistence.test.ts` (`T010`).
   - **Out-of-scope files/components**: HTTP Route Handlers (`Phase 04`), UI components (`Phase 05`).
 
-- [ ] **T008** `[P]` `[US5]` Export offline holiday year generator in `src/persistence/seed.ts` and implement `src/application/calendar/holiday-management-service.ts`
+- [x] **T008** `[P]` `[US5]` Export offline holiday year generator in `src/persistence/seed.ts` and implement `src/application/calendar/holiday-management-service.ts`
   - **Target files/components**: `src/persistence/seed.ts`, `src/application/calendar/holiday-management-service.ts`
   - **Expected behavior**:
     - Export a clean offline `generateLibraryHolidaysForYear(location, year)` helper from `src/persistence/seed.ts` using existing `date-holidays` `3.39.2` (preserving `isEstimatedHolidayRule` for `confirmed = false` and `library_seed_cutoff_date` rules).
@@ -134,7 +134,7 @@
   - **Validation/test location**: `tests/integration/calendar-persistence.test.ts` (`T010`).
   - **Out-of-scope files/components**: F002 Location CRUD (`organization/calendar-reference-service.ts` except delete guard & effective read in `T009`).
 
-- [ ] **T009** `[US4, US5, US6]` Wire F005 calendar inputs into F004 `capacity-service.ts` and update F002 delete & offset guards
+- [x] **T009** `[US4, US5, US6]` Wire F005 calendar inputs into F004 `capacity-service.ts` and update F002 delete & offset guards
   - **Target files/components**: `src/application/capacity/capacity-service.ts`, `src/application/organization/organization-service.ts`, `src/application/organization/cadence-service.ts`, `src/application/organization/calendar-reference-service.ts`
   - **Expected behavior**:
     - In `capacity-service.ts`: load `member_team_assignments` and `planned_overtime` over the PI's full contiguous calendar window `[firstCalendarStartDate .. lastCalendarEndDate]` (extending a Friday-ending final Sprint through Sunday `+2` days per `R4`/`R7`), load holidays with `OR (overrides_library_key IS NOT NULL AND left(overrides_library_key, 10) BETWEEN start AND end)` (`R2`), plus `sprint_ceremonies`, `meetings` + `meeting_attendees`, and `holiday_suppressions` for the PI's Iterations, and pass them into `calculateTeamPiCapacity()` so `/capacity` and `/calendar` always report identical reconciled dev days, dev hours, and Forecast SP (`A2`, `R7`).
@@ -145,7 +145,7 @@
   - **Validation/test location**: `tests/integration/calendar-persistence.test.ts` (`T010`) and existing F002/F004 integration tests.
   - **Out-of-scope files/components**: HTTP Route Handlers (`Phase 04`).
 
-- [ ] **T010** `[US1, US2, US3, US4, US5, US6]` Add real-PGlite integration tests for calendar persistence, `/calendar`↔`/capacity` reconciliation, holiday lifecycle/refresh, and F002 guards
+- [x] **T010** `[US1, US2, US3, US4, US5, US6]` Add real-PGlite integration tests for calendar persistence, `/calendar`↔`/capacity` reconciliation, holiday lifecycle/refresh, and F002 guards
   - **Target files/components**: `tests/integration/calendar-persistence.test.ts`
   - **Expected behavior**:
     - Verify absence create/edit/move/cancel (`status = 'cancelled'`), undated & weekend rejection, unassigned-date rejection on create/move, historical & backdated assignments, **cancel-only skipping the dated-assignment check**, **repeat cancel on an already-cancelled row (without `note` → `200` no-op; with `note` → `200` updates `note` only)**, **combined `status: 'cancelled'` + `date`/`absenceTypeId`/`portion`/`planned` rejected with `400 VALIDATION_ERROR`**, **other edits on an already-cancelled absence without setting `status: 'active'` rejected with `409 CONFLICT`** (`R5`), `BT`/`WFH`/`ON_SITE` zero deduction, `HD` half-day deduction.
@@ -165,28 +165,28 @@
 
 **Purpose**: Expose thin, strict Zod-validated Next.js App Router Route Handlers for all F005 endpoints matching `contracts/api.md`, verified by dedicated `tests/integration/calendar-routes.test.ts`.
 
-- [ ] **T011** `[P]` `[US1, US2]` Implement `GET /api/calendar`, `POST /api/calendar/absences`, `PATCH /api/calendar/absences/[id]`, and `PUT|DELETE /api/calendar/overtime`
+- [x] **T011** `[P]` `[US1, US2]` Implement `GET /api/calendar`, `POST /api/calendar/absences`, `PATCH /api/calendar/absences/[id]`, and `PUT|DELETE /api/calendar/overtime`
   - **Target files/components**: `src/app/api/calendar/route.ts`, `src/app/api/calendar/absences/route.ts`, `src/app/api/calendar/absences/[id]/route.ts`, `src/app/api/calendar/overtime/route.ts`
   - **Expected behavior**: Wire thin HTTP adapters reusing `readQuery`, `readBody`, `organizationDb`, and `organizationResponse` (`Cache-Control: no-store`, `200`/`201`, uniform `400`/`404`/`409`/`503` envelopes) matching `contracts/api.md` §§1–3.
   - **Constraints**: Zero calculation or DB logic in route handlers; reject unknown keys and actor fields.
   - **Validation/test location**: `tests/integration/calendar-routes.test.ts` (`T014`).
   - **Out-of-scope files/components**: Existing `/api/organization/*`, `/api/categories/*`, `/api/capacity/*` routes.
 
-- [ ] **T012** `[P]` `[US3]` Implement `/api/calendar/ceremonies`, `/api/calendar/meetings`, and `/api/calendar/milestones` Route Handlers
+- [x] **T012** `[P]` `[US3]` Implement `/api/calendar/ceremonies`, `/api/calendar/meetings`, and `/api/calendar/milestones` Route Handlers
   - **Target files/components**: `src/app/api/calendar/ceremonies/route.ts`, `src/app/api/calendar/ceremonies/[id]/route.ts`, `src/app/api/calendar/meetings/route.ts`, `src/app/api/calendar/meetings/[id]/route.ts`, `src/app/api/calendar/milestones/route.ts`, `src/app/api/calendar/milestones/[id]/route.ts`
   - **Expected behavior**: Wire thin HTTP adapters (`POST` → `201`, `PATCH`/`DELETE` → `200`, `Cache-Control: no-store`) matching `contracts/api.md` §§4–6.
   - **Constraints**: Zero business logic in route handlers.
   - **Validation/test location**: `tests/integration/calendar-routes.test.ts` (`T014`).
   - **Out-of-scope files/components**: UI components.
 
-- [ ] **T013** `[P]` `[US5]` Implement `/api/calendar/holidays`, `/api/calendar/holidays/[id]`, `/api/calendar/holidays/refresh`, and `/api/calendar/holidays/suppressions/[id]` Route Handlers
+- [x] **T013** `[P]` `[US5]` Implement `/api/calendar/holidays`, `/api/calendar/holidays/[id]`, `/api/calendar/holidays/refresh`, and `/api/calendar/holidays/suppressions/[id]` Route Handlers
   - **Target files/components**: `src/app/api/calendar/holidays/route.ts`, `src/app/api/calendar/holidays/[id]/route.ts`, `src/app/api/calendar/holidays/refresh/route.ts`, `src/app/api/calendar/holidays/suppressions/[id]/route.ts`
   - **Expected behavior**: Wire thin HTTP adapters (`GET` → `200`, `POST` → `201`, `PATCH`/`DELETE`/`POST refresh` → `200`, `Cache-Control: no-store`, supporting `?suppressLibrary=true` on `DELETE /holidays/[id]` and un-suppress restore on `DELETE /holidays/suppressions/[id]`) matching `contracts/api.md` §7.
   - **Constraints**: Zero external network calls (offline `date-holidays` only).
   - **Validation/test location**: `tests/integration/calendar-routes.test.ts` (`T014`).
   - **Out-of-scope files/components**: F002 `/api/organization/locations/*` routes.
 
-- [ ] **T014** `[US1, US2, US3, US4, US5]` Add dedicated HTTP Route Handler contract tests (`calendar-routes.test.ts`)
+- [x] **T014** `[US1, US2, US3, US4, US5]` Add dedicated HTTP Route Handler contract tests (`calendar-routes.test.ts`)
   - **Target files/components**: `tests/integration/calendar-routes.test.ts`
   - **Expected behavior**: Exercise every `/api/calendar/*` route against a real PGlite test context verifying `200`/`201` happy paths (including **repeat cancel on an already-cancelled absence with and without `note` returning `200`**), `Cache-Control: no-store`, `400 VALIDATION_ERROR` (undated/weekend absence, **combined `status: 'cancelled'` + `date`/`absenceTypeId`/`portion`/`planned`**, off-step `10`-min duration, unknown keys, actor injection, invalid UUIDs, empty attendee list when `wholeTeam = false`), `404 NOT_FOUND`, and `409 CONFLICT` (**editing an already-cancelled absence without setting `status: 'active'`**, cross-ART mismatch, duplicate Daily stand-up, archived ART/Team/PI/Member/Location writes, overlapping active capacity-affecting absence).
   - **Constraints**: Separate file from `calendar-persistence.test.ts`; zero external network requests.
@@ -201,7 +201,7 @@
 
 *(Note: `T017–T023` share `src/ui/calendar/calendar.module.css` and are ordered sequentially without `[P]`.)*
 
-- [ ] **T015** `[US1]` Extend floating header context with Sprint selector on `/calendar` in `src/ui/shell/OrganizationContext.tsx`, `src/ui/shell/HeaderContextSelector.tsx`, and `src/ui/shell/FloatingHeader.tsx`
+- [x] **T015** `[US1]` Extend floating header context with Sprint selector on `/calendar` in `src/ui/shell/OrganizationContext.tsx`, `src/ui/shell/HeaderContextSelector.tsx`, and `src/ui/shell/FloatingHeader.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v2.zip` → `prototype/LeaveCalendar.dc.html#L34-L40` & `screenshots/10-team-calendar-2w.png` (4th breadcrumb picker `› Sprint` showing Sprint name, date range, and `Upcoming` / `Current` / `Done` status pill; shown on `/calendar` while leaving `/capacity` and `/organization` headers unchanged).
   - **Breakpoints/checkpoints**: `1440px` (fidelity baseline), `1024px`, `768px`; states: active PI with multiple Sprints (current/upcoming/done), PI with `0` Iterations (`No sprints`), and atomic `setSelection({ teamId, piId, iterationId? })` sync.
   - **Translation note**: Reuse the existing `ContextPicker` component and `shell.module.css` styles in `HeaderContextSelector.tsx`; persist optional `iterationId` in `OrganizationContext` and default to the current Iteration of the selected PI (or first Iteration if none is current).
@@ -209,7 +209,7 @@
   - **Done when**: Tier 1 (`npm run test:visual` including `shell-fidelity.spec.ts` & `team-calendar.spec.ts` in `T024`) green at `1440px`, `1024px`, `768px` AND Tier 2 frozen-state screenshots reviewed against `10-team-calendar-2w.png`.
   - **Out-of-scope files/components**: Main logo navigation menu (`nav-config.ts`), disabled profile-menu `Settings`.
 
-- [ ] **T016** `[US4]` Update `/capacity` Breakdown Popover & Member Capacity Table for F005 events, overtime, and distinct warning codes (`R3`)
+- [x] **T016** `[US4]` Update `/capacity` Breakdown Popover & Member Capacity Table for F005 events, overtime, and distinct warning codes (`R3`)
   - **Target files/components**: `src/ui/capacity/BreakdownPopover.tsx`, `src/ui/capacity/MemberCapacityTable.tsx`
   - **Match**: Existing F004 Kumiko breakdown popover and cell-marker styling in `src/ui/capacity/capacity.module.css` (`specs/004-capacity-engine-planner/spec.md` §3.6, `R8`).
   - **Breakpoints/checkpoints**: `1440px`, `1024px`, `768px`; states: Member with zero events/overtime (existing F004 tests unchanged), Member with ceremonies/meetings + planned overtime, Member with `'over_deducted'` vs `'events_exceed_day'` vs `'events_exceed_sprint'`.
@@ -218,7 +218,7 @@
   - **Done when**: Existing `tests/visual/capacity-planner.spec.ts` and `tests/e2e/capacity-planner.spec.ts` pass AND `tests/e2e/team-calendar.spec.ts` verifies `/capacity` breakdown shows ceremonies, meetings, overtime, and distinct warning messages.
   - **Out-of-scope files/components**: `/capacity` KPI layout or overhead editing flows (`F004`).
 
-- [ ] **T017** `[US1, US4]` Build `/calendar` page entry, title row, view switch & commitment chips in `src/app/calendar/page.tsx`, `src/ui/calendar/TeamCalendarWorkspace.tsx`, and `src/ui/calendar/calendar.module.css`
+- [x] **T017** `[US1, US4]` Build `/calendar` page entry, title row, view switch & commitment chips in `src/app/calendar/page.tsx`, `src/ui/calendar/TeamCalendarWorkspace.tsx`, and `src/ui/calendar/calendar.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v2.zip` → `prototype/LeaveCalendar.dc.html#L55-L74` & `screenshots/10-team-calendar-2w.png` (page padding `24px 28px 32px`, `Zen Kaku Gothic New` `28px` bold `"Team calendar"` title, right-aligned `"Sprint planning"` `/sprint-planning` and `"Capacity planner"` `/capacity` white `10px`-radius buttons with Kumiko icons, white `14px`-radius calendar card, segmented `Days off | Dev hours` radio toggle on `#ECECEE` with `#1A1B22` active pill, instructional copy updated for `D1`, and right-aligned commitment status chips per `D4`: `PI not started · capacity is live` [with tooltip clarifying `"No PI commitment snapshot exists yet (PI Commitments arrive in F012). Capacity reflects live calendar edits."` even when `pi.lifecycleStatus === 'in_progress'`] and `Sprint not started`).
   - **Breakpoints/checkpoints**: `1440px` (fidelity baseline), `1024px`, `768px`; states: loading, DB-unavailable/error alert with Retry, no Team/PI/Iteration empty state, archived ART/Team/PI URL deep-link read-only banner (`"Viewing archived <Team> · <PI> (read-only)"` + `"Return to active selection"`, disabling all cell/table mutations in the UI per `R5`), invalid deep-link dismissible notice, and active populated state.
   - **Translation note**: Lift title row, toolbar, segmented switch, and commitment chip CSS directly from `LeaveCalendar.dc.html#L55-L74` into `calendar.module.css`; mirror F004's atomic deep-link sync + URL clearing pattern.
@@ -226,7 +226,7 @@
   - **Done when**: Tier 1 (`npm run test:visual`) green at `1440px`, `1024px`, `768px` AND Tier 2 screenshots reviewed against `10-team-calendar-2w.png`.
   - **Out-of-scope files/components**: Commitment creation buttons (`F012`/`F013`).
 
-- [ ] **T018** `[US1, US4]` Build Member × Day Calendar Grid (`Days off` & `Dev hours`, 2w/3w/4w) in `src/ui/calendar/CalendarGrid.tsx` and `src/ui/calendar/calendar.module.css`
+- [x] **T018** `[US1, US4]` Build Member × Day Calendar Grid (`Days off` & `Dev hours`, 2w/3w/4w) in `src/ui/calendar/CalendarGrid.tsx` and `src/ui/calendar/calendar.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v2.zip` → `prototype/LeaveCalendar.dc.html#L75-L96`, `LeaveCalendar3w.dc.html`, `LeaveCalendar4w.dc.html`, and `screenshots/10-team-calendar-2w.png`, `10b-team-calendar-3w.png`, `10c-team-calendar-4w.png` (ISO `CW##` week band spanning exact day count per ISO week for `±1` offsets per `R4`, `2px` month-boundary divider, clickable working date headers with `#F8CBAD` ceremony tint, `#FFFF90` today ring, and `#D00000` solid red milestone override, Member name + `#1A1B22` Location badge, `#808080` weekends, `#C5E0B4` holidays with `est.` indicator when unconfirmed, compact columns for ≥4-week Sprints, Dev Hours per-Member daily cells + Sprint `Overhead` reconciliation column per `D3` + `Dev h` total + conditional `vs PI`/`vs Sprint` columns when commitments exist + Team daily, Team `Overhead`, and Team `Dev h` totals summing eligible `Team member`s only, with Team/Member tooltips explaining any pre-FTE/event clamp).
   - **Breakpoints/checkpoints**: `1440px` (2w, 3w, and 4w fidelity baseline), `1024px`, `768px` (horizontal scroll inside card, zero page overflow); states: `Days off` view, `Dev hours` view, multi-marker cell (e.g. holiday + overtime), mid-Sprint unassigned cells, non-dev role rows (`SM`/`PO`/`Admin`/`RTE` muted with role pill and **`—`** in daily & Sprint `Dev h` cells), and distinct `'over_deducted'` / `'events_exceed_day'` / `'events_exceed_sprint'` warning badges.
   - **Translation note**: Lift grid template, weekend proportions (`0.55fr` vs `1fr`, collapsible to `6px` divider if tight on 4-week view), compact 4w column widths (`118px` name / `48px` total), cell typography (`IBM Plex Mono`), and header precedence (`Milestone > Today > Ceremony`) from `LeaveCalendar*.dc.html`.
@@ -234,7 +234,7 @@
   - **Done when**: Tier 1 (`npm run test:visual`) green at `1440px`, `1024px`, `768px` AND Tier 2 screenshots reviewed against `10-team-calendar-2w.png`, `10b-team-calendar-3w.png`, and `10c-team-calendar-4w.png`.
   - **Out-of-scope files/components**: Capacity formula calculations (consumed strictly from `GET /api/calendar`).
 
-- [ ] **T019** `[US2]` Build Dynamic Calendar Key / Legend in `src/ui/calendar/CalendarKey.tsx` and `src/ui/calendar/calendar.module.css`
+- [x] **T019** `[US2]` Build Dynamic Calendar Key / Legend in `src/ui/calendar/CalendarKey.tsx` and `src/ui/calendar/calendar.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v2.zip` → `prototype/LeaveCalendar.dc.html#L98-L104` & `screenshots/10-team-calendar-2w.png` (`border-top: 1px solid #EFEAE3`, `190px` `"Key"` heading, 4-column swatch grid with `24×22px` `5px`-radius code chips; applying Deviation `D2`: dynamically derived from `absenceTypes[]` from F002 + Planned Overtime + Cancelled + calendar markers `Milestone`, `Scrum event`, `Weekend`, `Holiday`, `Today`, omitting unseeded `Misc.`/`AWOL`).
   - **Breakpoints/checkpoints**: `1440px` (4-column grid), `1024px`, `768px` (clean wrap); states: default 6 F002 `AbsenceType`s and extra custom `AbsenceType` rendered automatically.
   - **Translation note**: Lift Key container and swatch geometry from `LeaveCalendar.dc.html#L98-L104`; render swatches dynamically from `buildDynamicCalendarKey(absenceTypes)`.
@@ -242,7 +242,7 @@
   - **Done when**: Tier 1 (`npm run test:visual`) green at `1440px`, `1024px`, `768px` AND Tier 2 screenshots reviewed.
   - **Out-of-scope files/components**: Hardcoded absence-type enums.
 
-- [ ] **T020** `[US2]` Build Member × Day Cell Entry Popover (`CellEntryPopover.tsx`) for absences, planned overtime, and multi-entry inspection
+- [x] **T020** `[US2]` Build Member × Day Cell Entry Popover (`CellEntryPopover.tsx`) for absences, planned overtime, and multi-entry inspection
   - **Match**: Azusa Kumiko dialog/popover visual language (`#FFFFFF` surface, `16px` radius, `0 24px 60px rgba(26,27,34,.22)` elevation, `#1A1B22` primary action, `:focus-visible` `2px solid #E07F24`) fulfilling Deviation `D1`, `A3`, and `A5`.
   - **Breakpoints/checkpoints**: `1440px`, `1024px`, `768px`; states: empty weekday cell (add absence or add overtime defaulting to `2 h` in `0.25 h` steps), weekend/holiday cell (shows holiday/weekend info + add/edit planned overtime), occupied active cell (inspect existing entries without auto-cancelling, edit date/type/portion/planned/note, explicit **Cancel** setting `status = 'cancelled'`), **cancelled entry** (shows read-only summary + **Reactivate** and **Edit note** controls; **Cancel** and date/type/portion/planned edit fields are hidden), **multi-entry cell containing both an active and a cancelled record** (renders active controls on the active entry and cancelled controls on the cancelled entry, alongside holiday/overtime/AM+PM combinations), and non-blocking advisory warning banners when overtime overlaps an active full-day absence or falls outside an active Sprint window.
   - **Translation note**: Keyboard-accessible (`Escape` closes, returns focus to cell trigger); supports moving an absence to another weekday via date input; disabled in read-only archived mode.
@@ -250,7 +250,7 @@
   - **Done when**: Tier 1 (`npm run test:visual`) green at `1440px`, `1024px`, `768px` AND Tier 2 screenshot of open popover reviewed.
   - **Out-of-scope files/components**: Direct one-click cancellation on cell click (`D1`), self-service auth.
 
-- [ ] **T021** `[US3]` Build Team Milestone Modal (`MilestoneModal.tsx`)
+- [x] **T021** `[US3]` Build Team Milestone Modal (`MilestoneModal.tsx`)
   - **Match**: `docs/handoffs/azusa-handoff-v2.zip` → `prototype/LeaveCalendar.dc.html#L139-L157` (centered `440px` modal, `#D00000` `12×12px` square badge, `"Add milestone"` when date is empty vs `"Milestones"` when milestones exist with inline rename inputs, `✕` remove buttons, `"Add another"` row, and `"Done"` button; date text when opened from date header vs Sprint working-date `<select>` when opened from Milestones table `+ Add`).
   - **Breakpoints/checkpoints**: `1440px`, `1024px`, `768px`; states: empty date from header, date with 1+ milestones from header (inline edit + remove + add another), and table `+ Add` with date selector.
   - **Translation note**: Replicate DOM structure and spacing from `LeaveCalendar.dc.html#L139-L157` element-for-element; wire `Escape` close and focus return.
@@ -258,7 +258,7 @@
   - **Done when**: Tier 1 (`npm run test:visual`) green at `1440px`, `1024px`, `768px` AND Tier 2 screenshot of open modal reviewed.
   - **Out-of-scope files/components**: ART-level milestones (`F019`), work-item milestone links (`F007`).
 
-- [ ] **T022** `[US3, US5]` Build 2 × 2 Tables Below Grid (`Holidays`, `Milestones`, `Scrum ceremonies`, `Meetings`) in `src/ui/calendar/CalendarTables.tsx` and `src/ui/calendar/calendar.module.css`
+- [x] **T022** `[US3, US5]` Build 2 × 2 Tables Below Grid (`Holidays`, `Milestones`, `Scrum ceremonies`, `Meetings`) in `src/ui/calendar/CalendarTables.tsx` and `src/ui/calendar/calendar.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v2.zip` → `prototype/LeaveCalendar.dc.html#L107-L137` & `screenshots/10-team-calendar-2w.png` (`grid-template-columns: repeat(2, minmax(0, 1fr))`, `gap: 12px`, four `#FFFFFF` `14px`-radius cards: top-left **Holidays** with `Manage holidays ›` link to `/calendar/holidays` per `D5` and F004 FTE-weighted `Dev days` lost + `est.` badge; top-right **Milestones** with `+ Add` and `✕` remove + empty italic copy; bottom-left **Scrum ceremonies** with `Daily` row + chronological dated ceremonies + `+ Add`/edit/remove; bottom-right **Meetings** with `Whole team` or overlapping circular initials avatars + `+ Add`/edit/remove + attendee picker).
   - **Breakpoints/checkpoints**: `1440px` (2 × 2 grid matching prototype), `1024px`, `768px` (stacks cleanly to 1 column without overflow); states: populated Sprint, empty tables, ceremony add/edit form (Daily toggle vs dated picker + 15-min duration), meeting add/edit form (Whole team toggle vs Member multi-select).
   - **Translation note**: Lift 2 × 2 card grids, row heights (`min-height: 40px`), color swatches (`#C5E0B4`, `#D00000`, `#F8CBAD`, `#BDD7EE`), and avatar stack CSS from `LeaveCalendar.dc.html#L107-L137`.
@@ -266,7 +266,7 @@
   - **Done when**: Tier 1 (`npm run test:visual`) green at `1440px`, `1024px`, `768px` AND Tier 2 screenshots reviewed against `10-team-calendar-2w.png`.
   - **Out-of-scope files/components**: `OverheadDeduction` editing (`/capacity`).
 
-- [ ] **T023** `[US5]` Build Decoupled Provisional Holiday Management View (`HolidayManagementView.tsx` + `/calendar/holidays`)
+- [x] **T023** `[US5]` Build Decoupled Provisional Holiday Management View (`HolidayManagementView.tsx` + `/calendar/holidays`)
   - **Match**: `docs/handoffs/azusa-handoff-v2.zip` → `prototype/Settings.dc.html#L48-L115` & `screenshots/07-settings-locations-holidays.png` (`"Locations and holidays"` title, year quick-pick pills for the active/seeded window plus `‹`/`›` stepper supporting `2000–2100`, `"Refresh from public calendars"` button, `"+ Company holiday"` `#1A1B22` button, read-only **Locations** card with Code/Location/Calendar source/Time zone/Members/Weekday holidays/Last refreshed, and full-year **Month × Location holiday grid** with legend swatches: public `#F6EEDB`, company `#FCEFE2` + `#F0C08F` border, unconfirmed dashed `#C9A85A` `(est.)`, weekend `#F3EFE9`; applying Deviation `D5`: no monolithic Settings sidebar, no `+ Location`, no per-Location `Hours / day` column, plus `"← Back to Team calendar"` link and a collapsible `"Suppressed public holidays"` restore list).
   - **Breakpoints/checkpoints**: `1440px` (fidelity baseline), `1024px`, `768px` (table cards scroll horizontally inside container, zero page overflow); states: populated annual grid, `+ Company holiday` modal, edit holiday modal (for `library` holiday explains creation of preserved `manual` override; for `manual` override offers `"Revert to public holiday"` vs `"Remove holiday completely"`), suppressed-holidays restore panel, and post-refresh summary banner.
   - **Translation note**: Keep `HolidayManagementView.tsx` completely decoupled from Next.js route/shell chrome so Prototype v3 Settings can re-mount it directly (`A4`); lift panel/grid/badge CSS from `Settings.dc.html#L48-L115`.
@@ -274,7 +274,7 @@
   - **Done when**: Tier 1 (`npm run test:visual`) green at `1440px`, `1024px`, `768px` AND Tier 2 screenshots reviewed against `07-settings-locations-holidays.png`.
   - **Out-of-scope files/components**: F002 Location creation/editing, profile-menu `Settings`, main logo navigation menu.
 
-- [ ] **T024** `[US1, US4, US5, US6]` Add Playwright visual geometry tests (`tests/visual/team-calendar.spec.ts`) and update F001 placeholder expectations for `/calendar`
+- [x] **T024** `[US1, US4, US5, US6]` Add Playwright visual geometry tests (`tests/visual/team-calendar.spec.ts`) and update F001 placeholder expectations for `/calendar`
   - **Target files/components**: `tests/visual/team-calendar.spec.ts`, `tests/e2e/foundation-smoke.spec.ts`, `tests/visual/shell-fidelity.spec.ts`
   - **Expected behavior**:
     - `tests/visual/team-calendar.spec.ts`: Seed deterministic Team + PI + 2w/3w/4w Iterations + multi-location Members + Holidays + Absences + Ceremonies + Meetings + Milestones, navigate to `/calendar` and `/calendar/holidays`, and assert across `1440px`, `1024px`, and `768px`: header `ART › Team › PI › Sprint` geometry, `Team calendar` highlighted in nav menu, calendar grid + Key + 2 × 2 tables geometry (zero overlap/clipping, zero page-level horizontal overflow), red milestone header precedence over ceremony tint, and `/calendar/holidays` read-only Locations + Month × Location grid geometry.
@@ -283,7 +283,7 @@
   - **Validation/test location**: `npm run test:visual` and `npm run test:e2e` exit `0`.
   - **Out-of-scope files/components**: Remaining placeholder routes (`/backlog`, `/sprint-planning`, `/iteration`, `/dashboard`, `/`, `/program-board`, `/pi-brief`).
 
-- [ ] **T025** `[US1, US2, US3, US4, US5, US6]` Add Playwright E2E and `@axe-core/playwright` accessibility test suite (`tests/e2e/team-calendar.spec.ts`)
+- [x] **T025** `[US1, US2, US3, US4, US5, US6]` Add Playwright E2E and `@axe-core/playwright` accessibility test suite (`tests/e2e/team-calendar.spec.ts`)
   - **Target files/components**: `tests/e2e/team-calendar.spec.ts`
   - **Expected behavior**:
     - Walk US1–US5 end-to-end against isolated port `3100` with zero external network requests:
@@ -304,46 +304,47 @@
 
 **Purpose**: Synchronize application version (`0.4.0` → `0.5.0`) across manifest, lockfile, migration, and restore markers, and update all affected Constitution Principle VI living documentation before the final Browser Smoke Test.
 
-- [ ] **T026** `[US6]` Bump application version (`0.4.0` → `0.5.0`) and align version assertions
+- [x] **T026** `[US6]` Bump application version (`0.4.0` → `0.5.0`) and align version assertions
   - **Target files/components**: `package.json`, `package-lock.json`, `src/persistence/version.ts`, `tests/integration/capacity-migration-backup.test.ts`
   - **Expected behavior**: Bump root `version` to `"0.5.0"` in `package.json` and `package-lock.json` (both top-level and `packages[""]`), update `APP_VERSION = '0.5.0'` in `src/persistence/version.ts`, and update `tests/integration/capacity-migration-backup.test.ts` (`:317`) to assert against the imported `APP_VERSION` constant instead of hardcoded `'0.4.0'` (matching `T006` so every phase stays green).
   - **Constraints**: Preserve existing `'foundation.init'` records on upgrade.
   - **Validation/test location**: `npm run test:run` and `npm run build`.
   - **Out-of-scope files/components**: Feature UI code.
 
-- [ ] **T027** `[P]` `[US6]` Update `CHANGELOG.md`, `README.md`, and `docs/operations/database-and-recovery.md`
+- [x] **T027** `[P]` `[US6]` Update `CHANGELOG.md`, `README.md`, and `docs/operations/database-and-recovery.md`
   - **Target files/components**: `CHANGELOG.md`, `README.md`, `docs/operations/database-and-recovery.md`
   - **Expected behavior**: Add `0.5.0` entry to `CHANGELOG.md` summarizing F005 Team Calendar & Availability, post-FTE ceremony/meeting/overtime capacity integration (explicitly noting that `/capacity` numbers are unchanged at upgrade when no ceremonies/meetings/overtime exist, and decrease once ceremonies/meetings are added), deprecation of `absences.extra_hours`, and provisional Holiday Management; update `README.md` for `/calendar` and `0.5.0`; update `docs/operations/database-and-recovery.md` for `F005 / 0.5.0` and additive migration `0004_team_calendar_availability.sql`.
   - **Constraints**: Concise and factual; no duplicated specification prose.
   - **Validation/test location**: `tests/unit/docs-completeness.test.ts` and `npm run format:check`.
   - **Out-of-scope files/components**: `specs/`.
 
-- [ ] **T028** `[P]` `[US6]` Update `docs/REPO_MAP.md` and `docs/architecture/overview.md`
+- [x] **T028** `[P]` `[US6]` Update `docs/REPO_MAP.md` and `docs/architecture/overview.md`
   - **Target files/components**: `docs/REPO_MAP.md`, `docs/architecture/overview.md`
   - **Expected behavior**: Document all new F005 modules (`src/domain/calendar/*`, `src/application/calendar/*`, `0004_team_calendar_availability.sql`, `src/app/api/calendar/*`, `src/app/calendar/{page.tsx,holidays/page.tsx}`, `src/ui/calendar/*`, and `/capacity` breakdown updates) and update the system/data-flow overview.
   - **Constraints**: Reflect actual implemented paths accurately.
   - **Validation/test location**: `tests/unit/docs-completeness.test.ts`.
   - **Out-of-scope files/components**: Source code.
 
-- [ ] **T029** `[P]` `[US6]` Update `docs/architecture/domain-model.md` and `docs/architecture/data-dictionary.md`
+- [x] **T029** `[P]` `[US6]` Update `docs/architecture/domain-model.md` and `docs/architecture/data-dictionary.md`
   - **Target files/components**: `docs/architecture/domain-model.md`, `docs/architecture/data-dictionary.md`
   - **Expected behavior**: Update `domain-model.md` implementation status to reflect F005 operational calendar entities and post-FTE ceremony/meeting/overtime capacity rules (M0 complete once accepted); update `data-dictionary.md` (`0.5.0`) with `holidays.overrides_library_key`, `holiday_suppressions`, `planned_overtime` (marking `absences.extra_hours` deprecated/unused per `R1`), `sprint_ceremonies`, `meetings`, `meeting_attendees`, `milestones`, and `TeamSprintCalendarView`.
   - **Constraints**: Preserve Data Model v0.6 invariants while documenting `A1`–`A5` & `R1`–`R5` refinements.
   - **Validation/test location**: `tests/unit/docs-completeness.test.ts`.
   - **Out-of-scope files/components**: Source code.
 
-- [ ] **T030** `[P]` `[US6]` Add ADR `0005-team-calendar-and-availability.md`
+- [x] **T030** `[P]` `[US6]` Add ADR `0005-team-calendar-and-availability.md`
   - **Target files/components**: `docs/architecture/decisions/0005-team-calendar-and-availability.md`
   - **Expected behavior**: Record key F005 architectural decisions, rationale, and operator clarifications (`A1`–`A5`, `R1`–`R9`): single `is_recurring_daily = true` Daily stand-up & additive date+duration events without time-of-day (`A1`), post-FTE clock-time ceremonies/meetings & post-FTE planned overtime with separate Sprint-level `OverheadDeduction` reconciliation and `/capacity` breakdown impact (explicitly noting `/capacity` numbers stay unchanged at upgrade and lower once ceremonies/meetings are logged, `A2`/`R3`), dedicated integer-minute `planned_overtime` table departing from Brief §2.9 `Absence.extra_hours` + deprecating `extra_hours` with legacy values left untouched (**operator-approved `2026-11-29`**, `A3`/`R1`), `overrides_library_key` + `holiday_suppressions` + load-then-resolve order for cross-boundary moved holidays + provisional decoupled Holiday Management placement pending Prototype v3 (`A4`/`R2`/`R8`), contiguous Sprint calendar window & deduplicated `devDaysLost` formula (`R4`/`R7`), `updateIteration` (all Iterations) vs `updateTeam` (current/future Iterations) ceremony-window guards (`R8`), and cell-click popover + dynamic `AbsenceType` legend + `#D00000` milestone red (`A5`, `R6`, `D1`–`D6`).
   - **Constraints**: Match existing ADR style in `0001`–`0004`.
   - **Validation/test location**: `tests/unit/docs-completeness.test.ts`.
   - **Out-of-scope files/components**: Source code.
 
-- [ ] **T031** `[US6]` Run docs sanity check and full quality-gate suite
+- [x] **T031** `[US6]` Run docs sanity check and full quality-gate suite
   - **Target files/components**: `tests/unit/docs-completeness.test.ts` (update if needed for ADR `0005` / version)
   - **Expected behavior**: Verify zero stale references or `TBD`/`TODO` markers across `docs/` and run all 7 quality gates (`lint`, `format:check`, `typecheck`, `test:run`, `build`, `test:visual`, `test:e2e`), confirming every command exits `0`.
   - **Constraints**: Leave `F005` unchecked in `docs/feature-roadmap.md` until Phase 07 operator UAT acceptance.
   - **Validation/test location**: All 7 npm quality-gate commands exit `0`.
+  - **Verification (2026-11-30)**: All seven gates exited `0`. Vitest passed 199 tests across 34 files, Playwright visual passed 15, and Playwright end-to-end passed 14. The release document link check passed for 114 local links.
   - **Out-of-scope files/components**: `docs/feature-roadmap.md` (`T038`).
 
 ---
@@ -352,37 +353,37 @@
 
 **Purpose**: Walk every user story's **Independent Test** in a real browser against the to-be-merged production build (after Release Prep), confirm visual fidelity, accessibility, and empty/loading/error states, and update `docs/feature-roadmap.md` only after conformance review and explicit operator UAT acceptance.
 
-- [ ] **T032** `[US1]` Walk US1 Independent Test in a real browser (navigation, Team Sprint boundaries, 2/3/4-week Sprints, dated assignments); record result
+- [x] **T032** `[US1]` Walk US1 Independent Test in a real browser (navigation, Team Sprint boundaries, 2/3/4-week Sprints, dated assignments); record result
   - **Target files/components**: Runtime verification on `/calendar` against production build
   - **Expected behavior**: Confirm every step of US1's Independent Test passes with zero console/hydration errors and zero external network requests; record pass/fail evidence in `tasks.md`.
   - **Constraints**: Exercise against production `next start` build.
   - **Validation/test location**: Verification note recorded in `tasks.md`.
 
-- [ ] **T033** `[US2]` Walk US2 Independent Test in a real browser (dated absence popover add/edit/move/cancel, planned overtime on weekday/weekend/full-day absence warning, dynamic Key/Legend); record result
+- [x] **T033** `[US2]` Walk US2 Independent Test in a real browser (dated absence popover add/edit/move/cancel, planned overtime on weekday/weekend/full-day absence warning, dynamic Key/Legend); record result
   - **Target files/components**: Runtime verification on `/calendar` (`Days off` view)
   - **Expected behavior**: Confirm every step of US2's Independent Test passes with reload persistence; record evidence in `tasks.md`.
   - **Constraints**: Confirm clicking an occupied cell never auto-cancels (`D1`/`A5`).
   - **Validation/test location**: Verification note recorded in `tasks.md`.
 
-- [ ] **T034** `[US3]` Walk US3 Independent Test in a real browser (recurring Daily + dated ceremonies, whole-Team & attendee meetings, date-header & table milestones with red precedence); record result
+- [x] **T034** `[US3]` Walk US3 Independent Test in a real browser (recurring Daily + dated ceremonies, whole-Team & attendee meetings, date-header & table milestones with red precedence); record result
   - **Target files/components**: Runtime verification on `/calendar` (grid headers + 2 × 2 tables)
   - **Expected behavior**: Confirm every step of US3's Independent Test passes with reload persistence; record evidence in `tasks.md`.
   - **Constraints**: Confirm milestones have `0` capacity impact and override `#F8CBAD` ceremony headers.
   - **Validation/test location**: Verification note recorded in `tasks.md`.
 
-- [ ] **T035** `[US4]` Walk US4 Independent Test in a real browser (`Dev hours`, `0.5` FTE post-FTE clock-time deductions, separate Sprint `OverheadDeduction` reconciliation matching `/capacity` + updated `/capacity` `BreakdownPopover`, muted non-dev `—` cells, commitment chips); record result
+- [x] **T035** `[US4]` Walk US4 Independent Test in a real browser (`Dev hours`, `0.5` FTE post-FTE clock-time deductions, separate Sprint `OverheadDeduction` reconciliation matching `/capacity` + updated `/capacity` `BreakdownPopover`, muted non-dev `—` cells, commitment chips); record result
   - **Target files/components**: Runtime verification on `/calendar` (`Dev hours` view) and `/capacity`
   - **Expected behavior**: Confirm every step of US4's Independent Test passes and `/calendar` Sprint `Dev h` matches `/capacity` identically; record evidence in `tasks.md`.
   - **Constraints**: Confirm zero duplicate UI capacity math and zero provisional commitment tables.
   - **Validation/test location**: Verification note recorded in `tasks.md`.
 
-- [ ] **T036** `[US5]` Walk US5 Independent Test in a real browser (Holidays table F004 `Dev days` lost, provisional `/calendar/holidays` read-only Locations, company holiday, library edit→manual override incl. cross-boundary move, library remove→suppress, idempotent refresh, suppress restore); record result
+- [x] **T036** `[US5]` Walk US5 Independent Test in a real browser (Holidays table F004 `Dev days` lost, provisional `/calendar/holidays` read-only Locations, company holiday, library edit→manual override incl. cross-boundary move, library remove→suppress, idempotent refresh, suppress restore); record result
   - **Target files/components**: Runtime verification on `/calendar` and `/calendar/holidays`
   - **Expected behavior**: Confirm every step of US5's Independent Test passes with reload persistence and zero external network calls; record evidence in `tasks.md`.
   - **Constraints**: Confirm no monolithic `/settings` shell, no `+ Location`, and no per-Location `Hours / day`.
   - **Validation/test location**: Verification note recorded in `tasks.md`.
 
-- [ ] **T037** `[US6]` Verify US6 Independent Test (F004→F005 migration upgrade, CLI `db:backup`/`db:restore`, visual fidelity at `1440px`, `@axe-core/playwright` zero violations at `1440px`/`1024px`/`768px`, and living documentation); record result
+- [x] **T037** `[US6]` Verify US6 Independent Test (F004→F005 migration upgrade, CLI `db:backup`/`db:restore`, visual fidelity at `1440px`, `@axe-core/playwright` zero violations at `1440px`/`1024px`/`768px`, and living documentation); record result
   - **Target files/components**: Runtime verification of migration, backup/restore (`APP_VERSION = '0.5.0'`), empty/loading/error states, keyboard operation, non-color status cues, and living docs
   - **Expected behavior**: Confirm every step of US6's Independent Test passes; record evidence in `tasks.md`.
   - **Constraints**: Confirm `docs/feature-roadmap.md` keeps `F005` unchecked until `T038`.
@@ -393,3 +394,13 @@
   - **Expected behavior**: Only after conformance review and explicit operator UAT acceptance, tick `- [x] **F005 — Team Calendar & Availability**` and update the roadmap progress summary (`5 / 19`, completing M0 — Foundations).
   - **Constraints**: Do not tick `F005` before operator UAT acceptance.
   - **Validation/test location**: `docs/feature-roadmap.md` + `npm run test:run` (`docs-completeness.test.ts`).
+
+**Phase 07 browser walkthrough (2026-11-30, agent-run, not the operator)**: Scripted real Chromium session (Playwright, `en-US`, `Asia/Manila`, real clock) against the production build (`next build` + `next start` on `127.0.0.1:3200`) using an isolated database under `.azusa/phase07/`. The database was created and seeded by the F004 code at `913217a` (`0.4.0`) and then upgraded by this branch on startup. Data: ART `Payments ART`; Teams `Palawan` (offset 0) and `Siargao` (offset +1); `PI-2026.4` Sprint `2648` (Nov 23–Dec 4, contains today) and `PI-2027.1` Sprints `2702` (2 weeks), `2704` (3 weeks), `2707` (4 weeks); Members across PH, SG and US-TX including a 0.5 FTE Member, SM and PO, all assigned from 2026-11-30. 44 scripted steps plus supplementary checks; zero external network requests across the session.
+
+- **T032 / US1 — pass.** Header switching to Palawan · PI-2027.1 · 2702 rendered Feb 1–12 with the window to Sun Feb 14 and bands CW05/CW06 (14 days, no 10-day assumption). `2704` rendered 3 bands with the `MAR` label on Mar 1; `2707` rendered 4 bands in compact mode with first names and no page overflow. Siargao (+1) rendered Tue Feb 2 → Mon Feb 15. Sprint `2648` showed Nov 23–27 inactive for Members assigned from Nov 30, and the Today ring on Nov 30. `Sprint planning` targets `/sprint-planning`; `Capacity planner` opened `/capacity`. The view toggle works and the chips read `PI not started · capacity is live` / `Sprint not started`. The only console error in the session was the browser logging the intentional `404` for the invalid deep-link fallback (see T037).
+- **T033 / US2 — pass.** A planned full-day AL with a note persisted across reload (`#FFC8C8` marker). Clicking the occupied cell opened the editor without cancelling; moving it to Feb 4 updated both dates after reload. Cancel kept the record with `status = cancelled`, a `#BFBFBF` marker and 8 h available. WFH and BT left 8 h; HD am and pm each left 4 h. Overtime defaulted to 2 h, saved as 1.5 h (90 min) on a weekday and a Saturday, and on top of a full-day AL showed `Overtime overlaps a full-day absence.` with both records kept. The API returned `400` for an undated absence and a 6-minute overtime. The Key lists AL, BT, HD, ON_SITE, SL and WFH from the catalog with planned and unplanned swatches and no Misc./AWOL.
+- **T034 / US3 — pass.** One `Daily` row (15 min); Sprint planning 2 h on Feb 1 and Backlog refinement 1.5 h on Feb 5 tinted their headers `#F8CBAD`; planning was edited to 1 h and refinement removed. A whole-team 1 h meeting (Feb 2) and an attendee-only 30 min meeting for Andrea and Ben (Feb 3) deducted only from attendees (Carlo Feb 3 7.75 h vs Ben 7.25 h). Two milestones on the Feb 1 ceremony date turned the header `#D00000` with white text; the tooltip listed both milestones and Sprint planning. Inline rename, `✕` removal and the Milestones `+ Add` date selector worked; milestones left capacity unchanged; everything persisted after reload.
+- **T035 / US4 — pass.** The 0.5 FTE Member with a 1 h planning ceremony, 15 min Daily and 4 h Sprint overhead had Day 1 = 2.75 h in the API (grid shows `2.8`). Adding 2 h overtime added exactly +2.0 h to the day and the Sprint. A full-day AL on Day 1 left 2 h (overtime only) and reduced the Sprint by exactly 2.75 h. Overhead shows separately (2.0 h post-FTE); every Member's Sprint `Dev h` and the Team total matched `/capacity` exactly (239.25 h, later 144.5 h). SM and PO rows show `—` and add nothing. A 200 h overhead clamped Carlo's Sprint to 0 with `over_deducted`, and a 600 min meeting clamped Ben's day to 0 with `events_exceed_day`. The `/capacity` breakdown shows `Ceremonies & meetings`, `Planned overtime`, the full equation and the over-deducted warning. No commitment snapshots exist before F012/F013, so `vs PI` / `vs Sprint` columns are absent; their engine paths are unit-tested.
+- **T036 / US5 — pass.** The Sprint Holidays table listed only Member-Location holidays (SG Chinese New Year and substitute day, −1 dev day). Holiday Management switched 2027/2028, showed the read-only Locations card with no `+ Location` or `Hours / day`, and a four-item legend. A PH company holiday on Feb 10 zeroed PH Members only and left the Sprint dates unchanged. Editing the unconfirmed PH `End of Ramadan (Eid al-Fitr)` from Mar 9 to Mar 10 created a linked manual override and kept the library row (not effective). Moving SG's substitute day from Feb 8 (Sprint 2702) to Feb 16 (Sprint 2704) cleared it from 2702 and applied it in 2704. Removing PH Christmas and refreshing twice kept 1 company holiday, 1 override and 1 suppression with 0 duplicates; restore made it effective again.
+- **T037 / US6 — initial walkthrough (axe finding).** Upgrade: every F004 `/capacity` value for all three Team/PI views was unchanged after the upgrade; health `healthy`, 5 migrations to `0004_team_calendar_availability`, marker `appVersion 0.5.0`, pre-migration startup backup taken; seeded absence colours moved to the prototype palette and ON_SITE kept its colour. CLI `db:backup` → `db:restore --to` a sibling matched all 21 tables by row count and content hash. Keyboard: Enter opens the cell editor and Escape returns focus to the cell. Empty states, the invalid deep-link notice and the archived Team read-only banner (0 editable grid buttons) work. Living docs were verified in Phase 06. **Failure:** `@axe-core/playwright` reports `label-content-name-mismatch` in `Dev hours` at 1440, 1024 and 768px on a cell with an `events_exceed_day` warning (visible `0!`, accessible name without `!`). Re-run T037 after the fix.
+- **T037 / US6 — passed on recheck (2026-11-30).** The production build on `127.0.0.1:3201` used a separate CLI restore of the original walkthrough snapshot. Health reported five applied migrations through `0004_team_calendar_availability` and the marker reported `0.5.0`. The Dev hours warning retained the visible `!` and exposed its warning text in the cell name. Axe reported zero violations at 1440, 1024 and 768 px, and keyboard focus returned to the warning cell after closing the editor. The Sprint card excluded the Feb 6–7 weekend holidays, while Holiday Management retained the weekend styling. The automated regression also confirmed that a zero-loss weekday holiday displays `0`. All seven gates exited 0, including 199 Vitest, 15 visual and 15 end-to-end tests.

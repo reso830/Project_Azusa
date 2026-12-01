@@ -140,6 +140,10 @@ test('keyboard-only shell navigation reaches all nine destinations', async ({
       await expect(
         page.getByRole('link', { name: 'Team calendar', exact: true }).first(),
       ).toBeVisible();
+    } else if (destination.href === '/calendar') {
+      await expect(
+        page.getByRole('main').getByRole('link', { name: 'Sprint planning' }),
+      ).toHaveAttribute('href', '/sprint-planning');
     } else {
       await expect(page.locator('main')).toContainText(
         `${destination.milestone} · ${destination.feature}`,

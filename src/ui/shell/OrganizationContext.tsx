@@ -11,10 +11,16 @@ import {
 } from 'react';
 import type { getOrganizationContextTree } from '../../application/organization/cadence-service';
 import { formatLocalDate } from '../../domain/calendar/iso-week';
+import { computeTeamIterationSchedule } from '../../domain/organization/cadence';
 import { reconcileActiveContext } from '../../domain/organization/context';
 
 type Tree = Awaited<ReturnType<typeof getOrganizationContextTree>>['trains'];
-type Selection = { trainId?: string; teamId?: string; piId?: string };
+type Selection = {
+  trainId?: string;
+  teamId?: string;
+  piId?: string;
+  iterationId?: string;
+};
 const storageKey = 'azusa:active-context:v1';
 
 function readSelection(): Selection {
@@ -24,6 +30,10 @@ function readSelection(): Selection {
       trainId: typeof stored?.trainId === 'string' ? stored.trainId : undefined,
       teamId: typeof stored?.teamId === 'string' ? stored.teamId : undefined,
       piId: typeof stored?.piId === 'string' ? stored.piId : undefined,
+      iterationId:
+        typeof stored?.iterationId === 'string'
+          ? stored.iterationId
+          : undefined,
     };
   } catch {
     return {};
@@ -75,24 +85,57 @@ function useOrganizationState() {
     Intl.DateTimeFormat().resolvedOptions().timeZone,
   ).replaceAll('/', '-');
   const match = reconcileActiveContext(trains, stored, today);
+  const team =
+    match.train?.teams.find((team) => team.id === match.team?.id) ?? null;
+  const pi = match.train?.pis.find((pi) => pi.id === match.pi?.id) ?? null;
+  const sprintSchedules =
+    team && pi
+      ? pi.iterations.map((iteration) =>
+          computeTeamIterationSchedule(
+            { ...iteration, piId: pi.id },
+            team.id,
+            team.sprintOffsetWorkdays,
+          ),
+        )
+      : [];
+  const savedIteration = pi?.iterations.find(
+    (iteration) => iteration.id === stored.iterationId,
+  );
+  const currentSprint = sprintSchedules.find(
+    (sprint) =>
+      sprint.scheduledStartDate <= today && today <= sprint.scheduledEndDate,
+  );
   const selected = {
     train: match.train,
-    team: match.train?.teams.find((team) => team.id === match.team?.id) ?? null,
-    pi: match.train?.pis.find((pi) => pi.id === match.pi?.id) ?? null,
+    team,
+    pi,
+    iteration:
+      savedIteration ??
+      pi?.iterations.find(
+        (iteration) => iteration.id === currentSprint?.iterationId,
+      ) ??
+      pi?.iterations[0] ??
+      null,
   };
   const trainId = selected.train?.id;
   const teamId = selected.team?.id;
   const piId = selected.pi?.id;
   const savedPiId = stored.piId === piId ? piId : undefined;
+  const savedIterationId = savedIteration?.id;
   useEffect(() => {
     if (!loaded) return;
     try {
       localStorage.setItem(
         storageKey,
-        JSON.stringify({ trainId, teamId, piId: savedPiId }),
+        JSON.stringify({
+          trainId,
+          teamId,
+          piId: savedPiId,
+          iterationId: savedIterationId,
+        }),
       );
     } catch {}
-  }, [loaded, trainId, teamId, savedPiId]);
+  }, [loaded, trainId, teamId, savedPiId, savedIterationId]);
 
   function setTeamId(id: string) {
     const train = trains.find((train) =>
@@ -103,21 +146,46 @@ function useOrganizationState() {
       trainId: train.id,
       teamId: id,
       piId: train.id === trainId ? savedPiId : undefined,
+      iterationId: train.id === trainId ? savedIterationId : undefined,
     });
   }
 
   function setPiId(id: string) {
     if (!selected.train?.pis.some((pi) => pi.id === id)) return;
-    setStored({ trainId, teamId, piId: id });
+    setStored({
+      trainId,
+      teamId,
+      piId: id,
+      iterationId: id === piId ? savedIterationId : undefined,
+    });
   }
 
   const setSelection = useCallback(
-    ({ teamId, piId }: { teamId: string; piId: string }) => {
+    ({
+      teamId,
+      piId,
+      iterationId,
+    }: {
+      teamId: string;
+      piId: string;
+      iterationId?: string;
+    }) => {
       const train = trains.find((entry) =>
         entry.teams.some((team) => team.id === teamId),
       );
-      if (!train?.pis.some((pi) => pi.id === piId)) return false;
-      setStored({ trainId: train.id, teamId, piId });
+      const pi = train?.pis.find((pi) => pi.id === piId);
+      if (!train || !pi) return false;
+      const hasIteration = (id: string | undefined) =>
+        pi.iterations.some((iteration) => iteration.id === id);
+      if (iterationId !== undefined && !hasIteration(iterationId)) return false;
+      setStored((current) => ({
+        trainId: train.id,
+        teamId,
+        piId,
+        iterationId:
+          iterationId ??
+          (hasIteration(current.iterationId) ? current.iterationId : undefined),
+      }));
       return true;
     },
     [trains],
@@ -126,6 +194,7 @@ function useOrganizationState() {
   return {
     trains,
     selected,
+    sprintSchedules,
     setTeamId,
     setPiId,
     setSelection,

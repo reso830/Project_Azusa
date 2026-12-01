@@ -7,20 +7,37 @@ import { KumikoIcon } from '../icons/KumikoIcon';
 import { useOrganizationContext } from './OrganizationContext';
 import styles from './shell.module.css';
 
-type PickerKind = 'team' | 'pi';
+type PickerKind = 'team' | 'pi' | 'sprint';
+const pickerLabels = { team: 'Team', pi: 'PI', sprint: 'Sprint' } as const;
+const emptyChoices = {
+  team: 'No teams',
+  pi: 'No active PIs',
+  sprint: 'No sprints',
+} as const;
 type Choice = {
   id: string;
   name: string;
   dateRange?: string;
-  status?: PiStatus;
+  status?: DateStatus;
 };
-type PiStatus = 'Upcoming' | 'Current' | 'Done';
+type DateStatus = 'Upcoming' | 'Current' | 'Done';
 type ChoiceGroup = { label?: string; choices: readonly Choice[] };
 const piDates = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
   month: 'short',
   timeZone: 'UTC',
 });
+const sprintDates = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+function dateStatus(today: string, start: string, end: string): DateStatus {
+  if (today < start) return 'Upcoming';
+  if (today > end) return 'Done';
+  return 'Current';
+}
 
 function ContextPicker({
   kind,
@@ -41,7 +58,7 @@ function ContextPicker({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const label = kind === 'team' ? 'Team' : 'PI';
+  const label = pickerLabels[kind];
   const id = `azusa-context-${kind}`;
 
   useEffect(() => {
@@ -118,6 +135,7 @@ function ContextPicker({
           role="menu"
           aria-label={`Switch ${label}`}
           className={styles.contextPanel}
+          style={kind === 'sprint' ? { width: 240 } : undefined}
         >
           {groups.map(({ label, choices }) => (
             <div role="group" aria-label={label} key={label ?? kind}>
@@ -159,7 +177,7 @@ function ContextPicker({
                 </button>
               ))}
               {choices.length === 0 && (
-                <span className={styles.noChoices}>No active PIs</span>
+                <span className={styles.noChoices}>{emptyChoices[kind]}</span>
               )}
             </div>
           ))}
@@ -171,57 +189,81 @@ function ContextPicker({
 
 export function HeaderContextSelector({
   open,
+  showSprint,
   onTeamOpenChange,
   onPiOpenChange,
+  onSprintOpenChange,
 }: {
   open: PickerKind | null;
+  showSprint: boolean;
   onTeamOpenChange: (open: boolean) => void;
   onPiOpenChange: (open: boolean) => void;
+  onSprintOpenChange: (open: boolean) => void;
 }) {
-  const { trains, selected, setTeamId, setPiId } = useOrganizationContext();
-  if (!selected.train || !selected.team) return null;
+  const {
+    trains,
+    selected,
+    sprintSchedules,
+    setTeamId,
+    setPiId,
+    setSelection,
+  } = useOrganizationContext();
+  const { train, team, pi, iteration } = selected;
+  if (!train || !team) return null;
   const today =
-    open === 'pi'
+    open === 'pi' || open === 'sprint'
       ? formatLocalDate(
           new Date(),
           Intl.DateTimeFormat().resolvedOptions().timeZone,
         ).replaceAll('/', '-')
       : '';
   // Badge is date-derived; lifecycleStatus stays 'planning' until F012 transitions it.
-  const piChoices = today
-    ? // Prototype lists PIs newest first; the API returns them oldest first.
-      [...selected.train.pis]
-        .sort((a, b) => b.startDate.localeCompare(a.startDate))
-        .map((pi): Choice => ({
-          ...pi,
-          dateRange: piDates.formatRange(
-            new Date(pi.startDate),
-            new Date(pi.endDate),
+  const piChoices =
+    open === 'pi'
+      ? // Prototype lists PIs newest first; the API returns them oldest first.
+        [...train.pis]
+          .sort((a, b) => b.startDate.localeCompare(a.startDate))
+          .map((pi): Choice => ({
+            ...pi,
+            dateRange: piDates.formatRange(
+              new Date(pi.startDate),
+              new Date(pi.endDate),
+            ),
+            status: dateStatus(today, pi.startDate, pi.endDate),
+          }))
+      : [];
+  const sprintChoices =
+    open === 'sprint'
+      ? [...sprintSchedules].reverse().map((sprint): Choice => ({
+          id: sprint.iterationId,
+          name: sprint.kind === 'ip' ? `${sprint.name} · IP` : sprint.name,
+          dateRange: sprintDates.formatRange(
+            new Date(sprint.scheduledStartDate),
+            new Date(sprint.scheduledEndDate),
           ),
-          status:
-            today < pi.startDate
-              ? 'Upcoming'
-              : today > pi.endDate
-                ? 'Done'
-                : 'Current',
+          status: dateStatus(
+            today,
+            sprint.scheduledStartDate,
+            sprint.scheduledEndDate,
+          ),
         }))
-    : [];
+      : [];
   return (
     <nav aria-label="Context" className={styles.context}>
       <Link
         href="/program-board"
         className={styles.contextArt}
-        title={selected.train.name}
+        title={train.name}
       >
-        {selected.train.name}
+        {train.name}
       </Link>
       <span aria-hidden="true" className={styles.contextDivider}>
         ›
       </span>
       <ContextPicker
         kind="team"
-        name={selected.team.name}
-        selectedId={selected.team.id}
+        name={team.name}
+        selectedId={team.id}
         open={open === 'team'}
         onOpenChange={onTeamOpenChange}
         select={setTeamId}
@@ -235,13 +277,32 @@ export function HeaderContextSelector({
       </span>
       <ContextPicker
         kind="pi"
-        name={selected.pi?.name ?? 'No active PI'}
-        selectedId={selected.pi?.id}
+        name={pi?.name ?? 'No active PI'}
+        selectedId={pi?.id}
         open={open === 'pi'}
         onOpenChange={onPiOpenChange}
         select={setPiId}
         groups={[{ choices: piChoices }]}
       />
+      {showSprint && (
+        <>
+          <span aria-hidden="true" className={styles.contextDivider}>
+            ›
+          </span>
+          <ContextPicker
+            kind="sprint"
+            name={iteration?.name ?? 'No sprints'}
+            selectedId={iteration?.id}
+            open={open === 'sprint'}
+            onOpenChange={onSprintOpenChange}
+            select={(iterationId) => {
+              if (pi)
+                setSelection({ teamId: team.id, piId: pi.id, iterationId });
+            }}
+            groups={[{ choices: sprintChoices }]}
+          />
+        </>
+      )}
     </nav>
   );
 }

@@ -1,10 +1,12 @@
 # Azusa
 
-Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.4.0** runs locally with Next.js 15, React 19, strict TypeScript, embedded PGlite/PostgreSQL with Drizzle, and bundled fonts. No cloud services, credentials, paid APIs, or external runtime fonts are required.
+Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.5.0** runs locally with Next.js 15, React 19, strict TypeScript, embedded PGlite/PostgreSQL with Drizzle, and bundled fonts. No cloud services, credentials, paid APIs, or external runtime fonts are required.
 
 Open **Organization** from the profile menu or visit `/organization` to manage ARTs, Teams, Members, PIs, Iterations, and Locations, and inspect seeded holidays. The header remembers Team and PI selections in the browser and shows the active Sprint on the Team's shifted schedule. Search supports expansion, focus, and dismissal. Settings remains disabled.
 
-Open **Capacity Planner** from the **Capacity** menu or visit `/capacity`. Select a Team and PI in the header to inspect Sprint development capacity, forecast story points, category budgets, and individual calculations. Set the Team workday and deduction mode, apply or edit overhead deductions, and set a Team velocity seed or Team/PI override. **Team Calendar** remains a placeholder until F005.
+Open **Capacity Planner** from the **Capacity** menu or visit `/capacity`. Select a Team and PI in the header to inspect Sprint development capacity, forecast story points, category budgets, and individual calculations. Set the Team workday and deduction mode, apply or edit overhead deductions, and set a Team velocity seed or Team/PI override.
+
+Open **Team calendar** or visit `/calendar`. Select a Team, PI, and Sprint to record absences, planned overtime, ceremonies, meetings, and milestones. Switch between **Days off** and **Dev hours** to see availability and capacity. The Holidays card opens provisional Holiday Management at `/calendar/holidays`.
 
 Migration and startup seed six default Locations and standard Absence Types, then fill missing years of public and bank holidays from the bundled `date-holidays` data. The process runs locally, keeps existing reference edits and overrides, and creates no sample ARTs, Teams, or Members.
 
@@ -96,6 +98,7 @@ Start with the repository map to find relevant modules before making changes.
 | [ADR 0002](docs/architecture/decisions/0002-organization-cadence-and-holiday-seeding.md) | Cadence, membership history, and holiday seeding                   |
 | [ADR 0003](docs/architecture/decisions/0003-work-categories-and-allocation.md)           | Category ownership, lifecycle, and allocation rules                |
 | [ADR 0004](docs/architecture/decisions/0004-capacity-engine-and-planner.md)              | Capacity math, deduction storage, velocity, and planner decisions  |
+| [ADR 0005](docs/architecture/decisions/0005-team-calendar-and-availability.md)           | Team Calendar, post-FTE capacity, and holiday operations           |
 | [Database and recovery](docs/operations/database-and-recovery.md)                        | Initialization, migration, backup, restore, cleanup                |
 | [Feature roadmap](docs/feature-roadmap.md)                                               | Roadmap v0.2, M0–M4 and F001–F019; acceptance checklist            |
 | [F001 feature brief](docs/features/001-application-foundations.md)                       | Foundation scope and acceptance criteria                           |

@@ -1,3 +1,4 @@
+import { buildSprintCalendarDays } from '../calendar/grid';
 import {
   computeTeamIterationSchedule,
   isWeekday,
@@ -12,6 +13,7 @@ import {
 import { calculateLoad } from './load';
 import type {
   CapacityEngineInput,
+  CapacityWarning,
   DeductionMode,
   IterationCapacitySummary,
   MemberIterationAvailability,
@@ -69,40 +71,48 @@ function scheduledWeekdays(schedule: TeamIterationSchedule) {
 type Member = CapacityEngineInput['members'][number];
 type AvailabilityInput = Pick<
   CapacityEngineInput,
-  'assignments' | 'holidays' | 'absences'
+  'assignments' | 'holidays' | 'absences' | 'suppressedHolidayKeys'
 > & {
   member: Pick<Member, 'memberId' | 'location'>;
   schedule: TeamIterationSchedule;
   hoursPerDay: number;
 };
 
-export function calculateMemberIterationAvailability({
+export function calculateMemberIterationAvailability(
+  input: AvailabilityInput,
+): MemberIterationAvailability {
+  return resolveMemberAvailability(input).availability;
+}
+
+function resolveMemberAvailability({
   member,
   schedule,
   hoursPerDay,
   assignments,
   holidays,
   absences,
-}: AvailabilityInput): MemberIterationAvailability {
+  suppressedHolidayKeys,
+}: AvailabilityInput) {
   const workdayMinutes = getWorkdayMinutes(hoursPerDay);
   const days = scheduledWeekdays(schedule);
   const memberAssignments = assignments.filter(
     ({ memberId, teamId }) =>
       memberId === member.memberId && teamId === schedule.teamId,
   );
-  const assigned = days.filter((day) =>
+  const isAssigned = (day: string) =>
     memberAssignments.some(
       ({ startDate, endDate }) =>
         startDate <= day && (endDate === null || day <= endDate),
-    ),
-  );
+    );
+  const assigned = days.filter(isAssigned);
   const assignedSet = new Set(assigned);
-  const effectiveHolidays = resolveEffectiveLocationHolidays(
-    holidays.filter(
-      ({ locationId, date }) =>
-        locationId === member.location.id && assignedSet.has(date),
-    ),
+  const locationHolidays = resolveEffectiveLocationHolidays(
+    holidays.filter(({ locationId }) => locationId === member.location.id),
+    suppressedHolidayKeys,
   ).map((holiday) => ({ ...holiday, isEstimated: !holiday.confirmed }));
+  const effectiveHolidays = locationHolidays.filter(({ date }) =>
+    assignedSet.has(date),
+  );
   const activeAbsences = absences.filter(
     ({ memberId, date, status, affectsCapacity }) =>
       memberId === member.memberId &&
@@ -112,6 +122,7 @@ export function calculateMemberIterationAvailability({
   );
   let holidayMinutes = 0;
   let absenceMinutes = 0;
+  const availableByDate = new Map<string, number>();
   for (const day of assigned) {
     const holiday = effectiveHolidays.filter(({ date }) => date === day);
     const holidayFraction = holiday.some(({ portion }) => portion === 'full')
@@ -125,13 +136,16 @@ export function calculateMemberIterationAvailability({
         .map(({ portion }) => portion),
     );
     const absenceFraction = portions.has('full') ? 1 : portions.size * 0.5;
-    holidayMinutes += holidayFraction * workdayMinutes;
-    absenceMinutes +=
+    const dayHoliday = holidayFraction * workdayMinutes;
+    const dayAbsence =
       Math.min(absenceFraction, 1 - holidayFraction) * workdayMinutes;
+    holidayMinutes += dayHoliday;
+    absenceMinutes += dayAbsence;
+    availableByDate.set(day, workdayMinutes - dayHoliday - dayAbsence);
   }
   const workingMinutes = assigned.length * workdayMinutes - holidayMinutes;
   const availableMinutes = workingMinutes - absenceMinutes;
-  return {
+  const availability: MemberIterationAvailability = {
     scheduledWeekdays: days.length,
     assignedWeekdays: assigned.length,
     scheduledMinutes: assigned.length * workdayMinutes,
@@ -149,6 +163,7 @@ export function calculateMemberIterationAvailability({
       ({ isEstimated }) => isEstimated,
     ),
   };
+  return { availability, availableByDate, isAssigned, locationHolidays };
 }
 
 function sum<T>(values: readonly T[], valueOf: (value: T) => number) {
@@ -165,27 +180,74 @@ function displayDays(days: number) {
   return Math.round(days * 10) / 10;
 }
 
+type SprintGrid = ReturnType<typeof buildSprintCalendarDays>;
+
+function sprintSchedules(input: CapacityEngineInput) {
+  return input.iterations
+    .filter(({ piId }) => piId === input.pi.id)
+    .map((iteration) =>
+      computeTeamIterationSchedule(
+        iteration,
+        input.team.id,
+        input.team.sprintOffsetWorkdays,
+      ),
+    )
+    .sort(
+      (a, b) =>
+        a.scheduledStartDate.localeCompare(b.scheduledStartDate) ||
+        a.iterationId.localeCompare(b.iterationId),
+    );
+}
+
+function holidayPriority(
+  a: CapacityEngineInput['holidays'][number],
+  b: CapacityEngineInput['holidays'][number],
+) {
+  const source = { company: 0, manual: 1, library: 2 };
+  return (
+    Number(b.portion === 'full') - Number(a.portion === 'full') ||
+    source[a.source] - source[b.source] ||
+    a.name.localeCompare(b.name) ||
+    a.id.localeCompare(b.id)
+  );
+}
+
+function memberExclusion(
+  member: Member,
+  schedule: TeamIterationSchedule,
+  today: string,
+) {
+  if (!contributesToDevCapacity(member.role)) return 'role';
+  if (member.recordStatus === 'archived' && schedule.scheduledEndDate >= today)
+    return 'archived';
+  return null;
+}
+
 function makeMemberCell(
   input: CapacityEngineInput,
   member: Member,
   schedule: TeamIterationSchedule,
-): MemberIterationBreakdown {
+  grid: SprintGrid,
+) {
   const { team, today } = input;
-  const availability = calculateMemberIterationAvailability({
-    ...input,
-    member,
-    schedule,
-    hoursPerDay: team.hoursPerDay,
-  });
+  const { availability, availableByDate, isAssigned, locationHolidays } =
+    resolveMemberAvailability({
+      ...input,
+      member,
+      schedule,
+      hoursPerDay: team.hoursPerDay,
+    });
   const exclusionReason =
-    availability.assignedWeekdays === 0
+    availability.assignedWeekdays === 0 &&
+    !input.plannedOvertime?.some(
+      ({ memberId, date }) =>
+        memberId === member.memberId &&
+        date >= grid.calendarStartDate &&
+        date <= grid.calendarEndDate &&
+        isAssigned(date),
+    )
       ? 'unassigned'
-      : !contributesToDevCapacity(member.role)
-        ? 'role'
-        : member.recordStatus === 'archived' &&
-            schedule.scheduledEndDate >= today
-          ? 'archived'
-          : null;
+      : memberExclusion(member, schedule, today);
   const overheadDeductions =
     exclusionReason === null
       ? input.overheadDeductions
@@ -210,9 +272,106 @@ function makeMemberCell(
     exclusionReason === null && remainingMinutes < 0;
   const preFteMinutes =
     exclusionReason === null ? Math.max(0, remainingMinutes) : 0;
-  const devDaysRaw =
-    (preFteMinutes * member.fteFactor) / getWorkdayMinutes(team.hoursPerDay);
-  return {
+  const eligible = exclusionReason === null;
+  const ceremonies =
+    input.ceremonies?.filter(
+      ({ teamId, iterationId }) =>
+        teamId === team.id && iterationId === schedule.iterationId,
+    ) ?? [];
+  const meetings =
+    input.meetings?.filter(
+      ({ teamId, wholeTeam, attendeeMemberIds }) =>
+        teamId === team.id &&
+        (wholeTeam || attendeeMemberIds?.includes(member.memberId)),
+    ) ?? [];
+  const overtime =
+    input.plannedOvertime?.filter(
+      ({ memberId }) => memberId === member.memberId,
+    ) ?? [];
+  const memberAbsences = input.absences.filter(
+    ({ memberId }) => memberId === member.memberId,
+  );
+  const dailyCells = grid.days.map(({ date, isWeekend }) => {
+    const assigned = isAssigned(date);
+    const dayHolidays = assigned
+      ? locationHolidays
+          .filter((holiday) => holiday.date === date)
+          .sort(holidayPriority)
+      : [];
+    const absences = assigned
+      ? memberAbsences.filter((absence) => absence.date === date)
+      : [];
+    const overtimeEntry = assigned
+      ? (overtime.find((entry) => entry.date === date) ?? null)
+      : null;
+    const ceremonyMinutes =
+      assigned && !isWeekend
+        ? sum(
+            ceremonies.filter(
+              (event) => event.isRecurringDaily || event.date === date,
+            ),
+            (event) => event.durationMinutes,
+          )
+        : 0;
+    const meetingMinutes =
+      assigned && !isWeekend
+        ? sum(
+            meetings.filter((event) => event.date === date),
+            (event) => event.durationMinutes,
+          )
+        : 0;
+    const dayAvailability = availableByDate.get(date) ?? 0;
+    const availablePostFte = dayAvailability * member.fteFactor;
+    const events = ceremonyMinutes + meetingMinutes;
+    const effectiveEvents = eligible ? Math.min(availablePostFte, events) : 0;
+    const overtimeMinutes = eligible
+      ? (overtimeEntry?.durationMinutes ?? 0)
+      : 0;
+    const devMinutes =
+      eligible && assigned
+        ? availablePostFte - effectiveEvents + overtimeMinutes
+        : null;
+    const warnings: CapacityWarning[] =
+      eligible && dayAvailability > 0 && events > availablePostFte
+        ? ['events_exceed_day']
+        : [];
+    return {
+      cell: {
+        date,
+        assigned,
+        holiday: dayHolidays[0] ?? null,
+        absences,
+        overtime: overtimeEntry,
+        ceremonyMinutes,
+        meetingMinutes,
+        devMinutes,
+        devHours: devMinutes === null ? null : devMinutes / 60,
+        warnings,
+      },
+      effectiveEvents,
+      overtimeMinutes,
+    };
+  });
+  const workdayMinutes = getWorkdayMinutes(team.hoursPerDay);
+  const calendarEventMinutes = sum(dailyCells, (day) => day.effectiveEvents);
+  const overtimeMinutes = sum(dailyCells, (day) => day.overtimeMinutes);
+  const postFteMinutes = preFteMinutes * member.fteFactor;
+  const hasDayWarning = dailyCells.some(({ cell }) => cell.warnings.length > 0);
+  const afterEvents = postFteMinutes - calendarEventMinutes;
+  // Summing separately scaled days can accumulate floating-point error at fractional FTE.
+  const epsilon =
+    Number.EPSILON *
+    Math.max(postFteMinutes, calendarEventMinutes) *
+    dailyCells.length;
+  const hasSprintWarning = afterEvents < -epsilon;
+  const devMinutesRaw =
+    (afterEvents > epsilon ? afterEvents : 0) + overtimeMinutes;
+  const devDaysRaw = devMinutesRaw / workdayMinutes;
+  const warnings: CapacityWarning[] = [];
+  if (hasOverDeductedWarning) warnings.push('over_deducted');
+  if (hasDayWarning) warnings.push('events_exceed_day');
+  if (hasSprintWarning) warnings.push('events_exceed_sprint');
+  const breakdown: MemberIterationBreakdown = {
     ...availability,
     iterationId: schedule.iterationId,
     exclusionReason,
@@ -221,31 +380,34 @@ function makeMemberCell(
     overheadDaysRaw: hoursToDays(overheadMinutes / 60, team.hoursPerDay),
     preFteMinutes,
     devDaysRaw,
-    devHours: devDaysRaw * team.hoursPerDay,
-    devMinutes: hoursToMinutes(devDaysRaw * team.hoursPerDay),
+    devHours:
+      calendarEventMinutes === 0 && overtimeMinutes === 0
+        ? devDaysRaw * team.hoursPerDay
+        : devMinutesRaw / 60,
+    devMinutes: Math.round(devMinutesRaw),
     hasOverDeductedWarning,
-    warnings: hasOverDeductedWarning ? ['over_deducted'] : [],
+    calendarEventMinutes,
+    calendarEventDaysRaw: calendarEventMinutes / workdayMinutes,
+    overtimeMinutes,
+    overtimeDaysRaw: overtimeMinutes / workdayMinutes,
+    hasEventsWarning: hasDayWarning || hasSprintWarning,
+    warnings,
   };
+  return { breakdown, dailyCells };
 }
 
 export function calculateTeamPiCapacity(
   input: CapacityEngineInput,
 ): TeamPiCapacityView {
   const { team, pi, today } = input;
-  const schedules = input.iterations
-    .filter((iteration) => iteration.piId === pi.id)
-    .map((iteration) =>
-      computeTeamIterationSchedule(
-        iteration,
-        team.id,
-        team.sprintOffsetWorkdays,
-      ),
-    )
-    .sort(
-      (a, b) =>
-        a.scheduledStartDate.localeCompare(b.scheduledStartDate) ||
-        a.iterationId.localeCompare(b.iterationId),
-    );
+  const schedules = sprintSchedules(input);
+  const grids = schedules.map((schedule, index) =>
+    buildSprintCalendarDays(
+      schedule,
+      schedules[index + 1]?.scheduledStartDate,
+      today,
+    ),
+  );
   const velocityInputs = {
     piOverride: input.piVelocityOverride,
     completedSprints: input.completedSprintHistory ?? [],
@@ -255,13 +417,14 @@ export function calculateTeamPiCapacity(
   const assigned = input.members
     .map((member) => ({
       member,
-      cells: schedules.map((schedule) =>
-        makeMemberCell(input, member, schedule),
+      cells: schedules.map(
+        (schedule, index) =>
+          makeMemberCell(input, member, schedule, grids[index]!).breakdown,
       ),
     }))
     .filter(({ member, cells }) =>
       cells.length > 0
-        ? cells.some(({ assignedWeekdays }) => assignedWeekdays > 0)
+        ? cells.some(({ exclusionReason }) => exclusionReason !== 'unassigned')
         : input.assignments.some(
             ({ memberId, teamId, startDate, endDate }) =>
               memberId === member.memberId &&
@@ -497,5 +660,212 @@ export function calculateTeamPiCapacity(
       totalAssignedMemberCount: assigned.length,
       excludedMemberCount: assigned.length - members.length,
     },
+  };
+}
+
+export function calculateTeamSprintCalendarCapacity(
+  input: CapacityEngineInput,
+  iterationId: string,
+) {
+  const schedules = sprintSchedules(input);
+  const index = schedules.findIndex(
+    (schedule) => schedule.iterationId === iterationId,
+  );
+  const schedule = schedules[index];
+  if (!schedule)
+    throw new RangeError(
+      `Iteration ${iterationId} does not belong to PI ${input.pi.id}`,
+    );
+
+  const { team, pi, today } = input;
+  const { days, isoWeeks, ...window } = buildSprintCalendarDays(
+    schedule,
+    schedules[index + 1]?.scheduledStartDate,
+    today,
+  );
+  const piCommitment = input.commitments?.pi;
+  const sprintCommitment = input.commitments?.sprint;
+  const piBaseline = piCommitment?.byIteration.get(iterationId);
+  const sprintBaseline = sprintCommitment?.byIteration.get(iterationId);
+  const roster = input.members
+    .filter(({ memberId }) =>
+      input.assignments.some(
+        (assignment) =>
+          assignment.memberId === memberId &&
+          assignment.teamId === team.id &&
+          assignment.startDate <= window.calendarEndDate &&
+          (assignment.endDate === null ||
+            assignment.endDate >= window.calendarStartDate),
+      ),
+    )
+    .map((member) => ({
+      member,
+      ...makeMemberCell(input, member, schedule, { ...window, days, isoWeeks }),
+    }));
+  const eligible = roster.filter(
+    ({ breakdown }) => breakdown.exclusionReason === null,
+  );
+  const members = roster.map(({ member, breakdown, dailyCells }) => {
+    const contributes = memberExclusion(member, schedule, today) === null;
+    const sprintDevHours = contributes ? breakdown.devHours : null;
+    const piMinutes = piBaseline?.get(member.memberId);
+    const sprintMinutes = sprintBaseline?.get(member.memberId);
+    return {
+      ...member,
+      contributesToDevCapacity: contributes,
+      dailyCells: dailyCells.map(({ cell }) =>
+        contributes && cell.assigned && cell.devMinutes === null
+          ? { ...cell, devMinutes: 0, devHours: 0 }
+          : cell,
+      ),
+      sprintOverheadHours: breakdown.overheadMinutes / 60,
+      sprintOverheadPostFteHours:
+        (breakdown.overheadMinutes * member.fteFactor) / 60,
+      sprintOvertimeMinutes: breakdown.overtimeMinutes,
+      sprintDevHours,
+      sprintDevDaysRaw: contributes ? breakdown.devDaysRaw : null,
+      warnings: breakdown.warnings,
+      vsPiHours:
+        sprintDevHours !== null && piMinutes !== undefined
+          ? sprintDevHours - piMinutes / 60
+          : null,
+      vsSprintHours:
+        sprintDevHours !== null && sprintMinutes !== undefined
+          ? sprintDevHours - sprintMinutes / 60
+          : null,
+      isNewSincePiCommitment:
+        contributes && piBaseline !== undefined && piMinutes === undefined,
+      isNewSinceSprintCommitment:
+        contributes &&
+        sprintBaseline !== undefined &&
+        sprintMinutes === undefined,
+    };
+  });
+  const locationIds = new Set(roster.map(({ member }) => member.location.id));
+  const holidays = resolveEffectiveLocationHolidays(
+    input.holidays,
+    input.suppressedHolidayKeys,
+  )
+    .filter(
+      ({ locationId, date }) =>
+        locationIds.has(locationId) &&
+        date >= window.calendarStartDate &&
+        date <= window.calendarEndDate,
+    )
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.locationId.localeCompare(b.locationId) ||
+        holidayPriority(a, b),
+    );
+  const seenHolidayDates = new Set<string>();
+  const holidayRows = holidays.map((holiday) => {
+    const key = JSON.stringify([holiday.locationId, holiday.date]);
+    const isPrimary = !seenHolidayDates.has(key);
+    seenHolidayDates.add(key);
+    const devDaysLost =
+      isPrimary && isWeekday(holiday.date)
+        ? sum(eligible, ({ member, breakdown }) =>
+            breakdown.holidays.some(({ id }) => id === holiday.id)
+              ? member.fteFactor * (holiday.portion === 'full' ? 1 : 0.5)
+              : 0,
+          )
+        : 0;
+    return {
+      ...holiday,
+      locationCode: roster.find(
+        ({ member }) => member.location.id === holiday.locationId,
+      )!.member.location.code,
+      devDaysLost,
+    };
+  });
+  const teamSprintDevHours = sum(
+    eligible,
+    ({ breakdown }) => breakdown.devHours,
+  );
+  const teamDelta = (baseline: ReadonlyMap<string, number> | undefined) =>
+    baseline
+      ? teamSprintDevHours -
+        sum([...baseline.values()], (minutes) => minutes) / 60
+      : null;
+  const ceremonies =
+    input.ceremonies?.filter(
+      (event) => event.teamId === team.id && event.iterationId === iterationId,
+    ) ?? [];
+  const meetings =
+    input.meetings?.filter(
+      (event) =>
+        event.teamId === team.id &&
+        event.date >= window.calendarStartDate &&
+        event.date <= window.calendarEndDate,
+    ) ?? [];
+  return {
+    team,
+    pi,
+    today,
+    readOnly:
+      team.recordStatus === 'archived' ||
+      team.trainRecordStatus === 'archived' ||
+      pi.recordStatus === 'archived',
+    iteration: { ...schedule, ...window },
+    isoWeeks,
+    commitments: {
+      pi: {
+        committed: piCommitment !== undefined,
+        committedAt: piCommitment?.committedAt ?? null,
+      },
+      sprint: {
+        committed: sprintBaseline !== undefined,
+        committedAt: sprintBaseline
+          ? (sprintCommitment?.committedAt ?? null)
+          : null,
+      },
+    },
+    days: days.map((day) => {
+      const datedCeremonies = ceremonies.filter(
+        (event) => !event.isRecurringDaily && event.date === day.date,
+      );
+      return {
+        ...day,
+        hasCeremony: datedCeremonies.length > 0,
+        hasMeeting: meetings.some((event) => event.date === day.date),
+        ceremonies: datedCeremonies,
+      };
+    }),
+    members,
+    holidays: holidayRows,
+    ceremonies,
+    meetings,
+    teamDailyTotals: days.map(({ date }, dayIndex) => ({
+      date,
+      devHours: sum(
+        members,
+        (member) => member.dailyCells[dayIndex]?.devHours ?? 0,
+      ),
+    })),
+    teamSprintOverheadHours: sum(
+      members,
+      (member) => member.sprintOverheadHours,
+    ),
+    teamSprintOverheadPostFteHours: sum(
+      members,
+      (member) => member.sprintOverheadPostFteHours,
+    ),
+    teamSprintOvertimeMinutes: sum(
+      members,
+      (member) => member.sprintOvertimeMinutes,
+    ),
+    teamSprintDevHours,
+    teamSprintDevDaysRaw: sum(
+      eligible,
+      ({ breakdown }) => breakdown.devDaysRaw,
+    ),
+    teamHasClampedMember: eligible.some(
+      ({ breakdown }) =>
+        breakdown.warnings.includes('over_deducted') ||
+        breakdown.warnings.includes('events_exceed_sprint'),
+    ),
+    teamVsPiHours: teamDelta(piBaseline),
+    teamVsSprintHours: teamDelta(sprintBaseline),
   };
 }

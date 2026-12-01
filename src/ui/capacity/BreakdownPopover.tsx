@@ -1,11 +1,30 @@
 import { useId, useRef, type ReactNode } from 'react';
 import type {
+  CapacityWarning,
   IterationCapacitySummary,
   MemberIterationBreakdown,
   ResolvedVelocity,
   TeamPiCapacityView,
 } from '../../domain/capacity/types';
 import styles from './capacity.module.css';
+
+export const capacityWarnings: Record<
+  CapacityWarning,
+  { label: string; message: string }
+> = {
+  over_deducted: {
+    label: 'Over-deducted',
+    message: '→ clamped to 0 before FTE',
+  },
+  events_exceed_day: {
+    label: 'Events exceed daily capacity',
+    message: '→ deducted only the available hours on the affected days',
+  },
+  events_exceed_sprint: {
+    label: 'Events exceed Sprint capacity',
+    message: '→ clamped to 0 before overtime',
+  },
+};
 
 export const capacityNumber = (value: number | null, precision = 2) =>
   value === null
@@ -181,6 +200,15 @@ export function MemberBreakdown({
   cell: MemberIterationBreakdown;
   trigger: ReactNode;
 }) {
+  const hasCalendarAdjustments =
+    cell.calendarEventMinutes > 0 ||
+    cell.overtimeMinutes > 0 ||
+    cell.hasEventsWarning;
+  const baseEquation =
+    `max(0, ${capacityNumber(cell.workingDaysRaw)} − ` +
+    `${capacityNumber(cell.absenceDaysRaw)} − ${capacityNumber(cell.overheadDaysRaw)}) × ` +
+    capacityNumber(member.fteFactor);
+
   return (
     <BreakdownPopover
       title={`${member.fullName} · ${sprint.name} breakdown`}
@@ -238,6 +266,16 @@ export function MemberBreakdown({
         </dd>
         <dt>FTE</dt>
         <dd>{capacityNumber(member.fteFactor)}</dd>
+        <dt>Ceremonies &amp; meetings</dt>
+        <dd>
+          {capacityNumber(cell.calendarEventMinutes / 60)} hours /{' '}
+          {capacityNumber(cell.calendarEventDaysRaw)} days
+        </dd>
+        <dt>Planned overtime</dt>
+        <dd>
+          {capacityNumber(cell.overtimeMinutes / 60)} hours /{' '}
+          {capacityNumber(cell.overtimeDaysRaw)} days
+        </dd>
         <dt>Development capacity</dt>
         <dd>
           {capacityNumber(cell.devDaysRaw)} days /{' '}
@@ -245,17 +283,21 @@ export function MemberBreakdown({
         </dd>
       </dl>
       <p className={styles.equation}>
-        max(0, Days − Leaves − deductions) × FTE = Dev
+        {hasCalendarAdjustments
+          ? 'max(0, max(0, Days − Leaves − deductions) × FTE − Events) + Overtime = Dev'
+          : 'max(0, Days − Leaves − deductions) × FTE = Dev'}
       </p>
       <p className={styles.equation}>
-        max(0, {capacityNumber(cell.workingDaysRaw)} −{' '}
-        {capacityNumber(cell.absenceDaysRaw)} −{' '}
-        {capacityNumber(cell.overheadDaysRaw)}) ×{' '}
-        {capacityNumber(member.fteFactor)} = {capacityNumber(cell.devDaysRaw)}
+        {hasCalendarAdjustments
+          ? `max(0, ${baseEquation} − ${capacityNumber(cell.calendarEventDaysRaw)}) + ${capacityNumber(cell.overtimeDaysRaw)}`
+          : baseEquation}{' '}
+        = {capacityNumber(cell.devDaysRaw)}
       </p>
-      {cell.hasOverDeductedWarning && (
-        <p className={styles.warning}>Over-deducted → clamped to 0</p>
-      )}
+      {cell.warnings.map((code) => (
+        <p key={code} className={styles.warning}>
+          {capacityWarnings[code].label} {capacityWarnings[code].message}
+        </p>
+      ))}
     </BreakdownPopover>
   );
 }

@@ -250,9 +250,10 @@ Removes planned overtime for `(memberId, date)` (idempotent).
 
 ## 7. Holiday Management (`GET|POST /api/calendar/holidays`, `PATCH|DELETE /api/calendar/holidays/[id]`, `POST /api/calendar/holidays/refresh`, `DELETE /api/calendar/holidays/suppressions/[id]`)
 
-### `GET /api/calendar/holidays?year=2027`
-Returns read-only active F002 Locations, effective annual holidays for the requested year (`year` integer `2000..2100`), and any suppressed library holidays for that year (`suppressions`) so operators can restore them.
+### `GET /api/calendar/holidays?year=2027[&trainId=<uuid>]`
+Returns read-only active F002 Locations, effective annual holidays for the requested year (`year` integer `2000..2100`), and any suppressed library holidays for that year (`suppressions`) so operators can restore them. With `trainId`, results and member counts are limited to Locations currently used by active Members of active Teams in the selected ART. Holidays and suppressions are shared by Location across ARTs.
 - **Responses**: **`200 OK`** `{ "year": 2027, "locations": [...], "holidays": [...], "suppressions": [{ "id", "locationId", "librarySourceKey", "originalDate", "originalName" }], "totalCount": 68 }`.
+- **ART errors**: **`404 NOT_FOUND`** for an unknown ART or **`409 CONFLICT`** for an archived ART.
 
 ### `POST /api/calendar/holidays`
 Creates a `company` or `manual` holiday for an active Location.

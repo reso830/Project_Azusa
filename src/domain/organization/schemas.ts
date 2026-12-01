@@ -204,7 +204,9 @@ export const CreateAbsenceSchema = z.strictObject({
   portion: absencePortion.default('full'),
   planned: z.boolean().default(true),
   status: absenceStatus.default('active'),
-  extraHours: z.number().nonnegative().nullish(),
+  extraHours: z
+    .null({ error: 'Use /api/calendar/overtime to record planned overtime' })
+    .optional(),
   note: z.string().nullish(),
 });
 export const UpdateAbsenceStatusSchema = z.strictObject({

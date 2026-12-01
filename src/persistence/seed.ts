@@ -15,19 +15,19 @@ type HolidayWriter = Pick<PgliteDatabase, 'execute' | 'update' | 'delete'>;
 type Location = typeof locations.$inferSelect;
 
 const initialAbsenceTypes = [
-  { code: 'AL', name: 'Annual leave', color: '#4A7FD4', affectsCapacity: true },
-  { code: 'SL', name: 'Sick leave', color: '#CC5A7A', affectsCapacity: true },
-  { code: 'HD', name: 'Half day', color: '#A8C3EE', affectsCapacity: true },
+  { code: 'AL', name: 'Annual leave', color: '#C00000', affectsCapacity: true },
+  { code: 'SL', name: 'Sick leave', color: '#C55A11', affectsCapacity: true },
+  { code: 'HD', name: 'Half day', color: '#BF9000', affectsCapacity: true },
   {
     code: 'BT',
     name: 'Business trip',
-    color: '#E5E9F0',
+    color: '#C4398D',
     affectsCapacity: false,
   },
   {
     code: 'WFH',
     name: 'Work from home',
-    color: '#DCE8DF',
+    color: '#7030A0',
     affectsCapacity: false,
   },
   {
@@ -37,6 +37,14 @@ const initialAbsenceTypes = [
     affectsCapacity: false,
   },
 ] satisfies (typeof absenceTypes.$inferInsert)[];
+
+const legacyAbsenceColors: Record<string, string> = {
+  AL: '#4A7FD4',
+  SL: '#CC5A7A',
+  HD: '#A8C3EE',
+  BT: '#E5E9F0',
+  WFH: '#DCE8DF',
+};
 
 export function supportsHolidaySubdivision(
   countryCode: string,
@@ -48,36 +56,38 @@ export function supportsHolidaySubdivision(
   );
 }
 
+export function generateLibraryHolidaysForYear(
+  location: Location,
+  year: number,
+) {
+  const calendar = location.subdivisionCode
+    ? new Holidays(location.countryCode, location.subdivisionCode)
+    : new Holidays(location.countryCode);
+  return calendar.getHolidays(year).flatMap((holiday) => {
+    if (holiday.type !== 'public' && holiday.type !== 'bank') return [];
+    const date = holiday.date.slice(0, 10);
+    if (location.librarySeedCutoffDate && date < location.librarySeedCutoffDate)
+      return [];
+    return [
+      {
+        locationId: location.id,
+        date,
+        name: holiday.name,
+        source: 'library' as const,
+        confirmed: !isEstimatedHolidayRule(holiday.rule),
+      },
+    ];
+  });
+}
+
 async function insertLibraryHolidays(
   db: HolidayWriter,
   location: Location,
   years: readonly number[],
   actor: string,
 ) {
-  const calendar = location.subdivisionCode
-    ? new Holidays(location.countryCode, location.subdivisionCode)
-    : new Holidays(location.countryCode);
   const rows = years.flatMap((year) =>
-    calendar.getHolidays(year).flatMap((holiday) => {
-      if (holiday.type !== 'public' && holiday.type !== 'bank') return [];
-      const date = holiday.date.slice(0, 10);
-      if (
-        location.librarySeedCutoffDate &&
-        date < location.librarySeedCutoffDate
-      )
-        return [];
-      return [
-        {
-          locationId: location.id,
-          date,
-          name: holiday.name,
-          source: 'library' as const,
-          confirmed: !isEstimatedHolidayRule(holiday.rule),
-          createdBy: actor,
-          updatedBy: actor,
-        },
-      ];
-    }),
+    generateLibraryHolidaysForYear(location, year),
   );
   if (!rows.length) return;
 
@@ -90,7 +100,7 @@ async function insertLibraryHolidays(
         (
           row,
         ) => sql`(${crypto.randomUUID()}, ${row.locationId}, ${row.date}, ${row.name},
-          ${row.source}, ${row.confirmed}, ${row.createdBy}, ${row.updatedBy})`,
+          ${row.source}, ${row.confirmed}, ${actor}, ${actor})`,
       ),
       sql`, `,
     )}
@@ -194,6 +204,17 @@ export async function seedReferenceData(
         })),
       )
       .onConflictDoNothing();
+    for (const { code, color } of initialAbsenceTypes) {
+      const previous = legacyAbsenceColors[code];
+      if (previous) {
+        await tx
+          .update(absenceTypes)
+          .set({ color, updatedBy: actor })
+          .where(
+            and(eq(absenceTypes.code, code), eq(absenceTypes.color, previous)),
+          );
+      }
+    }
     for (const location of await tx.select().from(locations)) {
       await seedLocationHolidays(tx, location, years, { actor });
     }
