@@ -2,6 +2,16 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.5.1] - 2026-12-01
+
+### Changed
+
+- Upgraded to Next.js 16.4.6 and its native flat ESLint preset. Development, production builds, and Playwright use Webpack to preserve the tested shell and browser behavior. See [ADR 0001](docs/architecture/decisions/0001-local-first-nextjs-pglite-foundation.md#nextjs-16-upgrade-051).
+
+### Security
+
+- Updated Next.js's nested PostCSS to 8.5.23 and ESLint's cross-spawn to 7.1.2 to address their Dependabot alerts.
+
 ## [0.5.0] - 2026-11-30
 
 The operator accepted F005 on 2026-12-01 at PR #8 head `059a633`. See the [Phase 07 verification record](specs/005-team-calendar-availability/tasks.md).

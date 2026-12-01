@@ -75,6 +75,7 @@ function useOrganizationState() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Read browser storage after hydration so the first render matches the server.
     setStored(readSelection());
     void refresh();
     return () => request.current?.abort();

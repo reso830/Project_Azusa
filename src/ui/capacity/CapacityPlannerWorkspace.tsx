@@ -70,6 +70,7 @@ export function CapacityPlannerWorkspace() {
   useEffect(() => {
     if (!linked) {
       entry.current = undefined;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Allow the same deep link to be used after the router clears it.
       if (!raw && dismissed) setDismissed('');
       return;
     }

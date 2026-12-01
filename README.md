@@ -1,6 +1,6 @@
 # Azusa
 
-Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.5.0** runs locally with Next.js 15, React 19, strict TypeScript, embedded PGlite/PostgreSQL with Drizzle, and bundled fonts. No cloud services, credentials, paid APIs, or external runtime fonts are required.
+Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.5.1** runs locally with Next.js 16, React 19, strict TypeScript, embedded PGlite/PostgreSQL with Drizzle, and bundled fonts. No cloud services, credentials, paid APIs, or external runtime fonts are required.
 
 Open **Organization** from the profile menu or visit `/organization` to manage ARTs, Teams, Members, PIs, Iterations, and Locations, and inspect seeded holidays. The header remembers Team and PI selections in the browser and shows the active Sprint on the Team's shifted schedule. Search supports expansion, focus, and dismissal. Settings remains disabled.
 
