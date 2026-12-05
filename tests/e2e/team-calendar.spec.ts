@@ -117,17 +117,28 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     ).toHaveCount(2);
   }
 
-  const entry = page.getByRole('dialog', { name: 'Calendar entry' });
-  const entryButton = (name: string) =>
-    entry.getByRole('button', { name, exact: true });
-  async function addAbsence(date: string, code: string, planned = true) {
+  const entry = page.getByRole('dialog', {
+    name: /^(Add entry|Edit entry|Day entries)$/,
+  });
+  const entryButton = (name: string | RegExp) =>
+    entry.getByRole('button', { name, exact: typeof name === 'string' });
+  async function openAdd(date: string) {
     await memberCell(page, date).click();
-    await entryButton('Add absence').click();
+    if (await entry.getByRole('heading', { name: 'Edit entry' }).isVisible())
+      await entryButton('View day entries').click();
+    if (await entry.getByRole('heading', { name: 'Day entries' }).isVisible())
+      await entryButton('Add entry').click();
+  }
+  async function addAbsence(date: string, code: string, planned = true) {
+    await openAdd(date);
     await entry
-      .getByLabel('Absence type')
+      .getByRole('combobox', { name: 'Type', exact: true })
       .selectOption(calendar.absenceTypeId(code));
-    if (!planned) await entry.getByLabel('Planned').uncheck();
-    await entryButton('Save absence').click();
+    if (!planned)
+      await entry
+        .getByRole('radio', { name: 'Unplanned', exact: true })
+        .check();
+    await entryButton('Add day off').click();
     await expect(entry).toBeHidden();
     await expect(memberCell(page, date)).toContainText(code);
   }
@@ -138,20 +149,20 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   );
   await page.reload();
   await memberCell(page, dates.first).click();
-  await expect(entry).toBeVisible();
-  await expect(entryButton('Cancel Annual leave')).toBeVisible();
-  await expect(entryButton('Reactivate Annual leave')).toHaveCount(0);
-  await entryButton('Edit Annual leave').click();
+  await expect(
+    entry.getByRole('heading', { name: 'Edit entry' }),
+  ).toBeVisible();
+  await expect(entryButton('Cancel leave')).toBeVisible();
+  await expect(entryButton('Reactivate')).toHaveCount(0);
   await entry.getByLabel('Date', { exact: true }).fill(dates.dayOff);
-  await entryButton('Save absence').click();
+  await entryButton('Save').click();
   await expect(entry).toBeHidden();
   await expect(memberCell(page, dates.first)).not.toContainText('AL');
   await expect(memberCell(page, dates.dayOff)).toContainText('AL');
   await page.reload();
   await memberCell(page, dates.dayOff).click();
-  await entryButton('Cancel Annual leave').click();
-  await expect(entryButton('Reactivate Annual leave')).toBeVisible();
-  await entryButton('Done').click();
+  await entryButton('Cancel leave').click();
+  await expect(entry).toBeHidden();
   await expect(memberCell(page, dates.dayOff)).toHaveCSS(
     'background-color',
     'rgb(191, 191, 191)',
@@ -162,21 +173,26 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     'rgb(192, 0, 0)',
   );
   await memberCell(page, dates.dayOff).click();
-  for (const action of [
-    'Edit Annual leave',
-    'Cancel Annual leave',
-    'Reactivate Annual leave',
-    'Edit note for Annual leave',
-  ]) {
-    await expect(entryButton(action)).toHaveCount(1);
-  }
-  await entryButton('Edit note for Annual leave').click();
-  for (const label of ['Date', 'Absence type', 'Portion', 'Planned'])
-    await expect(entry.getByLabel(label, { exact: true })).toHaveCount(0);
-  await entry.getByLabel('Note', { exact: true }).fill('Moved and cancelled');
-  await entryButton('Save note').click();
-  await expect(entry.getByText('Moved and cancelled')).toBeVisible();
-  await entryButton('Done').click();
+  await expect(entryButton('Edit Annual leave · Full day')).toBeVisible();
+  await entryButton('Edit Annual leave · Full day · Cancelled').click();
+  await expect(entryButton('Reactivate')).toBeVisible();
+  await expect(entry.getByLabel('Date', { exact: true })).toBeDisabled();
+  await expect(
+    entry.getByRole('combobox', { name: 'Type', exact: true }),
+  ).toBeDisabled();
+  await expect(
+    entry.getByRole('radio', { name: 'Full day', exact: true }),
+  ).toBeDisabled();
+  await expect(
+    entry.getByRole('radio', { name: 'Planned', exact: true }),
+  ).toBeDisabled();
+  await entry.getByLabel(/Note/).fill('Moved and cancelled');
+  await entryButton('Save').click();
+  await expect(entry).toBeHidden();
+  await expect(memberCell(page, dates.dayOff)).toHaveAttribute(
+    'title',
+    /Moved and cancelled/,
+  );
   await addAbsence(dates.remote, 'WFH');
   await addAbsence(dates.trip, 'BT');
   await expect(memberCell(page, dates.trip)).toHaveAttribute(
@@ -190,13 +206,12 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   await page.getByRole('radio', { name: 'Days off' }).click();
 
   for (const date of [dates.next, dates.weekend, dates.dayOff]) {
-    await memberCell(page, date).click();
-    if (date === dates.weekend)
-      await expect(entryButton('Add absence')).toHaveCount(0);
+    await openAdd(date);
+    await entryButton('Overtime').click();
+    await expect(
+      entry.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    ).toHaveValue('1.50');
     await entryButton('Add overtime').click();
-    await expect(entry.getByLabel('Hours')).toHaveValue('2');
-    await entry.getByLabel('Hours').fill('1.5');
-    await entryButton('Save overtime').click();
     await expect(entry).toBeHidden();
     await expect(memberCell(page, date)).toContainText('+1.5');
     if (date !== dates.dayOff) {
@@ -328,8 +343,8 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   await putOverhead(calendar.ana, 8);
   await page.reload();
   await hoursView(page).click();
-  await expect(memberValue(page, dates.planning)).toHaveText('1.3');
-  await expect(memberValue(page, dates.planning, 'Ken Tan')).toHaveText('5.8');
+  await expect(memberValue(page, dates.planning)).toHaveText('4');
+  await expect(memberValue(page, dates.planning, 'Ken Tan')).toHaveText('8');
   await expect(memberValue(page, dates.weekend)).toHaveText('1.5');
   const row = (name: string) =>
     sprintCalendar(page).getByRole('row', {
@@ -371,9 +386,9 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   expect(anaCapacity.overheadMinutes).toBe(480);
   await expect(totals('Ana Bautista').first()).toHaveAttribute(
     'data-value',
-    '4',
+    '8',
   );
-  await expect(totals('Team').first()).toHaveAttribute('data-value', '4');
+  await expect(totals('Team').first()).toHaveAttribute('data-value', '8');
   await expect(totals('Ana Bautista').last()).toHaveAttribute(
     'data-value',
     String(anaCapacity.devHours),
@@ -402,7 +417,7 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
       'Events exceed available capacity on a day',
       { exact: true },
     ),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     row('Ken Tan').getByLabel('Overhead deductions exceed available capacity', {
       exact: true,
@@ -412,7 +427,7 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     row('Ken Tan').getByLabel('Events exceed available Sprint capacity', {
       exact: true,
     }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await capacityLink.click();
   await expect(page).toHaveURL(/\/capacity$/);
   const capacityTable = page.getByRole('region', {
@@ -425,11 +440,11 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     name: `Inspect Ken Tan capacity for ${first!.name}`,
   });
   await expect(
-    capacityTable.locator('[data-warning="events_exceed_day"]').first(),
-  ).toBeVisible();
+    capacityTable.locator('[data-warning="events_exceed_day"]'),
+  ).toHaveCount(0);
   await expect(
-    capacityTable.locator('[data-warning="events_exceed_sprint"]').first(),
-  ).toBeVisible();
+    capacityTable.locator('[data-warning="events_exceed_sprint"]'),
+  ).toHaveCount(0);
   await expect(
     capacityTable.locator('[data-warning="over_deducted"]').first(),
   ).toBeVisible();
@@ -439,13 +454,13 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   await expect(breakdown).toContainText('Planned overtime');
   await expect(breakdown).toContainText('4.5 hours');
   await expect(breakdown).toContainText(
-    'max(0, max(0, Days − Leaves − deductions) × FTE − Events) + Overtime = Dev',
+    'max(0, (Days − Leaves) × FTE − Overhead) + Planned OT = Dev',
   );
-  await expect(breakdown).toContainText('Events exceed daily capacity');
+  await expect(breakdown).not.toContainText('Events exceed daily capacity');
   await page.keyboard.press('Escape');
   await kenBreakdown.click();
   await expect(breakdown).toContainText('Over-deducted');
-  await expect(breakdown).toContainText('Events exceed Sprint capacity');
+  await expect(breakdown).not.toContainText('Events exceed Sprint capacity');
   await page.keyboard.press('Escape');
   await page.reload();
   await anaBreakdown.click();
@@ -522,10 +537,6 @@ test('Holiday Train switches the Locations, grid columns and monthly PI tags', a
     await expect(page).toHaveURL(/\/calendar$/);
     await page.getByRole('link', { name: /Manage holidays/ }).click();
     const train = page.getByRole('combobox', { name: 'Train' });
-    const locations = page.getByRole('table', { name: 'Read-only locations' });
-    const singapore = locations
-      .getByRole('row')
-      .filter({ hasText: 'Singapore' });
     const grid = page.getByRole('table', { name: `${year} holiday calendar` });
     const columns = grid.getByRole('columnheader');
     const piMonth = grid.getByRole('rowheader', {
@@ -533,31 +544,13 @@ test('Holiday Train switches the Locations, grid columns and monthly PI tags', a
     });
 
     await expect(train).toHaveValue(trainId);
-    await expect(
-      page.getByText(`2 in use across ${calendar.train}`),
-    ).toBeVisible();
     await expect(columns).toHaveCount(3);
     await expect(columns.nth(1)).toHaveAccessibleName('Philippines');
     await expect(columns.nth(2)).toHaveAccessibleName('Singapore');
-    await expect(
-      singapore.getByRole('cell', { name: '2', exact: true }),
-    ).toBeVisible();
     await expect(piMonth.getByText(`${current} · now`)).toBeVisible();
     await expect(piMonth.getByText(other, { exact: true })).toBeVisible();
 
     await train.selectOption(alternate.id);
-    await expect(
-      page.getByText(`1 in use across ${alternateName}`),
-    ).toBeVisible();
-    await expect(
-      locations.getByText('Philippines', { exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      locations.getByText('Singapore', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      singapore.getByRole('cell', { name: '1', exact: true }),
-    ).toBeVisible();
     await expect(columns).toHaveCount(2);
     await expect(columns.nth(1)).toHaveAccessibleName('Singapore');
     await expect(piMonth).toHaveText(month);
@@ -812,16 +805,13 @@ test('Accessibility covers populated calendar, entry and milestone dialogs, and 
       await expect(
         sprintCalendar(page).getByRole('columnheader', { name: 'Dev h' }),
       ).toBeVisible();
-      const warnedCell = memberCell(page, dates.remote, 'Ken Tan');
-      await expect(warnedCell.locator('sup')).toHaveText('!');
-      await inspectAxe(page, `${width}px Dev hours with a day warning`);
-      await expect(warnedCell).toHaveAccessibleName(
-        /0.*Events exceed available capacity on a day/,
-      );
+      const eventCell = memberCell(page, dates.remote, 'Ken Tan');
+      await expect(eventCell.locator('sup')).toHaveCount(0);
+      await inspectAxe(page, `${width}px Dev hours with a calendar event`);
       await page.getByRole('radio', { name: 'Days off' }).click();
       await memberCell(page, dates.dayOff).click();
       await expect(
-        page.getByRole('dialog', { name: 'Calendar entry' }),
+        page.getByRole('dialog', { name: 'Edit entry' }),
       ).toBeVisible();
       if (width === 1440)
         await page.screenshot({

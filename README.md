@@ -1,16 +1,16 @@
 # Azusa
 
-Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.5.1** runs locally with Next.js 16, React 19, strict TypeScript, embedded PGlite/PostgreSQL with Drizzle, and bundled fonts. No cloud services, credentials, paid APIs, or external runtime fonts are required.
+Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.6.0** runs locally with Next.js 16, React 19, strict TypeScript, embedded PGlite/PostgreSQL with Drizzle, and bundled fonts. No cloud services, credentials, paid APIs, or external runtime fonts are required.
 
-Open **Organization** from the profile menu or visit `/organization` to manage ARTs, Teams, Members, PIs, Iterations, and Locations, and inspect seeded holidays. The header remembers Team and PI selections in the browser and shows the active Sprint on the Team's shifted schedule. Search supports expansion, focus, and dismissal. Settings remains disabled.
+Open **Settings** from the profile menu to manage **ARTs and teams**, **Iterations**, **Locations and holidays**, **Work categories**, **Planning and capacity**, and **Backup and data**. The shell uses the 47-icon Kumiko set. **About** shows the live app version and build, database path, and latest backup. Bookmarks to `/organization` and `/calendar/holidays` redirect to their Settings sections.
 
-Open **Capacity Planner** from the **Capacity** menu or visit `/capacity`. Select a Team and PI in the header to inspect Sprint development capacity, forecast story points, category budgets, and individual calculations. Set the Team workday and deduction mode, apply or edit overhead deductions, and set a Team velocity seed or Team/PI override.
+Open **Capacity Planner** at `/capacity` to inspect Sprint development capacity and forecast SP, edit or reset PI allocations, override PI velocity, and apply overhead deductions. Team workday, velocity seed, deduction mode, and defaults are under **Settings → Planning and capacity**.
 
-Open **Team calendar** or visit `/calendar`. Select a Team, PI, and Sprint to record absences, planned overtime, ceremonies, meetings, and milestones. Switch between **Days off** and **Dev hours** to see availability and capacity. The Holidays card opens provisional Holiday Management at `/calendar/holidays`.
+Open **Team calendar** at `/calendar` and choose a Team, PI, and Sprint. The shared **Day Entry** dialog records leave and planned or actual overtime. The calendar also shows ceremonies, meetings, and milestones. Switch between **Days off** and **Dev hours** to inspect availability and capacity. The Holidays card opens **Settings → Locations and holidays**.
 
 Migration and startup seed six default Locations and standard Absence Types, then fill missing years of public and bank holidays from the bundled `date-holidays` data. The process runs locally, keeps existing reference edits and overrides, and creates no sample ARTs, Teams, or Members.
 
-In **Organization → Categories & Allocation**, manage the ART catalog and development percentages or apply the sample catalog to an empty ART. Set Team/PI overrides, leave values blank to inherit defaults, or enter an explicit `0%`. The tab shows live totals and flags invalid allocations for current and future PIs.
+In **Settings → Work categories**, manage the ART catalog and its defaults. Team defaults seed new PI allocations. Edit existing PI allocations on Capacity Planner.
 
 ## Install and run
 
@@ -32,7 +32,7 @@ No environment file is required. Set optional variables in the launching shell; 
 | Variable                  | Default               | Purpose                                                           |
 | ------------------------- | --------------------- | ----------------------------------------------------------------- |
 | `AZUSA_DB_DIR`            | `.azusa/data/db`      | Active PGlite directory                                           |
-| `AZUSA_BACKUP_DIR`        | `.azusa/data/backups` | Startup and manual snapshots; keep disjoint from the database     |
+| `AZUSA_BACKUP_DIR`        | `.azusa/data/backups` | Automatic and manual snapshots; keep disjoint from the database   |
 | `AZUSA_ACTOR_ID`          | `local:sm`            | Internal audit actor, not authentication or an HTTP request field |
 | `AZUSA_NEXT_DIST_DIR`     | `.next`               | Next.js output; browser tests use `.next-playwright`              |
 | `NEXT_TELEMETRY_DISABLED` | `1`                   | Disable Next.js telemetry; also configured by the project         |
@@ -47,7 +47,7 @@ npm run dev
 
 ## Database commands
 
-Stop the server before `npm run db:migrate` or `npm run db:backup`. Verified existing clusters are backed up before startup migrations. Retention prunes to ten startup snapshots after successful verified startup; manual backups and replaced active directories require separate operator cleanup.
+Stop the server before `npm run db:migrate` or `npm run db:backup`. **Settings → Backup and data** shows database health, verified snapshots, and CLI commands. A verified cluster gets a `-auto` snapshot on its first startup each server-local day and before pending migrations, even when a same-day snapshot exists. Successful startup retains ten automatic snapshots. Manual backups and replaced active directories require separate operator cleanup.
 
 ```powershell
 # Stop the server first (Ctrl+C).
@@ -63,7 +63,7 @@ npm run db:restore -- --from latest --to .azusa/data/verify-restore
 npm run db:restore -- --from <backup-id> --to .azusa/data/db --force-overwrite-active
 ```
 
-For active recovery, select a known-good backup ID deliberately: the newest startup snapshot may contain the problem state you are replacing. The final command preserves the predecessor as `db-replaced-<timestamp>-<uuid>`. If using `AZUSA_DB_DIR`, substitute that configured active path for `.azusa/data/db`. Sibling restore locks its target and leaves the active cluster untouched. Read the [recovery runbook](docs/operations/database-and-recovery.md) before active replacement or manual cleanup.
+For active recovery, select a known-good backup ID deliberately: the newest automatic snapshot may contain the problem state you are replacing. The final command preserves the predecessor as `db-replaced-<timestamp>-<uuid>`. If using `AZUSA_DB_DIR`, substitute that configured active path for `.azusa/data/db`. Sibling restore locks its target and leaves the active cluster untouched. Read the [recovery runbook](docs/operations/database-and-recovery.md) before active replacement or manual cleanup.
 
 ## Quality gates
 
@@ -87,37 +87,39 @@ For a production-mode local run, use `npm run build` followed by `npm run start`
 
 Start with the repository map to find relevant modules before making changes.
 
-| Document                                                                                 | Responsibility                                                     |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [Repository map](docs/REPO_MAP.md)                                                       | Entry points, boundaries, focused change paths                     |
-| [Changelog](CHANGELOG.md)                                                                | Application history, separate from PI Plan Versions                |
-| [Architecture overview](docs/architecture/overview.md)                                   | Runtime, startup state machine, data flow                          |
-| [Conceptual domain model](docs/architecture/domain-model.md)                             | Data Model v0.6 blueprint; future business capabilities            |
-| [Physical data dictionary](docs/architecture/data-dictionary.md)                         | Implemented F001–F004 fields, files, and constraints               |
-| [ADR 0001](docs/architecture/decisions/0001-local-first-nextjs-pglite-foundation.md)     | Foundation decision, alternatives, consequences                    |
-| [ADR 0002](docs/architecture/decisions/0002-organization-cadence-and-holiday-seeding.md) | Cadence, membership history, and holiday seeding                   |
-| [ADR 0003](docs/architecture/decisions/0003-work-categories-and-allocation.md)           | Category ownership, lifecycle, and allocation rules                |
-| [ADR 0004](docs/architecture/decisions/0004-capacity-engine-and-planner.md)              | Capacity math, deduction storage, velocity, and planner decisions  |
-| [ADR 0005](docs/architecture/decisions/0005-team-calendar-and-availability.md)           | Team Calendar, post-FTE capacity, and holiday operations           |
-| [Database and recovery](docs/operations/database-and-recovery.md)                        | Initialization, migration, backup, restore, cleanup                |
-| [Feature roadmap](docs/feature-roadmap.md)                                               | Roadmap v0.2, M0–M4 and F001–F019; acceptance checklist            |
-| [F001 feature brief](docs/features/001-application-foundations.md)                       | Foundation scope and acceptance criteria                           |
-| [F002 feature brief](docs/features/002-organization-cadence.md)                          | Organization and PI cadence scope and acceptance criteria          |
-| [F003 feature brief](docs/features/003-work-categories-allocation.md)                    | Work categories and allocation scope and acceptance criteria       |
-| [F004 feature brief](docs/features/004-capacity-engine-planner.md)                       | Capacity engine and planner scope and acceptance criteria          |
-| [F005 feature brief](docs/features/005-team-calendar-availability.md)                    | Team calendar and availability scope and acceptance criteria       |
-| [Design handoff v2](docs/handoffs/azusa-handoff-v2.zip)                                  | Current prototype, icons, Data Model v0.6, cross-feature decisions |
-| [Design handoff v1](docs/handoffs/azusa-handoff-v1.zip)                                  | Historical reference, superseded by v2 where they differ           |
-| [F001 specification](specs/001-application-foundations/spec.md)                          | Functionality and operator clarifications                          |
-| [Implementation plan](specs/001-application-foundations/plan.md)                         | Technical design                                                   |
-| [Tasks and verification](specs/001-application-foundations/tasks.md)                     | Phase scope and recorded checks                                    |
-| [Quickstart](specs/001-application-foundations/quickstart.md)                            | Setup and acceptance walkthrough                                   |
-| [API contract](specs/001-application-foundations/contracts/api.md)                       | Health, diagnostic, CLI contracts                                  |
-| [F002 specification](specs/002-organization-cadence/spec.md)                             | Organization and cadence requirements                              |
-| [F002 implementation plan](specs/002-organization-cadence/plan.md)                       | Design and implementation approach                                 |
-| [F002 tasks and verification](specs/002-organization-cadence/tasks.md)                   | Phase work, verification, and operator acceptance                  |
-| [F002 API contract](specs/002-organization-cadence/contracts/api.md)                     | Organization and calendar endpoints                                |
-| [Project constitution](.specify/memory/constitution.md)                                  | Governing principles and acceptance rules                          |
+| Document                                                                                 | Responsibility                                                        |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [Repository map](docs/REPO_MAP.md)                                                       | Entry points, boundaries, focused change paths                        |
+| [Changelog](CHANGELOG.md)                                                                | Application history, separate from PI Plan Versions                   |
+| [Architecture overview](docs/architecture/overview.md)                                   | Runtime, startup state machine, data flow                             |
+| [Conceptual domain model](docs/architecture/domain-model.md)                             | Data Model v0.6 blueprint; future business capabilities               |
+| [Physical data dictionary](docs/architecture/data-dictionary.md)                         | Implemented fields, files, and constraints for F001–F005 and F020     |
+| [ADR 0001](docs/architecture/decisions/0001-local-first-nextjs-pglite-foundation.md)     | Foundation decision, alternatives, consequences                       |
+| [ADR 0002](docs/architecture/decisions/0002-organization-cadence-and-holiday-seeding.md) | Cadence, membership history, and holiday seeding                      |
+| [ADR 0003](docs/architecture/decisions/0003-work-categories-and-allocation.md)           | Category ownership, lifecycle, and allocation rules                   |
+| [ADR 0004](docs/architecture/decisions/0004-capacity-engine-and-planner.md)              | Capacity math, deduction storage, velocity, and planner decisions     |
+| [ADR 0005](docs/architecture/decisions/0005-team-calendar-and-availability.md)           | Team Calendar, post-FTE capacity, and holiday operations              |
+| [Database and recovery](docs/operations/database-and-recovery.md)                        | Initialization, migration, backup, restore, cleanup                   |
+| [Feature roadmap](docs/feature-roadmap.md)                                               | M0–M4 roadmap and acceptance checklist for all 21 features            |
+| [F001 feature brief](docs/features/001-application-foundations.md)                       | Foundation scope and acceptance criteria                              |
+| [F002 feature brief](docs/features/002-organization-cadence.md)                          | Organization and PI cadence scope and acceptance criteria             |
+| [F003 feature brief](docs/features/003-work-categories-allocation.md)                    | Work categories and allocation scope and acceptance criteria          |
+| [F004 feature brief](docs/features/004-capacity-engine-planner.md)                       | Capacity engine and planner scope and acceptance criteria             |
+| [F005 feature brief](docs/features/005-team-calendar-availability.md)                    | Team calendar and availability scope and acceptance criteria          |
+| [F020 feature brief](docs/features/020-settings-m0-alignment.md)                         | Settings consolidation and M0 alignment scope and acceptance criteria |
+| [Design handoff v3](docs/handoffs/azusa-handoff-v3.zip)                                  | F020 Settings, calendar, and capacity design reference                |
+| [Design handoff v2](docs/handoffs/azusa-handoff-v2.zip)                                  | Earlier prototype, icons, Data Model v0.6, cross-feature decisions    |
+| [Design handoff v1](docs/handoffs/azusa-handoff-v1.zip)                                  | Historical reference, superseded by v2 where they differ              |
+| [F001 specification](specs/001-application-foundations/spec.md)                          | Functionality and operator clarifications                             |
+| [Implementation plan](specs/001-application-foundations/plan.md)                         | Technical design                                                      |
+| [Tasks and verification](specs/001-application-foundations/tasks.md)                     | Phase scope and recorded checks                                       |
+| [Quickstart](specs/001-application-foundations/quickstart.md)                            | Setup and acceptance walkthrough                                      |
+| [API contract](specs/001-application-foundations/contracts/api.md)                       | Health, diagnostic, CLI contracts                                     |
+| [F002 specification](specs/002-organization-cadence/spec.md)                             | Organization and cadence requirements                                 |
+| [F002 implementation plan](specs/002-organization-cadence/plan.md)                       | Design and implementation approach                                    |
+| [F002 tasks and verification](specs/002-organization-cadence/tasks.md)                   | Phase work, verification, and operator acceptance                     |
+| [F002 API contract](specs/002-organization-cadence/contracts/api.md)                     | Organization and calendar endpoints                                   |
+| [Project constitution](.specify/memory/constitution.md)                                  | Governing principles and acceptance rules                             |
 
 ## Development workflow
 

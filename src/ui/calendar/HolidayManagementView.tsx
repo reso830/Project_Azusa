@@ -562,12 +562,14 @@ export function HolidayManagementView({
   trains,
   contextLoading,
   contextUnavailable,
+  embedded = false,
 }: {
   today: string;
   defaultTrainId?: string;
   trains: readonly Train[];
   contextLoading: boolean;
   contextUnavailable: boolean;
+  embedded?: boolean;
 }) {
   const referenceYear = Number(today.slice(0, 4));
   const [pickedTrainId, setPickedTrainId] = useState<string>();
@@ -733,7 +735,7 @@ export function HolidayManagementView({
   return (
     <div className={styles.holidayManagement}>
       <div className={styles.holidayToolbar}>
-        <h1>Locations and holidays</h1>
+        {!embedded && <h1>Locations and holidays</h1>}
         <div className={styles.holidayToolbarActions}>
           <label className={holidayStyles.trainSelector}>
             <span>Train</span>
@@ -872,11 +874,13 @@ export function HolidayManagementView({
       )}
       {data && train && (
         <>
-          <LocationsOverview
-            locations={locations}
-            year={data.year}
-            trainName={train.name}
-          />
+          {!embedded && (
+            <LocationsOverview
+              locations={locations}
+              year={data.year}
+              trainName={train.name}
+            />
+          )}
           <AnnualGrid
             data={data}
             locations={locations}

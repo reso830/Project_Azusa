@@ -171,8 +171,8 @@ async function fixture() {
     cell,
     firstBulk: {
       ...pair,
-      mode: 'fixed_days',
-      entries: [{ categoryId: cell.categoryId, value: 1 }],
+      mode: 'fixed_hours',
+      entries: [{ categoryId: cell.categoryId, value: 8 }],
     },
   };
 }
@@ -181,7 +181,7 @@ it('routes all six operations and reads persisted changes back as uncached JSON'
   const { pair, cell, firstBulk } = await fixture();
   const read = async () => json(await GET(request('GET', query(pair))), 200);
   expect(await read()).toMatchObject({
-    team: { id: pair.teamId, deductionMode: 'fixed_days' },
+    team: { id: pair.teamId, deductionMode: 'fixed_hours' },
     pi: { id: pair.piId },
     velocity: { source: 'unset' },
     kpi: { piDevDaysRaw: 10 },
@@ -224,7 +224,7 @@ it('routes all six operations and reads persisted changes back as uncached JSON'
   });
   expect(await json(await bulk(bulkRequest(firstBulk)), 200)).toEqual({
     ...pair,
-    mode: 'fixed_days',
+    mode: 'fixed_hours',
     appliedCount: 1,
     clearedCount: 0,
   });
@@ -232,10 +232,10 @@ it('routes all six operations and reads persisted changes back as uncached JSON'
     overheadCategories: [
       expect.objectContaining({
         categoryId: cell.categoryId,
-        piTotalHours: 7.5,
+        piTotalHours: 8,
       }),
     ],
-    kpi: { piDevDaysRaw: 9 },
+    kpi: { piDevDaysRaw: (10 * 7.5 - 8) / 7.5 },
   });
   expect(
     await json(
@@ -271,8 +271,8 @@ it('rejects malformed inputs before opening the database', async () => {
     categoryId: crypto.randomUUID(),
     deductedHours: 4,
   };
-  const entry = { categoryId: cell.categoryId, value: 1 };
-  const fixed = { ...pair, mode: 'fixed_days', entries: [entry] };
+  const entry = { categoryId: cell.categoryId, value: 8 };
+  const fixed = { ...pair, mode: 'fixed_hours', entries: [entry] };
 
   const duplicate = [
     { path: ['teamId'], message: 'Provide this parameter once.' },
@@ -336,7 +336,7 @@ it('rejects malformed inputs before opening the database', async () => {
     ),
     await bulk(bulkRequest({ ...fixed, entries: [] })),
     await bulk(bulkRequest({ ...fixed, entries: [entry, entry] })),
-    await bulk(bulkRequest({ ...fixed, entries: [{ ...entry, value: 32 }] })),
+    await bulk(bulkRequest({ ...fixed, entries: [{ ...entry, value: 745 }] })),
     await bulk(
       bulkRequest({
         ...fixed,
@@ -606,9 +606,20 @@ it('returns the recoverable DB error envelope across all routes', async () => {
 
   vi.mocked(getCachedDbError).mockReturnValue(error);
   const categoryId = crypto.randomUUID();
+  expect(
+    await json(
+      await PATCH(settingsRequest({ teamId: pair.teamId, hoursPerDay: 8 })),
+      503,
+    ),
+  ).toEqual({
+    error: {
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'The organization database is unavailable.',
+      details,
+    },
+  });
   for (const response of [
     await GET(request('GET', query(pair))),
-    await PATCH(settingsRequest({ teamId: pair.teamId, hoursPerDay: 8 })),
     await velocity.PUT(setVelocityRequest({ ...pair, velocity: 1 })),
     await velocity.DELETE(clearVelocityRequest(query(pair))),
     await deduction(
@@ -623,8 +634,8 @@ it('returns the recoverable DB error envelope across all routes', async () => {
     await bulk(
       bulkRequest({
         ...pair,
-        mode: 'fixed_days',
-        entries: [{ categoryId, value: 1 }],
+        mode: 'fixed_hours',
+        entries: [{ categoryId, value: 8 }],
       }),
     ),
   ])

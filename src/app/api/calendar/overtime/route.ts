@@ -1,28 +1,33 @@
 import {
-  upsertPlannedOvertime,
-  deletePlannedOvertime,
+  upsertOvertime,
+  deleteOvertime,
 } from '@/application/calendar/calendar-service';
 import {
-  UpsertPlannedOvertimeSchema,
-  DeletePlannedOvertimeQuerySchema,
+  UpsertOvertimeSchema,
+  DeleteOvertimeQuerySchema,
 } from '@/domain/calendar/schemas';
+import { ValidationError } from '@/application/organization/errors';
 import {
   organizationDb,
-  organizationResponse,
+  localApiResponse,
   readBody,
   readQuery,
 } from '@/app/api/organization/http';
 
 export function PUT(request: Request) {
-  return organizationResponse(async () => {
-    const input = await readBody(request, UpsertPlannedOvertimeSchema);
-    return upsertPlannedOvertime(await organizationDb(), input);
+  return localApiResponse(async () => {
+    const input = await readBody(request, UpsertOvertimeSchema);
+    return upsertOvertime(await organizationDb(), input);
   });
 }
 
 export function DELETE(request: Request) {
-  return organizationResponse(async () => {
-    const input = readQuery(request, DeletePlannedOvertimeQuerySchema);
-    return deletePlannedOvertime(await organizationDb(), input);
+  return localApiResponse(async () => {
+    if (request.body !== null)
+      throw new ValidationError(
+        'Provide overtime deletion input in the query string.',
+      );
+    const input = readQuery(request, DeleteOvertimeQuerySchema);
+    return deleteOvertime(await organizationDb(), input);
   });
 }

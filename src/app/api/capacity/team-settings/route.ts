@@ -2,12 +2,12 @@ import { updateTeamCapacitySettings } from '@/application/capacity/capacity-serv
 import { UpdateTeamCapacitySettingsSchema } from '@/domain/capacity/schemas';
 import {
   organizationDb,
-  organizationResponse,
+  localApiResponse,
   readBody,
 } from '../../organization/http';
 
 export function PATCH(request: Request) {
-  return organizationResponse(async () => {
+  return localApiResponse(async () => {
     const input = await readBody(request, UpdateTeamCapacitySettingsSchema);
     return updateTeamCapacitySettings(await organizationDb(), input);
   });

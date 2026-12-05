@@ -184,24 +184,22 @@ test('keyboard-only shell navigation reaches all nine destinations', async ({
   await expect(account).toContainText('No ART or team configured');
   await expect(account).not.toContainText('local:sm');
   await page.keyboard.press('ArrowDown');
-  const organization = account.getByRole('menuitem', { name: 'Organization' });
-  await expect(organization).toBeFocused();
-  await expect(organization).toHaveAttribute('href', '/organization');
-  await page.keyboard.press('ArrowDown');
   const settings = account.getByRole('menuitem', { name: 'Settings' });
   await expect(settings).toBeFocused();
+  await expect(settings).toHaveAttribute('href', '/settings');
   await visibleFocus(settings);
-  await expect(settings).toHaveAttribute('aria-disabled', 'true');
   await expect(
-    page.locator(`#${await settings.getAttribute('aria-describedby')}`),
-  ).toHaveText('Configured per feature (F002–F014)');
-  const before = page.url();
+    account.getByRole('menuitem', { name: /Preferences/ }),
+  ).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(account.getByRole('menuitem', { name: 'About' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Space');
-  await expect(page).toHaveURL(before);
-  await page.keyboard.press('Escape');
+  const about = page.getByRole('dialog', { name: 'About', exact: true });
+  await expect(about).toContainText('SAFe planning for Scrum Masters');
+  await about.getByRole('button', { name: 'Close' }).click();
   await expect(profile).toBeFocused();
-  expect((await page.request.get('/settings')).status()).toBe(404);
+  await page.goto('/settings');
+  await expect(page).toHaveURL('/settings/organization/arts-and-teams');
 });
 
 test('overlay exclusion and axe scans cover shell states and representative routes', async ({
@@ -365,8 +363,8 @@ test('startup snapshot is visible and sibling restore preserves the running data
   expect(comparable(initial.backup.backupDir)).toBe(comparable(backupDir));
   expect(initial.backup).toMatchObject({
     backupCount: 1,
-    lastBackupTrigger: 'startup',
-    lastBackupId: expect.stringMatching(/-startup$/),
+    lastBackupTrigger: 'auto',
+    lastBackupId: expect.stringMatching(/-auto$/),
   });
   const card = page.getByRole('region', { name: 'Foundation status' });
   await expect(card).toContainText(initial.backup.lastBackupId!);
@@ -397,7 +395,7 @@ test('startup snapshot is visible and sibling restore preserves the running data
     });
     expect(restored).toMatchObject({
       ok: true,
-      recordCount: 1,
+      recordCount: 2,
       foundationRecordId: expect.stringMatching(uuidV4),
     });
     expect(await fingerprint(dbDir)).toEqual(before);
@@ -412,9 +410,17 @@ test('startup snapshot is visible and sibling restore preserves the running data
         updated_by: string;
         created_at: Date;
         updated_at: Date;
-      }>('SELECT * FROM app_metadata');
-      expect(records.rows).toHaveLength(1);
-      const row = records.rows[0]!;
+      }>('SELECT * FROM app_metadata ORDER BY key');
+      expect(records.rows.map(({ key }) => key)).toEqual([
+        'f020.capacity_review_seed',
+        'foundation.init',
+      ]);
+      const [seed, foundation] = records.rows;
+      expect(AppMetadataEntrySchema.parse(seed)).toEqual({
+        key: 'f020.capacity_review_seed',
+        value: { seededAt: expect.any(String), seededCount: 0 },
+      });
+      const row = foundation!;
       expect(row.id).toBe(restored.foundationRecordId);
       expect(AppMetadataEntrySchema.parse(row)).toMatchObject({
         key: 'foundation.init',

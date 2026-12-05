@@ -49,6 +49,7 @@ Returns database health, completed snapshots list (sorted by `createdAt` descend
     "issue": null,
     "nextSteps": null
   },
+  "backupDirectory": "D:/Alvin/_CodeProjects/Project_Azusa/.azusa/data/backups",
   "backups": [
     {
       "backupId": "backup-20261203-0900-auto",

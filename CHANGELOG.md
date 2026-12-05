@@ -2,6 +2,21 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.6.0] - 2026-12-05
+
+### Added
+
+- Consolidated Settings, a live About dialog, the 47-icon Kumiko set, and a Backup and data page with recovery commands.
+- Shared Day Entry for multi-day leave and planned or actual overtime, plus editable per-PI allocations in Capacity Planner.
+
+### Changed
+
+- `/organization` redirects to **Settings → ARTs and teams**, and `/calendar/holidays` redirects to **Settings → Locations and holidays**.
+- The default Training colour is now `#00B0F0`. Migration `0005` updates Training categories still using the legacy `#5C7A1F` colour.
+- Migration `0005` adds Team defaults, snapshots PI allocations, and preserves stored overhead hours and existing records. New overtime records distinguish planned and actual entries.
+- F020 R4 accepts capacity recalculation on upgrade. The engine applies FTE before subtracting unscaled overhead, clamps each Member before summing, and adds planned overtime after the clamp. Ceremonies, meetings, and actual overtime stay visible. Forecasts may change for part-time Members and for PIs with ceremonies or meetings. Affected pre-upgrade Team/PI pairs show a General Work review notice.
+- Verified clusters receive daily and pre-migration `-auto` backups. Retention includes legacy `-startup` snapshots and keeps manual snapshots separately.
+
 ## [0.5.1] - 2026-12-01
 
 ### Changed

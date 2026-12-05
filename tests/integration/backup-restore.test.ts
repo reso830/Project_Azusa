@@ -85,7 +85,7 @@ it('creates a snapshot and restores a diagnostic record to a disjoint directory'
       attempts.filter((result) => result.status === 'rejected'),
     ).toHaveLength(1);
     expect(success?.status === 'fulfilled' && success.value.recordCount).toBe(
-      2,
+      3,
     );
     await closeDbContext();
     await expect(
@@ -227,7 +227,7 @@ it('prunes only old startup backups and retains manual backups', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'azusa-retention-'));
   try {
     for (let i = 0; i < 14; i++) {
-      const trigger = i < 12 ? 'startup' : 'manual';
+      const trigger = i < 12 ? (i % 2 === 0 ? 'startup' : 'auto') : 'manual';
       const backupId = `backup-${String(i).padStart(2, '0')}-${trigger}`;
       const dir = path.join(root, backupId);
       await mkdir(dir);
@@ -263,28 +263,30 @@ it('prunes only old startup backups and retains manual backups', async () => {
     });
     await pruneCompletedStartupBackups(root);
     const names = await readdir(root);
-    expect(names.filter((name) => name.endsWith('-startup'))).toHaveLength(10);
+    expect(names.filter((name) => /-(startup|auto)$/.test(name))).toHaveLength(
+      10,
+    );
     expect(names.filter((name) => name.endsWith('-manual'))).toHaveLength(2);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
 
-it('assigns a suffix to startup snapshots created in the same millisecond', async () => {
+it('assigns a suffix to startup snapshots created in the same local minute', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'azusa-snapshot-tie-'));
   const dbDir = path.join(root, 'db'),
     backupDir = path.join(root, 'backups');
   try {
     await seedDb(dbDir);
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-11-20T10:30:00.000Z'));
-    await mkdir(path.join(backupDir, 'backup-20261120-103000-000-startup'), {
+    vi.setSystemTime(new Date(2026, 10, 20, 10, 30));
+    await mkdir(path.join(backupDir, 'backup-20261120-1030-auto'), {
       recursive: true,
     });
     const second = await createStartupSnapshotIfNeeded({ dbDir, backupDir });
     expect(second).toMatchObject({
-      trigger: 'startup',
-      backupId: 'backup-20261120-103000-000-01-startup',
+      trigger: 'auto',
+      backupId: 'backup-20261120-1030-1-auto',
     });
   } finally {
     vi.useRealTimers();

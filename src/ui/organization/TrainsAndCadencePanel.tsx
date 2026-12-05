@@ -1,7 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { suggestYywwName } from '../../domain/organization/cadence';
+import { Fragment, useState } from 'react';
+import { getServerTodayIsoDate } from '@/domain/calendar/iso-week';
+import {
+  computeTeamIterationSchedule,
+  suggestYywwName,
+} from '@/domain/organization/cadence';
 import {
   AddButton,
   ArchiveToggle,
@@ -10,7 +14,6 @@ import {
   Picker,
   RecordActions,
   RowsState,
-  displayStatus,
   optionsFor,
   useRows,
   useWrites,
@@ -19,23 +22,29 @@ import {
 } from './controls';
 import styles from './organization.module.css';
 
+type Iteration = Parameters<typeof computeTeamIterationSchedule>[0];
 type Pi = RecordState & {
   startDate: string;
   endDate: string;
   lifecycleStatus: string;
+  iterations: Iteration[];
 };
-type Iteration = {
-  id: string;
-  name: string;
-  kind: string;
-  startDate: string;
-  endDate: string;
-  teamSchedule?: { scheduledStartDate: string; scheduledEndDate: string };
-};
+type Team = RecordState & { sprintOffsetWorkdays: -1 | 0 | 1 };
 type Editing =
-  | { type: 'art'; record?: RecordState }
   | { type: 'pi'; record?: Pi }
-  | { type: 'iteration'; record?: Iteration };
+  | { type: 'iteration'; piId: string; record?: Iteration };
+
+const formatDate = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+const dayLabel = (iso: string) =>
+  formatDate.format(new Date(iso + 'T00:00:00Z'));
+function durationWeeks(start: string, end: string) {
+  return Math.ceil(((Date.parse(end) - Date.parse(start)) / 86400000 + 1) / 7);
+}
 
 function IterationFields({ record }: { record?: Iteration }) {
   const [name, setName] = useState(record?.name ?? '');
@@ -90,86 +99,141 @@ function IterationFields({ record }: { record?: Iteration }) {
 
 export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
   const writes = useWrites(onMutated);
-  const [archivedArts, setArchivedArts] = useState(false);
-  const [archivedPis, setArchivedPis] = useState(false);
+  const [archived, setArchived] = useState(false);
   const [trainId, setTrain] = useState('');
-  const [piId, setPi] = useState('');
   const [previewId, setPreview] = useState('');
+  const [expanded, setExpanded] = useState<string[] | null>(null);
   const [editing, setEditing] = useState<Editing>();
+
   const arts = useRows<RecordState>(
-    `trains?includeArchived=${archivedArts}`,
+    `trains?includeArchived=${archived}`,
     writes.revision,
   );
-  const art = arts.rows.find((row) => row.id === trainId) ?? arts.rows[0];
+  const art = arts.rows.find(({ id }) => id === trainId) ?? arts.rows[0];
   const pis = useRows<Pi>(
-    art ? `pis?trainId=${art.id}&includeArchived=${archivedPis}` : null,
+    art ? `pis?trainId=${art.id}&includeArchived=${archived}` : null,
     writes.revision,
   );
-  const pi = pis.rows.find((row) => row.id === piId) ?? pis.rows[0];
-  const teams = useRows<RecordState>(
+  const teams = useRows<Team>(
     art ? `teams?trainId=${art.id}` : null,
     writes.revision,
   );
-  const preview = teams.rows.find((team) => team.id === previewId);
-  const iterations = useRows<Iteration>(
-    pi
-      ? `pis/${pi.id}/iterations${preview ? `?teamId=${preview.id}` : ''}`
-      : null,
-    writes.revision,
-  );
+  const preview = teams.rows.find(({ id }) => id === previewId);
+  const today = getServerTodayIsoDate();
+  const current =
+    pis.rows.find(
+      (pi) =>
+        pi.startDate <= today &&
+        today <= pi.endDate &&
+        pi.recordStatus === 'active',
+    ) ?? pis.rows[0];
+  const openPis = expanded ?? (current ? [current.id] : []);
 
-  function open(editor?: Editing) {
+  function open(draft?: Editing) {
     writes.clearError();
-    setEditing(editor);
+    setEditing(draft);
   }
 
   function submit(data: FormData) {
     if (!editing) return Promise.resolve(false);
     const values = Object.fromEntries(data);
     const id = editing.record?.id;
-    switch (editing.type) {
-      case 'art':
-        return writes.write(
-          id ? `trains/${id}` : 'trains',
-          id ? 'PATCH' : 'POST',
-          values,
-        );
-      case 'pi':
-        return writes.write(
-          id ? `pis/${id}` : 'pis',
-          id ? 'PATCH' : 'POST',
-          id ? values : { ...values, trainId: art?.id },
-        );
-      case 'iteration':
-        return writes.write(
-          id ? `iterations/${id}` : `pis/${pi?.id}/iterations`,
-          id ? 'PATCH' : 'POST',
-          values,
-        );
-    }
+    if (editing.type === 'pi')
+      return writes.write(
+        id ? `pis/${id}` : 'pis',
+        id ? 'PATCH' : 'POST',
+        id ? values : { ...values, trainId: art?.id },
+      );
+    return writes.write(
+      id ? `iterations/${id}` : `pis/${editing.piId}/iterations`,
+      id ? 'PATCH' : 'POST',
+      values,
+    );
   }
 
-  const editor = editing && (
-    <Editor
-      key={`${editing.type}-${editing.record?.id ?? 'new'}`}
-      title={`${editing.record ? 'Edit' : 'Add'} ${editing.type === 'art' ? 'ART' : editing.type === 'pi' ? 'PI' : 'Iteration'}`}
-      busy={writes.busy}
-      error={writes.errorFor()}
-      submit={submit}
-      close={() => open()}
-    >
-      {editing.type === 'iteration' ? (
-        <IterationFields record={editing.record} />
-      ) : (
-        <>
-          <Field
-            label="Name"
-            name="name"
-            required
-            value={editing.record?.name}
+  return (
+    <section className={styles.card} aria-label="Iterations">
+      <div className={styles.toolbar}>
+        <div className={styles.treeScope}>
+          <Picker
+            label="ART"
+            value={art?.id ?? ''}
+            change={(id) => {
+              open();
+              setTrain(id);
+              setPreview('');
+              setExpanded(null);
+            }}
+            options={optionsFor(arts.rows)}
+            placeholder="Select ART"
           />
-          {editing.type === 'pi' && (
+          {art && !teams.loading && (
+            <span className={styles.muted}>
+              {teams.rows.length} {teams.rows.length === 1 ? 'Team' : 'Teams'}
+            </span>
+          )}
+        </div>
+        <div className={styles.treeControls}>
+          <button
+            type="button"
+            className={styles.treeLink}
+            disabled={pis.loading || pis.rows.length === 0}
+            onClick={() => setExpanded(pis.rows.map(({ id }) => id))}
+          >
+            Expand all
+          </button>
+          <button
+            type="button"
+            className={styles.treeLink}
+            onClick={() => setExpanded([])}
+          >
+            Collapse all
+          </button>
+          <ArchiveToggle
+            checked={archived}
+            change={(value) => {
+              open();
+              setArchived(value);
+            }}
+            label="Show archived"
+          />
+          <AddButton
+            label="PI"
+            disabled={!art || art.recordStatus === 'archived'}
+            onClick={() => open({ type: 'pi' })}
+          />
+        </div>
+      </div>
+      {teams.rows.length > 0 && (
+        <div className={styles.treePreview}>
+          <Picker
+            label="Team schedule preview"
+            value={preview?.id ?? ''}
+            change={setPreview}
+            options={optionsFor(teams.rows)}
+            placeholder="Canonical ART dates only"
+          />
+        </div>
+      )}
+      {editing && (
+        <Editor
+          key={`${editing.type}:${editing.record?.id ?? 'new'}`}
+          title={`${editing.record ? 'Edit' : 'Add'} ${editing.type === 'pi' ? 'PI' : 'Iteration'}`}
+          busy={writes.busy}
+          error={writes.errorFor()}
+          submit={submit}
+          close={() => open()}
+        >
+          {editing.type === 'iteration' ? (
+            <IterationFields record={editing.record} />
+          ) : (
             <>
+              <Field
+                label="Name"
+                name="name"
+                required
+                value={editing.record?.name}
+              />
               <Field
                 label="Start date"
                 name="startDate"
@@ -186,189 +250,184 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
               />
             </>
           )}
-        </>
+        </Editor>
       )}
-    </Editor>
-  );
-
-  return (
-    <div className={styles.stack}>
-      <section className={styles.card} aria-label="ARTs">
-        <div className={styles.toolbar}>
-          <h2>ARTs</h2>
-          <ArchiveToggle
-            checked={archivedArts}
-            change={(value) => {
-              open();
-              setArchivedArts(value);
-            }}
-            label="Show archived ARTs"
-          />
-          <AddButton label="Add ART" onClick={() => open({ type: 'art' })} />
-        </div>
-        {editing?.type === 'art' && editor}
-        <RowsState
-          data={arts}
-          empty={!arts.rows.length ? 'No ARTs configured.' : undefined}
-        />
-        {art && (
-          <>
-            <div className={styles.filters}>
-              <Picker
-                label="ART"
-                value={art.id}
-                change={(id) => {
-                  open();
-                  setTrain(id);
-                  setPi('');
-                  setPreview('');
-                }}
-                options={optionsFor(arts.rows)}
-              />
-            </div>
-            <div role="group" className={styles.record} aria-label={art.name}>
-              <span>
-                <strong>{art.name}</strong>{' '}
-                <span className={styles.badge}>
-                  {displayStatus(art.recordStatus)}
-                </span>
-              </span>
-              <RecordActions
-                key={art.id}
-                record={art}
-                resource="trains"
-                writes={writes}
-                edit={() => open({ type: 'art', record: art })}
-              />
-            </div>
-          </>
-        )}
-      </section>
+      <RowsState
+        data={arts}
+        empty={
+          !art
+            ? 'Create an ART in ARTs and teams before adding PIs.'
+            : undefined
+        }
+      />
       {art && (
-        <section className={styles.card} aria-label="Program increments">
-          <div className={styles.toolbar}>
-            <h2>Program increments</h2>
-            <ArchiveToggle
-              checked={archivedPis}
-              change={(value) => {
-                open();
-                setArchivedPis(value);
-              }}
-              label="Show archived PIs"
-            />
-            <AddButton
-              label="Add PI"
-              disabled={art.recordStatus === 'archived'}
-              onClick={() => open({ type: 'pi' })}
-            />
-          </div>
-          {editing?.type === 'pi' && editor}
-          <RowsState
-            data={pis}
-            empty={
-              !pis.rows.length ? 'No PIs configured for this ART.' : undefined
-            }
-          />
-          {pi && (
-            <>
-              <div className={styles.filters}>
-                <Picker
-                  label="PI"
-                  value={pi.id}
-                  change={(id) => {
-                    open();
-                    setPi(id);
-                  }}
-                  options={optionsFor(pis.rows)}
-                />
-              </div>
-              <div role="group" className={styles.record} aria-label={pi.name}>
-                <span>
-                  <strong>{pi.name}</strong>{' '}
-                  <span className={styles.badge}>
-                    {displayStatus(pi.lifecycleStatus)}
-                  </span>
-                  {pi.recordStatus === 'archived' && (
-                    <span className={styles.badge}>Archived</span>
-                  )}
-                  <span className={styles.dates}>
-                    {pi.startDate} – {pi.endDate}
-                  </span>
-                </span>
-                <RecordActions
-                  key={pi.id}
-                  record={pi}
-                  resource="pis"
-                  writes={writes}
-                  edit={() => open({ type: 'pi', record: pi })}
-                />
-              </div>
-            </>
-          )}
-        </section>
+        <RowsState
+          data={pis}
+          empty={
+            !pis.rows.length ? 'No PIs configured for this ART.' : undefined
+          }
+        />
       )}
-      {pi && (
-        <section className={styles.card} aria-label="Iterations">
-          <div className={styles.toolbar}>
-            <h2>Iterations</h2>
-            <AddButton
-              label="Add Iteration"
-              disabled={pi.recordStatus === 'archived'}
-              onClick={() => open({ type: 'iteration' })}
-            />
-          </div>
-          {teams.rows.length > 0 && (
-            <div className={styles.filters}>
-              <Picker
-                label="Team schedule preview"
-                value={preview?.id ?? ''}
-                change={setPreview}
-                options={optionsFor(teams.rows)}
-                placeholder="Canonical ART dates only"
-              />
-            </div>
-          )}
-          {editing?.type === 'iteration' && editor}
-          <RowsState
-            data={iterations}
-            empty={
-              !iterations.rows.length
-                ? 'No Iterations configured for this PI.'
-                : undefined
-            }
-          />
-          {iterations.rows.map((iteration) => (
+      {pis.rows.length > 0 && (
+        <div
+          className={`${styles.cadenceRow} ${styles.treeHead}`}
+          aria-hidden="true"
+        >
+          <span>Iteration</span>
+          <span>Start</span>
+          <span>End</span>
+          <span>Length</span>
+          <span>Status</span>
+          <span />
+        </div>
+      )}
+      {pis.rows.toReversed().map((pi) => {
+        const visible = openPis.includes(pi.id);
+        const status =
+          pi.recordStatus === 'archived'
+            ? 'Archived'
+            : pi.lifecycleStatus === 'closed' || pi.endDate < today
+              ? 'Done'
+              : pi.startDate > today
+                ? 'Upcoming'
+                : 'Current';
+        return (
+          <Fragment key={pi.id}>
             <div
-              key={iteration.id}
               role="group"
-              className={styles.record}
-              aria-label={iteration.name}
+              aria-label={pi.name}
+              className={`${styles.cadenceRow} ${styles.piTreeRow} ${status === 'Current' ? styles.piCurrentRow : ''}`}
             >
+              <button
+                type="button"
+                className={styles.treeChoice}
+                aria-expanded={visible}
+                aria-controls={`piflow-${pi.id}`}
+                onClick={() =>
+                  setExpanded(
+                    visible
+                      ? openPis.filter((id) => id !== pi.id)
+                      : [...openPis, pi.id],
+                  )
+                }
+              >
+                <span aria-hidden="true">{visible ? '⌄' : '›'}</span>
+                {pi.name}
+              </button>
+              <time dateTime={pi.startDate}>{dayLabel(pi.startDate)}</time>
+              <time dateTime={pi.endDate}>{dayLabel(pi.endDate)}</time>
               <span>
-                <strong>{iteration.name}</strong>{' '}
-                <span className={styles.badge}>
-                  {iteration.kind === 'ip' ? 'IP' : 'Development'}
+                {pi.iterations.length}{' '}
+                {pi.iterations.length === 1 ? 'Sprint' : 'Sprints'}
+              </span>
+              <span>
+                <span
+                  className={`${styles.badge} ${status === 'Current' ? styles.treeCurrent : status === 'Upcoming' ? styles.treeUpcoming : status === 'Done' ? styles.treeDone : ''}`}
+                >
+                  {status}
                 </span>
-                <span className={styles.dates}>
-                  ART: {iteration.startDate} – {iteration.endDate}
-                </span>
-                {iteration.teamSchedule && (
-                  <span className={styles.dates}>
-                    Team: {iteration.teamSchedule.scheduledStartDate} –{' '}
-                    {iteration.teamSchedule.scheduledEndDate}
-                  </span>
-                )}
               </span>
               <RecordActions
-                record={iteration}
-                resource="iterations"
+                record={pi}
+                resource="pis"
                 writes={writes}
-                edit={() => open({ type: 'iteration', record: iteration })}
+                edit={() => open({ type: 'pi', record: pi })}
+                extraActions={[
+                  {
+                    label: 'New Sprint',
+                    disabled: pi.recordStatus === 'archived',
+                    onClick: () => {
+                      if (!visible) setExpanded([...openPis, pi.id]);
+                      open({ type: 'iteration', piId: pi.id });
+                    },
+                  },
+                ]}
               />
             </div>
-          ))}
-        </section>
-      )}
-    </div>
+            <section
+              id={`piflow-${pi.id}`}
+              aria-label={`Sprints in ${pi.name}`}
+              hidden={!visible}
+            >
+              {visible &&
+                (!pi.iterations.length ? (
+                  <p className={styles.treeEmpty}>
+                    No Sprints configured for this PI.
+                  </p>
+                ) : (
+                  pi.iterations.map((iteration) => {
+                    const schedule = preview
+                      ? computeTeamIterationSchedule(
+                          iteration,
+                          preview.id,
+                          preview.sprintOffsetWorkdays,
+                        )
+                      : null;
+                    const start =
+                      schedule?.scheduledStartDate ?? iteration.startDate;
+                    const end = schedule?.scheduledEndDate ?? iteration.endDate;
+                    const now = start <= today && today <= end;
+                    const weeks = durationWeeks(
+                      iteration.startDate,
+                      iteration.endDate,
+                    );
+                    return (
+                      <div
+                        key={iteration.id}
+                        role="group"
+                        aria-label={iteration.name}
+                        className={`${styles.cadenceRow} ${styles.sprintTreeRow}`}
+                      >
+                        <span>
+                          <strong>{iteration.name}</strong>{' '}
+                          {now && (
+                            <span
+                              className={`${styles.badge} ${styles.treeCurrent}`}
+                            >
+                              Now
+                            </span>
+                          )}
+                          {iteration.kind === 'ip' && (
+                            <span
+                              className={`${styles.badge} ${styles.treeCurrent}`}
+                            >
+                              IP
+                            </span>
+                          )}
+                          {schedule && (
+                            <small className={styles.treeDateNote}>
+                              ART: {iteration.startDate} – {iteration.endDate}
+                              <br />
+                              Team: {start} – {end}
+                            </small>
+                          )}
+                        </span>
+                        <time dateTime={start}>{dayLabel(start)}</time>
+                        <time dateTime={end}>{dayLabel(end)}</time>
+                        <span>
+                          {weeks} {weeks === 1 ? 'week' : 'weeks'}
+                        </span>
+                        <span />
+                        <RecordActions
+                          record={iteration}
+                          resource="iterations"
+                          writes={writes}
+                          edit={() =>
+                            open({
+                              type: 'iteration',
+                              piId: pi.id,
+                              record: iteration,
+                            })
+                          }
+                        />
+                      </div>
+                    );
+                  })
+                ))}
+            </section>
+          </Fragment>
+        );
+      })}
+    </section>
   );
 }

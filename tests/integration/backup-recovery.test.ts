@@ -236,7 +236,7 @@ it('backup and restore CLI commands return their documented summaries', async ()
       ok: true,
       backupId: backup.backupId,
       restoredTo: path.join(await realpath(root), 'MyRestore'),
-      recordCount: 1,
+      recordCount: 2,
       foundationRecordId: expect.any(String),
     });
     const { getFoundationHealth } =

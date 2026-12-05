@@ -33,12 +33,16 @@ import {
   overheadDeductions,
   pis,
   teamCategoryAllocations as allocations,
+  teamCategoryDefaults,
+  teamOverheadDefaults,
+  teamPiCapacityReviews,
   teams,
   trains,
 } from '../../persistence/schema';
 import {
   ConflictError,
   NotFoundError,
+  OrganizationError,
   type OrganizationOptions,
   type OrganizationTransaction,
   requireActive,
@@ -233,7 +237,50 @@ function resolvePair(
     today,
     activeDevCategories,
     overridesByCategoryId,
+    explicitSnapshot: true,
   });
+}
+
+export async function copyDevelopmentDefaults(
+  tx: Tx,
+  scope: { teamId: string; piId?: string } | { teamId?: string; piId: string },
+  actor: string,
+  reset = false,
+) {
+  await tx.execute(sql`
+    insert into ${allocations} (id, team_id, pi_id, category_id, override_pct, created_by, updated_by)
+    select gen_random_uuid()::text, ${teams.id}, ${pis.id}, ${categories.id},
+      coalesce(${teamCategoryDefaults.overridePct}, ${categories.defaultPct}), ${actor}, ${actor}
+    from ${teams}
+    join ${pis} on ${pis.trainId} = ${teams.trainId}
+    join ${categories} on ${categories.trainId} = ${teams.trainId}
+    left join ${teamCategoryDefaults}
+      on ${teamCategoryDefaults.teamId} = ${teams.id}
+      and ${teamCategoryDefaults.categoryId} = ${categories.id}
+    where ${and(
+      eq(teams.recordStatus, 'active'),
+      eq(pis.recordStatus, 'active'),
+      eq(categories.recordStatus, 'active'),
+      eq(categories.kind, 'development'),
+      scope.teamId ? eq(teams.id, scope.teamId) : undefined,
+      scope.piId ? eq(pis.id, scope.piId) : ne(pis.lifecycleStatus, 'closed'),
+    )}
+    on conflict (team_id, pi_id, category_id) do ${
+      reset
+        ? sql`update set override_pct = excluded.override_pct, updated_by = excluded.updated_by, updated_at = now()`
+        : sql`nothing`
+    }
+  `);
+}
+
+async function readTeamCategoryOverrides(tx: Tx, teamId: string) {
+  const rows = await tx
+    .select()
+    .from(teamCategoryDefaults)
+    .where(eq(teamCategoryDefaults.teamId, teamId));
+  return new Map(
+    rows.map(({ categoryId, overridePct }) => [categoryId, overridePct]),
+  );
 }
 
 async function listDrift(
@@ -294,7 +341,7 @@ async function listDrift(
         development,
         byPair.get(`${team.id}:${pi.id}`) ?? inherit,
       );
-      if (view.hasDriftWarning) {
+      if (view.isConfigured && view.hasDriftWarning) {
         drifted.push({
           teamId: team.id,
           teamName: team.name,
@@ -459,25 +506,136 @@ export function updateCategory(
   );
 }
 
-export function deleteCategory(db: PgliteDatabase, id: string) {
-  validate(IdPathSchema, { id });
-  const message = 'A category with Team PI allocations cannot be deleted.';
-  return writeOrganization(
-    db,
-    async (tx) => {
-      const category = await getCategory(tx, id);
-      requireActive(await getTrain(tx, category.trainId), 'ART');
-      const references = await readCategoryReferences(tx, id);
-      if (references.deduction)
-        throw new ConflictError(
-          'A category with overhead deductions cannot be deleted.',
-        );
-      if (references.allocation) throw new ConflictError(message);
-      await tx.delete(categories).where(eq(categories.id, id));
-      return { deleted: true as const, id };
-    },
-    message,
+type DeleteConfigurationScope =
+  | { kind: 'category'; id: string }
+  | { kind: 'team'; id: string }
+  | { kind: 'pi'; id: string };
+
+export async function deleteDependentConfiguration(
+  tx: Tx,
+  scope: DeleteConfigurationScope,
+  confirm: boolean,
+) {
+  const { kind, id } = scope;
+  const allocationFilter = eq(
+    kind === 'category'
+      ? allocations.categoryId
+      : kind === 'team'
+        ? allocations.teamId
+        : allocations.piId,
+    id,
   );
+  const categoryDefaultsFilter =
+    kind === 'pi'
+      ? undefined
+      : eq(
+          kind === 'category'
+            ? teamCategoryDefaults.categoryId
+            : teamCategoryDefaults.teamId,
+          id,
+        );
+  const overheadDefaultsFilter =
+    kind === 'pi'
+      ? undefined
+      : eq(
+          kind === 'category'
+            ? teamOverheadDefaults.categoryId
+            : teamOverheadDefaults.teamId,
+          id,
+        );
+  const reviewFilter =
+    kind === 'category'
+      ? undefined
+      : eq(
+          kind === 'team'
+            ? teamPiCapacityReviews.teamId
+            : teamPiCapacityReviews.piId,
+          id,
+        );
+  if (!confirm) {
+    const affectedPiAllocations = await tx
+      .select({
+        teamId: teams.id,
+        teamName: teams.name,
+        piId: pis.id,
+        piName: pis.name,
+        overridePct: allocations.overridePct,
+      })
+      .from(allocations)
+      .innerJoin(teams, eq(teams.id, allocations.teamId))
+      .innerJoin(pis, eq(pis.id, allocations.piId))
+      .where(allocationFilter)
+      .orderBy(
+        asc(teams.name),
+        asc(pis.startDate),
+        asc(allocations.categoryId),
+      );
+    const allocationTeams = categoryDefaultsFilter
+      ? await tx
+          .selectDistinct({ teamId: teams.id, teamName: teams.name })
+          .from(teamCategoryDefaults)
+          .innerJoin(teams, eq(teams.id, teamCategoryDefaults.teamId))
+          .where(categoryDefaultsFilter)
+          .orderBy(asc(teams.name), asc(teams.id))
+      : [];
+    const overheadTeams = overheadDefaultsFilter
+      ? await tx
+          .selectDistinct({ teamId: teams.id, teamName: teams.name })
+          .from(teamOverheadDefaults)
+          .innerJoin(teams, eq(teams.id, teamOverheadDefaults.teamId))
+          .where(overheadDefaultsFilter)
+          .orderBy(asc(teams.name), asc(teams.id))
+      : [];
+    const affectedTeamDefaults = [
+      ...allocationTeams.map((team) => ({ ...team, kind: 'allocation' })),
+      ...overheadTeams.map((team) => ({ ...team, kind: 'overhead' })),
+    ];
+    const hasReviews =
+      reviewFilter &&
+      (await tx.$count(teamPiCapacityReviews, reviewFilter)) > 0;
+    if (
+      affectedPiAllocations.length ||
+      affectedTeamDefaults.length ||
+      hasReviews
+    )
+      throw new OrganizationError(
+        409,
+        'CONFIRMATION_REQUIRED',
+        'Deleting this record will discard dependent PI allocations or Team defaults.',
+        [{ affectedPiAllocations, affectedTeamDefaults }],
+      );
+    return;
+  }
+  await tx.delete(allocations).where(allocationFilter);
+  if (categoryDefaultsFilter)
+    await tx.delete(teamCategoryDefaults).where(categoryDefaultsFilter);
+  if (overheadDefaultsFilter)
+    await tx.delete(teamOverheadDefaults).where(overheadDefaultsFilter);
+  if (reviewFilter) await tx.delete(teamPiCapacityReviews).where(reviewFilter);
+}
+
+export function deleteCategory(
+  db: PgliteDatabase,
+  id: string,
+  options: { confirm?: boolean } = {},
+) {
+  validate(IdPathSchema, { id });
+  return writeOrganization(db, async (tx) => {
+    const category = await getCategory(tx, id);
+    requireActive(await getTrain(tx, category.trainId), 'ART');
+    const references = await readCategoryReferences(tx, id);
+    if (references.deduction)
+      throw new ConflictError(
+        'A category with overhead deductions cannot be deleted.',
+      );
+    await deleteDependentConfiguration(
+      tx,
+      { kind: 'category', id },
+      options.confirm === true,
+    );
+    await tx.delete(categories).where(eq(categories.id, id));
+    return { deleted: true as const, id };
+  });
 }
 
 async function getCategoryTargets(tx: Tx, ids: string[]) {
@@ -727,7 +885,12 @@ export function saveTeamPiAllocation(
     await requireWritablePair(tx, team, pi);
     requireActiveTargets(targets, team.trainId, 'development');
     const development = await getDevelopment(tx, team.trainId);
-    const result = validateTeamPiAllocationSave(development, overrides);
+    const teamOverrides = await readTeamCategoryOverrides(tx, team.id);
+    const effectiveDefaults = development.map((category) => ({
+      ...category,
+      defaultPct: teamOverrides.get(category.id) ?? category.defaultPct,
+    }));
+    const result = validateTeamPiAllocationSave(effectiveDefaults, overrides);
     if (!result.isValid) {
       const message =
         result.reason === 'category_coverage'
@@ -736,24 +899,16 @@ export function saveTeamPiAllocation(
       throw new ValidationError(message, [result.details]);
     }
 
-    const inherit: string[] = [];
-    const explicit: (typeof allocations.$inferInsert)[] = [];
-    for (const { categoryId, overridePct } of overrides) {
-      if (overridePct === null) inherit.push(categoryId);
-      else
-        explicit.push({
-          ...ids,
-          categoryId,
-          overridePct,
-          createdBy: actor,
-          updatedBy: actor,
-        });
-    }
-    if (inherit.length) {
-      await tx
-        .delete(allocations)
-        .where(and(matchPair(ids), inArray(allocations.categoryId, inherit)));
-    }
+    const defaultsById = new Map(
+      effectiveDefaults.map(({ id, defaultPct }) => [id, defaultPct]),
+    );
+    const explicit = overrides.map(({ categoryId, overridePct }) => ({
+      ...ids,
+      categoryId,
+      overridePct: overridePct ?? defaultsById.get(categoryId)!,
+      createdBy: actor,
+      updatedBy: actor,
+    }));
     if (explicit.length) {
       await tx
         .insert(allocations)
@@ -778,21 +933,11 @@ export function resetTeamPiAllocation(
 ) {
   const ids = validate(TeamPiAllocationQuerySchema, input);
   const today = options.today ?? getServerTodayIsoDate();
+  const actor = resolveActor(options.actor);
   return writeOrganization(db, async (tx) => {
     const { team, pi } = await getPair(tx, ids);
     await requireWritablePair(tx, team, pi);
-    const development = await getDevelopment(tx, team.trainId);
-    if (development.length) {
-      await tx.delete(allocations).where(
-        and(
-          matchPair(ids),
-          inArray(
-            allocations.categoryId,
-            development.map(({ id }) => id),
-          ),
-        ),
-      );
-    }
-    return resolvePair(team, pi, today, development, new Map());
+    await copyDevelopmentDefaults(tx, ids, actor, true);
+    return readTeamPiAllocation(tx, team, pi, today);
   });
 }

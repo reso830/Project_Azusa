@@ -28,6 +28,45 @@ export const CreateCalendarAbsenceSchema = z.strictObject({
   memberId,
   ...absenceFields,
 });
+const CreateCalendarAbsenceRangeSchema = CreateCalendarAbsenceSchema.omit({
+  date: true,
+})
+  .extend({ fromDate: date, toDate: date })
+  .refine(({ fromDate, toDate }) => fromDate <= toDate, {
+    path: ['toDate'],
+    message: 'End date must be on or after start date',
+  });
+
+export const CreateCalendarAbsenceInputSchema = z.union([
+  CreateCalendarAbsenceSchema,
+  CreateCalendarAbsenceRangeSchema,
+]);
+
+const overtimeKind = z.enum(['planned', 'actual']);
+const overtimeMinutes = z.number().int().min(60).max(1440).multipleOf(15);
+
+export const UpsertOvertimeSchema = z.strictObject({
+  memberId,
+  date,
+  kind: overtimeKind.optional(),
+  durationMinutes: overtimeMinutes,
+  note,
+});
+
+export const UpdateOvertimeByIdSchema = z
+  .strictObject({
+    date: date.optional(),
+    durationMinutes: overtimeMinutes.optional(),
+    note,
+  })
+  .refine(nonempty, 'Provide at least one change');
+
+export const DeleteOvertimeQuerySchema = z.strictObject({
+  memberId,
+  date,
+  kind: overtimeKind.optional(),
+});
+
 export const UpdateCalendarAbsenceSchema = z
   .strictObject({ ...absenceFields, status: z.enum(['active', 'cancelled']) })
   .partial()

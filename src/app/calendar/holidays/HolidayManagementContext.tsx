@@ -12,6 +12,7 @@ export function HolidayManagementContext({ today }: { today: string }) {
       trains={trains}
       contextLoading={loading}
       contextUnavailable={unavailable}
+      embedded
     />
   );
 }

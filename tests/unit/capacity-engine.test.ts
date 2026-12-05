@@ -129,7 +129,7 @@ it('validates all capacity commands at their input boundaries', () => {
     ).toBe(false);
   }
   for (const [mode, max] of [
-    ['fixed_days', 31],
+    ['fixed_hours', 744],
     ['percent', 100],
   ] as const) {
     const entry = { categoryId: id(4), value: max };
@@ -140,6 +140,7 @@ it('validates all capacity commands at their input boundaries', () => {
     expect(apply([])).toBe(false);
     expect(apply([entry, entry])).toBe(false);
     expect(apply([{ ...entry, value: max + 1 }])).toBe(false);
+    expect(apply([{ ...entry, value: 0.1 }])).toBe(mode === 'percent');
     expect(apply([{ ...entry, createdBy: 'local:sm' }])).toBe(false);
   }
 });
@@ -265,7 +266,7 @@ it.each([
   },
 );
 
-it('keeps transfer deductions team-scoped and applies FTE after overhead', () => {
+it('keeps transfer deductions team-scoped and applies overhead after FTE', () => {
   const input = singleSprint();
   const member = input.members[0]!;
   member.fteFactor = 0.33;
@@ -289,10 +290,10 @@ it('keeps transfer deductions team-scoped and applies FTE after overhead', () =>
   expect(palawanCell).toMatchObject({
     assignedWeekdays: 4,
     overheadMinutes: 195,
-    devMinutes: 569,
+    devMinutes: 439,
   });
-  expect(palawanCell.devDaysRaw).toBe(((1920 - 195) * 0.33) / 480);
-  expect(palawanCell.devHours).toBeCloseTo(9.4875, 10);
+  expect(palawanCell.devDaysRaw).toBe((1920 * 0.33 - 195) / 480);
+  expect(palawanCell.devHours).toBeCloseTo(7.31, 10);
   expect(palawan.kpi.eligibleFte).toBeCloseTo(0.132, 10);
   const cebuCell = calculateTeamPiCapacity({
     ...input,
@@ -300,14 +301,23 @@ it('keeps transfer deductions team-scoped and applies FTE after overhead', () =>
   }).members[0]!.cells[0]!;
   expect(cebuCell).toMatchObject({ assignedWeekdays: 6, overheadMinutes: 285 });
   expect(
-    computeBulkOverheadDeductionHours('fixed_days', 1, 8, palawanCell),
+    computeBulkOverheadDeductionHours('fixed_hours', 8, {
+      ...palawanCell,
+      fteFactor: 0.33,
+    }),
   ).toBe(3.25);
-  expect(computeBulkOverheadDeductionHours('fixed_days', 1, 8, cebuCell)).toBe(
-    4.75,
-  );
-  expect(computeBulkOverheadDeductionHours('percent', 15, 8, palawanCell)).toBe(
-    4.75,
-  );
+  expect(
+    computeBulkOverheadDeductionHours('fixed_hours', 8, {
+      ...cebuCell,
+      fteFactor: 0.33,
+    }),
+  ).toBe(4.75);
+  expect(
+    computeBulkOverheadDeductionHours('percent', 15, {
+      ...palawanCell,
+      fteFactor: 0.33,
+    }),
+  ).toBe(1.5);
 });
 
 it('preserves stored hours across workday changes and clamps over-deductions', () => {
@@ -415,16 +425,16 @@ it('computes displayed load from displayed forecast and category budget SP', () 
   ]);
   const result = calculateTeamPiCapacity(input);
   expect(result.iterations[0]).toMatchObject({
-    forecastSpDisplay: 40,
-    load: { forecastSp: 40, loadPct: 115, band: 'green' },
+    forecastSpDisplay: 39,
+    load: { forecastSp: 39, loadPct: (100 * 46) / 39, band: 'red' },
   });
-  expect(result.iterations[0]!.forecastSpRaw).toBeCloseTo(39.75);
+  expect(result.iterations[0]!.forecastSpRaw).toBeCloseTo(39.259259);
   expect(result.allocation.rows[0]!.byIteration[0]).toMatchObject({
     budgetSpDisplay: 22,
     load: { forecastSp: 22, loadPct: 100, band: 'green' },
   });
   expect(result.allocation.rows[0]!.byIteration[0]!.budgetSpRaw).toBeCloseTo(
-    22.26,
+    21.985185,
   );
 });
 
@@ -469,7 +479,7 @@ it('resolves rolling velocity by recency and ratio of sums, including IP', () =>
   }));
   const inputs = { completedSprints: history, seedValue: 9 };
   expect(resolveNormalizedVelocity(inputs)).toMatchObject({
-    source: 'rolling_4_sprint',
+    source: 'rolling_window',
     value: 28 / 18,
     sprintCountUsed: 4,
     totalCompletedSp: 28,
@@ -482,6 +492,7 @@ it('resolves rolling velocity by recency and ratio of sums, including IP', () =>
   expect(
     resolveNormalizedVelocity({
       ...inputs,
+      seedValue: null,
       completedSprints: [{ ...last, completedDevelopmentSp: 0 }],
     }),
   ).toMatchObject({ value: 0, source: 'rolling_partial' });
@@ -521,7 +532,7 @@ it('breaks exact budget ties by category order then ID and suppresses invalid sp
   expect(calculateSprintCategoryBudgets(null, null, allocation)).toBeNull();
 });
 
-it('applies clock-time events and weekend overtime after FTE in both capacity views', () => {
+it('keeps events visible and adds weekend planned overtime in both capacity views', () => {
   const source = capacityGoldenFixture();
   const iteration = source.iterations[0]!;
   const member = { ...source.members[0]!, fteFactor: 0.5 };
@@ -570,7 +581,7 @@ it('applies clock-time events and weekend overtime after FTE in both capacity vi
     ],
   };
   const calendar = calculateTeamSprintCalendarCapacity(input, iteration.id);
-  expect(calendar.members[0]?.dailyCells[0]?.devHours).toBe(0.75);
+  expect(calendar.members[0]?.dailyCells[0]?.devHours).toBe(4);
   expect(
     calendar.members[0]?.dailyCells.find(({ date }) => date === '2027-01-17')
       ?.devHours,
@@ -603,7 +614,7 @@ function calendarFixture() {
   return { input, first: first!, second: second!, member };
 }
 
-it('clamps daily and Sprint events independently and excludes non-dev roles', () => {
+it('clamps overhead per Member before summing Team capacity and excludes non-dev roles', () => {
   const { input, first, member } = calendarFixture();
   const sm = { ...member, memberId: 'sm', role: 'SM' as const };
   const teammate = { ...member, memberId: 'teammate' };
@@ -648,14 +659,14 @@ it('clamps daily and Sprint events independently and excludes non-dev roles', ()
   };
   const result = calculateTeamSprintCalendarCapacity(calendarInput, first.id);
   expect(result.members[0]).toMatchObject({
-    warnings: ['events_exceed_day', 'events_exceed_sprint'],
+    warnings: ['over_deducted'],
     sprintOverheadHours: 75.5,
-    sprintOverheadPostFteHours: 37.75,
     sprintDevHours: 0,
   });
   expect(result.members[0]?.dailyCells[0]).toMatchObject({
-    devHours: 0,
-    warnings: ['events_exceed_day'],
+    devHours: 2,
+    meetingMinutes: 180,
+    warnings: [],
   });
   expect(result.members[1]).toMatchObject({
     sprintDevHours: null,
@@ -665,7 +676,6 @@ it('clamps daily and Sprint events independently and excludes non-dev roles', ()
   expect(result.members[2]?.dailyCells[0]?.devHours).toBe(4);
   expect(result).toMatchObject({
     teamSprintOverheadHours: 75.5,
-    teamSprintOverheadPostFteHours: 37.75,
     teamHasClampedMember: true,
     teamSprintDevHours: 40,
   });
@@ -724,7 +734,7 @@ it('deduplicates weighted holidays and protects overtime on full holidays and le
   ]);
   expect(calendar.holidays[0]?.confirmed).toBe(false);
   expect(breakdown.holidayDaysRaw * member.fteFactor).toBe(0.5);
-  expect(breakdown.calendarEventMinutes).toBe(8 * 15);
+  expect(breakdown.calendarEventMinutes).toBe(10 * 15);
   expect(
     calendar.members[0]?.dailyCells.slice(0, 2).map(({ devHours }) => devHours),
   ).toEqual([1.5, 1.5]);
@@ -746,7 +756,7 @@ it('deduplicates weighted holidays and protects overtime on full holidays and le
     first.id,
   );
   expect(moved.holidays).toEqual([]);
-  expect(moved.members[0]?.dailyCells[0]?.devHours).toBe(5.25);
+  expect(moved.members[0]?.dailyCells[0]?.devHours).toBe(5.5);
 });
 
 it('attributes final-Sprint trailing overtime to a weekend-starting assignment', () => {
@@ -858,7 +868,7 @@ it('shows zero for an eligible weekend-only assignment without planned overtime'
   ).toBe(0);
 });
 
-it('does not warn about Sprint clamping caused only by floating-point noise', () => {
+it('does not clamp or warn when ceremonies exceed daily availability', () => {
   const { input, first, member } = calendarFixture();
   const calendar = calculateTeamSprintCalendarCapacity(
     {
@@ -877,8 +887,8 @@ it('does not warn about Sprint clamping caused only by floating-point noise', ()
     first.id,
   );
   expect(calendar.members[0]).toMatchObject({
-    warnings: ['events_exceed_day'],
-    sprintDevHours: 0,
+    warnings: [],
+    sprintDevHours: 9.6,
   });
   expect(calendar.teamHasClampedMember).toBe(false);
 });
@@ -916,4 +926,30 @@ it('attributes only the effective half-day holiday when leave overlaps it', () =
   expect(calendar.holidays[0]?.devDaysLost).toBe(0.25);
   expect(breakdown).toMatchObject({ holidayDaysRaw: 0.5, absenceDaysRaw: 0.5 });
   expect(calendar.members[0]?.dailyCells[0]?.devHours).toBe(0);
+});
+
+it('uses the seed until the configured rolling window fills', () => {
+  const history: CompletedSprintHistoryEntry[] = [
+    {
+      iterationId: 's1',
+      endDate: '2027-02-01',
+      kind: 'development',
+      completedDevelopmentSp: 10,
+      actualDevelopmentDays: 5,
+    },
+  ];
+  expect(
+    resolveNormalizedVelocity({
+      completedSprints: history,
+      seedValue: 1,
+      windowSize: 2,
+    }),
+  ).toMatchObject({ value: 1, source: 'manual_seed' });
+  expect(
+    resolveNormalizedVelocity({
+      completedSprints: history,
+      seedValue: 1,
+      windowSize: 1,
+    }),
+  ).toMatchObject({ value: 2, source: 'rolling_window' });
 });

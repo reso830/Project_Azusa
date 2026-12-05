@@ -1,16 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { MEMBER_ROLES } from '../../domain/organization/roles';
 import {
-  AddButton,
   ArchiveToggle,
   Editor,
   Field,
   Picker,
   RecordActions,
   RowsState,
-  displayStatus,
   optionsFor,
   useRows,
   useWrites,
@@ -26,6 +24,7 @@ type Team = RecordState & {
 };
 type Location = RecordState & { code: string };
 type Member = Omit<RecordState, 'name'> & {
+  teamId: string;
   fullName: string;
   initials: string;
   nickname: string;
@@ -42,31 +41,42 @@ type Member = Omit<RecordState, 'name'> & {
   } | null;
 };
 type Editing =
+  | { type: 'art'; record?: RecordState }
   | { type: 'team'; record?: Team }
-  | { type: 'member'; record?: Member }
+  | { type: 'member'; teamId: string; record?: Member }
   | { type: 'move'; record: Member };
 
 export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
   const writes = useWrites(onMutated);
   const [trainId, setTrain] = useState('');
-  const [teamId, setTeam] = useState('');
-  const [showTeams, setShowTeams] = useState(false);
-  const [showMembers, setShowMembers] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [expanded, setExpanded] = useState<string[] | null>(null);
   const [editing, setEditing] = useState<Editing>();
   const arts = useRows<RecordState>(
-    'trains?includeArchived=true',
+    `trains?includeArchived=${showArchived}`,
     writes.revision,
   );
-  const art = arts.rows.find((row) => row.id === trainId) ?? arts.rows[0];
+  const art = arts.rows.find(({ id }) => id === trainId) ?? arts.rows[0];
   const teams = useRows<Team>(
-    art ? `teams?trainId=${art.id}&includeArchived=${showTeams}` : null,
+    art ? `teams?trainId=${art.id}&includeArchived=${showArchived}` : null,
     writes.revision,
   );
-  const team = teams.rows.find((row) => row.id === teamId) ?? teams.rows[0];
   const members = useRows<Member>(
-    team ? `members?teamId=${team.id}&includeArchived=${showMembers}` : null,
+    art ? `members?includeArchived=${showArchived}` : null,
     writes.revision,
   );
+  const firstTeam = teams.rows[0]?.id;
+  const openTeams = expanded ?? (firstTeam ? [firstTeam] : []);
+  const newMenu = useRef<HTMLDetailsElement>(null);
+
+  function toggle(id: string) {
+    setExpanded(
+      openTeams.includes(id)
+        ? openTeams.filter((teamId) => teamId !== id)
+        : [...openTeams, id],
+    );
+  }
+
   const locations = useRows<Location>(
     editing?.type === 'member' ? 'locations' : null,
     writes.revision,
@@ -85,6 +95,13 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
     if (!editing) return Promise.resolve(false);
     const values = Object.fromEntries(data);
     const id = editing.record?.id;
+    if (editing.type === 'art') {
+      return writes.write(
+        id ? `trains/${id}` : 'trains',
+        id ? 'PATCH' : 'POST',
+        { name: values.name },
+      );
+    }
     if (editing.type === 'team') {
       const fields = {
         name: values.name,
@@ -110,7 +127,7 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
         ...fields,
         fteFactor: Number(values.fteFactor),
         ...(locationId && { locationId }),
-        ...(!id && { teamId: team?.id }),
+        ...(!id && { teamId: editing.teamId }),
       },
     );
   }
@@ -121,13 +138,16 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
       title={
         editing.type === 'move'
           ? 'Move Member'
-          : `${editing.record ? 'Edit' : 'Add'} ${editing.type === 'team' ? 'Team' : 'Member'}`
+          : `${editing.record ? 'Edit' : 'Add'} ${editing.type === 'art' ? 'ART' : editing.type === 'team' ? 'Team' : 'Member'}`
       }
       busy={writes.busy}
       error={writes.errorFor()}
       submit={submit}
       close={() => open()}
     >
+      {editing.type === 'art' && (
+        <Field label="Name" name="name" value={editing.record?.name} required />
+      )}
       {editing.type === 'team' && (
         <>
           <Field
@@ -244,181 +264,256 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
   );
 
   return (
-    <div className={styles.stack}>
-      <section className={styles.card} aria-label="Teams">
-        <div className={styles.toolbar}>
-          <h2>Teams</h2>
-          <ArchiveToggle
-            checked={showTeams}
-            change={(value) => {
+    <section className={styles.card} aria-label="ARTs and teams">
+      <div className={styles.toolbar}>
+        <div className={styles.treeScope}>
+          <Picker
+            label="ART"
+            value={art?.id ?? ''}
+            change={(id) => {
               open();
-              setShowTeams(value);
+              setTrain(id);
+              setExpanded(null);
             }}
-            label="Show archived Teams"
+            options={optionsFor(arts.rows)}
+            placeholder="Select ART"
           />
-          <AddButton
-            label="Add Team"
-            disabled={!art || art.recordStatus === 'archived'}
-            onClick={() => open({ type: 'team' })}
-          />
-        </div>
-        <RowsState
-          data={arts}
-          empty={
-            !arts.rows.length ? 'Create an ART before adding Teams.' : undefined
-          }
-        />
-        {art && (
-          <div className={styles.filters}>
-            <Picker
-              label="ART"
-              value={art.id}
-              change={(id) => {
-                open();
-                setTrain(id);
-                setTeam('');
-              }}
-              options={optionsFor(arts.rows)}
-            />
-          </div>
-        )}
-        {editing?.type === 'team' && editor}
-        {art && (
-          <RowsState
-            data={teams}
-            empty={
-              !teams.rows.length
-                ? 'No Teams configured for this ART.'
-                : undefined
-            }
-          />
-        )}
-        {team && (
-          <>
-            <div className={styles.filters}>
-              <Picker
-                label="Team"
-                value={team.id}
-                change={(id) => {
-                  open();
-                  setTeam(id);
-                }}
-                options={optionsFor(teams.rows)}
+          {art && (
+            <div role="group" aria-label={art.name}>
+              <RecordActions
+                record={art}
+                resource="trains"
+                writes={writes}
+                edit={() => open({ type: 'art', record: art })}
               />
             </div>
-            <div role="group" className={styles.record} aria-label={team.name}>
-              <span>
-                <strong>{team.name}</strong>{' '}
-                <span className={styles.badge}>
-                  {displayStatus(team.recordStatus)}
+          )}
+        </div>
+        <div className={styles.treeControls}>
+          <button
+            type="button"
+            className={styles.treeLink}
+            disabled={teams.loading || teams.rows.length === 0}
+            onClick={() => setExpanded(teams.rows.map(({ id }) => id))}
+          >
+            Expand all
+          </button>
+          <button
+            type="button"
+            className={styles.treeLink}
+            onClick={() => setExpanded([])}
+          >
+            Collapse all
+          </button>
+          <ArchiveToggle
+            checked={showArchived}
+            change={(value) => {
+              open();
+              setShowArchived(value);
+            }}
+            label="Show archived"
+          />
+          <details ref={newMenu} className={styles.recordMenu}>
+            <summary className={styles.newButton}>+ New</summary>
+            <div className={styles.recordMenuItems}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (newMenu.current) newMenu.current.open = false;
+                  open({ type: 'art' });
+                }}
+              >
+                ART
+              </button>
+              <button
+                type="button"
+                disabled={!art || art.recordStatus === 'archived'}
+                onClick={() => {
+                  if (newMenu.current) newMenu.current.open = false;
+                  open({ type: 'team' });
+                }}
+              >
+                Team
+              </button>
+            </div>
+          </details>
+        </div>
+      </div>
+      {editor}
+      <RowsState
+        data={arts}
+        empty={!arts.rows.length ? 'No ARTs configured.' : undefined}
+      />
+      {art && (
+        <RowsState
+          data={teams}
+          empty={
+            !teams.rows.length ? 'No Teams configured for this ART.' : undefined
+          }
+        />
+      )}
+      {teams.rows.length > 0 && (
+        <div
+          className={`${styles.peopleRow} ${styles.treeHead}`}
+          aria-hidden="true"
+        >
+          <span>Team / Member</span>
+          <span>Role</span>
+          <span>FTE</span>
+          <span>Location</span>
+          <span />
+        </div>
+      )}
+      {teams.rows.map((team) => {
+        const visible = openTeams.includes(team.id);
+        const roster = members.rows.filter(({ teamId }) => teamId === team.id);
+        const offset = team.sprintOffsetWorkdays;
+        return (
+          <Fragment key={team.id}>
+            <div
+              role="group"
+              aria-label={team.name}
+              className={`${styles.peopleRow} ${styles.teamTreeRow}`}
+            >
+              <button
+                type="button"
+                className={styles.treeChoice}
+                aria-expanded={visible}
+                aria-controls={`roster-${team.id}`}
+                onClick={() => toggle(team.id)}
+              >
+                <span aria-hidden="true">{visible ? '⌄' : '›'}</span>
+                {team.name}
+                {!members.loading && ` (${roster.length})`}
+              </button>
+              <div className={styles.treeSummary}>
+                {team.recordStatus === 'archived' && (
+                  <span className={styles.badge}>Archived</span>
+                )}
+                <span
+                  title={`${team.hoursPerDay.toFixed(1)} h/day`}
+                  className={`${styles.badge} ${offset < 0 ? styles.treeUpcoming : offset > 0 ? styles.treeCurrent : ''}`}
+                >
+                  {offset === 0
+                    ? 'In sync with ART'
+                    : `Starts 1 day ${offset < 0 ? 'earlier' : 'later'}`}
                 </span>
-                <span className={styles.dates}>
-                  {team.hoursPerDay.toFixed(1)} h/day ·{' '}
-                  {team.sprintOffsetWorkdays > 0 ? '+' : ''}
-                  {team.sprintOffsetWorkdays} working-day offset
-                </span>
-              </span>
+              </div>
               <RecordActions
-                key={team.id}
                 record={team}
                 resource="teams"
                 writes={writes}
                 edit={() => open({ type: 'team', record: team })}
+                extraActions={[
+                  {
+                    label: 'Add Member',
+                    disabled:
+                      team.recordStatus === 'archived' ||
+                      art?.recordStatus === 'archived',
+                    onClick: () => {
+                      if (!visible) toggle(team.id);
+                      open({ type: 'member', teamId: team.id });
+                    },
+                  },
+                ]}
               />
             </div>
-          </>
-        )}
-      </section>
-      {team && (
-        <section className={styles.card} aria-label="Members">
-          <div className={styles.toolbar}>
-            <h2>Members</h2>
-            <ArchiveToggle
-              checked={showMembers}
-              change={(value) => {
-                open();
-                setShowMembers(value);
-              }}
-              label="Show archived Members"
-            />
-            <AddButton
-              label="Add Member"
-              disabled={team.recordStatus === 'archived'}
-              onClick={() => open({ type: 'member' })}
-            />
-          </div>
-          {editing?.type !== 'team' && editor}
-          <RowsState
-            data={members}
-            empty={
-              !members.rows.length
-                ? 'No Members assigned to this Team.'
-                : undefined
-            }
-          />
-          {members.rows.map((member) => (
-            <div
-              key={member.id}
-              role="group"
-              className={styles.record}
-              aria-label={member.fullName}
+            <section
+              id={`roster-${team.id}`}
+              hidden={!visible}
+              aria-label={`Members of ${team.name}`}
+              className={styles.roster}
             >
-              <span>
-                <strong>{member.fullName}</strong>{' '}
-                <span className={styles.badge}>{member.role}</span>
-                {member.recordStatus === 'archived' && (
-                  <span className={styles.badge}>Archived</span>
-                )}
-                {!member.contributesToDevCapacity && (
-                  <span className={styles.badge}>
-                    Excluded from dev capacity
-                  </span>
-                )}
-                <span className={styles.dates}>
-                  {member.location.code} · {member.fteFactor.toFixed(2)} FTE
-                </span>
-                {member.pendingMove && (
-                  <span className={styles.dates}>
-                    Pending move to {member.pendingMove.teamName} ·{' '}
-                    {member.pendingMove.effectiveDate}
-                  </span>
-                )}
-              </span>
-              <div className={styles.actions}>
-                <button
-                  type="button"
-                  disabled={writes.busy}
-                  onClick={() => open({ type: 'move', record: member })}
-                >
-                  Move
-                </button>
-                {member.pendingMove && (
-                  <button
-                    type="button"
-                    disabled={writes.busy}
-                    onClick={() => {
-                      void writes.write(
-                        `members/${member.id}/pending-move`,
-                        'DELETE',
-                        undefined,
-                        `members/${member.id}`,
-                      );
-                    }}
-                  >
-                    Cancel pending move
-                  </button>
-                )}
-                <RecordActions
-                  record={{ ...member, name: member.fullName }}
-                  resource="members"
-                  writes={writes}
-                  edit={() => open({ type: 'member', record: member })}
-                />
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-    </div>
+              {visible && (
+                <>
+                  <RowsState
+                    data={members}
+                    empty={
+                      !roster.length
+                        ? 'No Members assigned to this Team.'
+                        : undefined
+                    }
+                  />
+                  {roster.map((member) => (
+                    <div
+                      key={member.id}
+                      role="group"
+                      aria-label={member.fullName}
+                      className={`${styles.peopleRow} ${styles.memberTreeRow}`}
+                    >
+                      <span className={styles.memberName}>
+                        <span
+                          className={styles.memberAvatar}
+                          aria-hidden="true"
+                          style={{
+                            backgroundColor: member.avatarColor || '#3F4148',
+                          }}
+                        >
+                          {member.initials}
+                        </span>
+                        <span>
+                          <strong>{member.fullName}</strong>
+                          {member.recordStatus === 'archived' && (
+                            <small>Archived</small>
+                          )}
+                          {!member.contributesToDevCapacity && (
+                            <small>Excluded from dev capacity</small>
+                          )}
+                          {member.pendingMove && (
+                            <small>
+                              Pending move to {member.pendingMove.teamName} ·{' '}
+                              {member.pendingMove.effectiveDate}
+                            </small>
+                          )}
+                        </span>
+                      </span>
+                      <span>{member.role}</span>
+                      <span>{member.fteFactor.toFixed(2)}</span>
+                      <span title={member.location.name}>
+                        {member.location.code}
+                      </span>
+                      <RecordActions
+                        record={{ ...member, name: member.fullName }}
+                        resource="members"
+                        writes={writes}
+                        edit={() =>
+                          open({
+                            type: 'member',
+                            teamId: team.id,
+                            record: member,
+                          })
+                        }
+                        extraActions={[
+                          {
+                            label: 'Move',
+                            onClick: () =>
+                              open({ type: 'move', record: member }),
+                          },
+                          ...(member.pendingMove
+                            ? [
+                                {
+                                  label: 'Cancel pending move',
+                                  onClick: () => {
+                                    void writes.write(
+                                      `members/${member.id}/pending-move`,
+                                      'DELETE',
+                                      undefined,
+                                      `members/${member.id}`,
+                                    );
+                                  },
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    </div>
+                  ))}
+                </>
+              )}
+            </section>
+          </Fragment>
+        );
+      })}
+    </section>
   );
 }

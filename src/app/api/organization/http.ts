@@ -60,9 +60,10 @@ export async function organizationDb() {
   return (await getDbContext()).db;
 }
 
-export async function organizationResponse(
+async function apiResponse(
   operation: () => Promise<unknown>,
-  status = 200,
+  status: number,
+  useServiceUnavailable: boolean,
 ) {
   try {
     return Response.json(await operation(), {
@@ -77,13 +78,15 @@ export async function organizationResponse(
       );
     }
     const failure =
-      getCachedDbError() ??
+      (useServiceUnavailable ? undefined : getCachedDbError()) ??
       (error instanceof FoundationError ? error : undefined);
     if (failure) {
       return Response.json(
         {
           error: {
-            code: 'DB_UNAVAILABLE',
+            code: useServiceUnavailable
+              ? 'SERVICE_UNAVAILABLE'
+              : 'DB_UNAVAILABLE',
             message: 'The organization database is unavailable.',
             details: [
               { stage: failure.stage, recoveryHint: failure.recoveryHint },
@@ -97,12 +100,30 @@ export async function organizationResponse(
     return Response.json(
       {
         error: {
-          code: 'INTERNAL_ERROR',
-          message: 'The organization request could not be completed.',
+          code: useServiceUnavailable
+            ? 'SERVICE_UNAVAILABLE'
+            : 'INTERNAL_ERROR',
+          message: useServiceUnavailable
+            ? 'The request could not be completed.'
+            : 'The organization request could not be completed.',
           details: [],
         },
       },
-      { status: 500, headers: responseHeaders },
+      { status: useServiceUnavailable ? 503 : 500, headers: responseHeaders },
     );
   }
+}
+
+export function organizationResponse(
+  operation: () => Promise<unknown>,
+  status = 200,
+) {
+  return apiResponse(operation, status, false);
+}
+
+export function localApiResponse(
+  operation: () => Promise<unknown>,
+  status = 200,
+) {
+  return apiResponse(operation, status, true);
 }

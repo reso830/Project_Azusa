@@ -118,8 +118,8 @@ test('prorates an API-scheduled transfer and shows both Team offsets', async ({
       await send('capacity/overhead-deductions/bulk', {
         teamId,
         piId: pi,
-        mode: 'fixed_days',
-        entries: [{ categoryId, value: 1 }],
+        mode: 'fixed_hours',
+        entries: [{ categoryId, value: 8 }],
       });
       expect(await deduction(from)).toEqual({ days: 4, hours: 3.25 });
       expect(await deduction(to)).toEqual({
@@ -168,23 +168,24 @@ async function expectGoldenPlan(
   allocation: Locator,
   adjusted: boolean,
 ) {
-  const sprintDays = [60.75, 55.75, adjusted ? 60.25 : 59.75, 56.25, 58.75];
-  const forecasts = [56, 51, 55, 52, 54];
-  const piBudgets = [149, 40, 38, 21, 20];
+  const sprintDays = [60, 55, adjusted ? 59.5 : 59, 55.5, 58];
+  const forecasts = [55, 51, adjusted ? 55 : 54, 51, 53];
+  const piForecast = adjusted ? 265 : 264;
+  const piBudgets = [adjusted ? 148 : 147, 40, 37, 20, 20];
   const sprintBudgets = [
-    [31, 8, 8, 5, 4],
-    [28, 8, 7, 4, 4],
     [31, 8, 8, 4, 4],
-    [29, 8, 7, 4, 4],
-    [30, 8, 8, 4, 4],
+    [28, 8, 7, 4, 4],
+    [adjusted ? 31 : 30, 8, 8, 4, 4],
+    [28, 8, 7, 4, 4],
+    [30, 8, 7, 4, 4],
   ];
-  const piDays = adjusted ? 291.8 : 291.3;
+  const piDays = adjusted ? 288 : 287.5;
   expect(view.kpi).toMatchObject({
-    piDevDaysRaw: adjusted ? 291.75 : 291.25,
+    piDevDaysRaw: piDays,
     piDevDaysDisplay: piDays,
-    piForecastSpDisplay: 268,
+    piForecastSpDisplay: piForecast,
   });
-  expect(view.kpi.piForecastSpRaw).toBeCloseTo(adjusted ? 268.41 : 267.95, 10);
+  expect(view.kpi.piForecastSpRaw).toBeCloseTo(adjusted ? 264.96 : 264.5, 10);
   expect(view.iterations.map(({ teamDevDaysRaw }) => teamDevDaysRaw)).toEqual(
     sprintDays,
   );
@@ -194,7 +195,7 @@ async function expectGoldenPlan(
   await expect(summary).toContainText(`${piDays} days`);
   await expect(
     summary.getByRole('button', { name: 'Inspect PI forecast' }),
-  ).toHaveText('268 SP');
+  ).toHaveText(piForecast + ' SP');
   await expect(
     memberTable
       .getByRole('row', { name: /^Team dev days/ })
@@ -205,7 +206,7 @@ async function expectGoldenPlan(
   ]);
   await expect(
     allocation.getByRole('row', { name: /^Forecast SP/ }).getByRole('button'),
-  ).toHaveText([268, ...forecasts].map((forecast) => `${forecast} SP`));
+  ).toHaveText([piForecast, ...forecasts].map((forecast) => `${forecast} SP`));
   for (const [index, category] of SAMPLE_CATEGORY_CATALOG.filter(
     ({ kind }) => kind === 'development',
   ).entries()) {
@@ -248,11 +249,13 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     const allocation = page.getByRole('region', {
       name: 'Team allocation matrix',
     });
-    const velocity = page.getByRole('dialog', { name: 'Normalized velocity' });
+    const velocity = page.getByRole('form', { name: 'Normalized velocity' });
     const editVelocity = () =>
-      summary.getByRole('button', { name: 'Edit velocity' }).click();
+      summary
+        .getByRole('button', { name: 'Edit PI velocity override' })
+        .click();
     await expect(summary).toContainText('Not yet available');
-    await expect(summary).toContainText('Unset');
+    await expect(summary.getByTitle('Velocity source: Unset')).toBeVisible();
     await expect(summary).toContainText('7.5 FTE');
     await summary.getByRole('button', { name: 'Excluded members (2)' }).click();
     await expect(page.getByText(/Maya Santos · SM/)).toBeVisible();
@@ -260,30 +263,42 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await page.keyboard.press('Escape');
 
     await editVelocity();
-    const seed = velocity.getByLabel('Team velocity seed');
-    const saveSeed = velocity.getByRole('button', { name: 'Save seed' });
+    const overrideField = velocity.getByLabel('PI velocity override');
+    const saveOverride = velocity.getByRole('button', {
+      name: 'Save PI override',
+    });
     const saveError = 'The velocity update failed.';
     await page.route(
-      '**/api/capacity/team-settings',
+      '**/api/capacity/velocity-override',
       (route) =>
         route.fulfill({ status: 503, json: { error: { message: saveError } } }),
       { times: 1 },
     );
-    await seed.fill('0.92');
-    await saveSeed.click();
+    await overrideField.fill('1.05');
+    await saveOverride.click();
     await expect(velocity.getByRole('alert')).toHaveText(saveError);
     await expect(page.getByText(saveError, { exact: true })).toHaveCount(1);
-    await expect(saveSeed).toBeFocused();
-    await velocity.getByLabel('Team velocity seed').fill('0.92');
-    await saveSeed.click();
+    await page.keyboard.press('Escape');
+    const openSettings = () =>
+      page
+        .getByRole('link', {
+          name: 'Planning and capacity settings',
+          exact: true,
+        })
+        .click();
+    const saveTeam = () =>
+      page.getByRole('button', { name: 'Save Team defaults' }).click();
+    await openSettings();
+    await page.getByLabel('Seed velocity').fill('0.92');
+    await saveTeam();
     await expect
       .poll(async () => (await capacity(request)).velocity.value)
       .toBe(0.92);
-    await expect(summary).toContainText('Manual seed');
-    await expect(saveSeed).toBeFocused();
-    await page.keyboard.press('Escape');
+    await openCapacity(page);
     await page.reload();
-    await expect(summary).toContainText('Manual seed');
+    await expect(
+      summary.getByTitle('Velocity source: Manual seed'),
+    ).toBeVisible();
     await expect(allocation).toContainText('Total 100% ✓');
     await expect(
       summary.getByRole('button', { name: 'Inspect PI forecast' }),
@@ -299,8 +314,8 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
         .getByRole('status')
         .filter({ hasText: 'Enter at least one overhead deduction.' }),
     ).toBeVisible();
-    await page.getByLabel('General work (days)', { exact: true }).fill('1');
-    await page.getByLabel('Training (days)', { exact: true }).fill('0.5');
+    await page.getByLabel('General work (hours)', { exact: true }).fill('8');
+    await page.getByLabel('Training (hours)', { exact: true }).fill('4');
     await bulkApply.click();
     const stored = () => capacity(request);
     await expect
@@ -346,7 +361,7 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
       memberTable.getByRole('button', {
         name: 'Inspect Hana Villanueva capacity for 2706',
       }),
-    ).toHaveText('4.25');
+    ).toHaveText('3.5');
     const carlo = () =>
       memberTable.getByLabel(
         'General work deduction days for Carlo Reyes in 2706',
@@ -391,38 +406,13 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await expect(carlo()).toHaveValue('0.09');
 
     const beforeHours = await stored();
-    const openWorkday = () =>
-      summary.getByRole('button', { name: /Edit hours per day/ }).click();
-    const workday = page.getByRole('dialog', { name: 'Development capacity' });
-    const hours = workday.getByLabel('Hours per day', { exact: true });
-    await expect(hours).toBeHidden();
-    await openWorkday();
-    await verifyAxe(page);
+    await openSettings();
+    const hours = page.getByLabel('Workday hours', { exact: false });
     await hours.fill('7.5');
-    await hours.press('Shift+Tab');
+    await saveTeam();
     await expect.poll(async () => (await stored()).team.hoursPerDay).toBe(7.5);
-    await expect(
-      workday.getByRole('button', { name: 'Close', exact: true }),
-    ).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(carlo()).toHaveValue('0.1');
-    await openWorkday();
-    await hours.fill('8');
-    await hours.press('Enter');
-    await expect.poll(async () => (await stored()).team.hoursPerDay).toBe(8);
-    await expect(hours).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(carlo()).toHaveValue('0.09');
-    await openWorkday();
-    await hours.fill('7.5');
-    await hours.press('Enter');
-    await expect.poll(async () => (await stored()).team.hoursPerDay).toBe(7.5);
-    await page.keyboard.press('Escape');
-    await expect(carlo()).toHaveValue('0.1');
     await page.reload();
-    await openWorkday();
     await expect(hours).toHaveValue('7.5');
-    await page.keyboard.press('Escape');
     const afterHours = await stored();
     expect(
       afterHours.overheadCategories.map((row) => row.piTotalHours),
@@ -430,13 +420,12 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     expect(afterHours.kpi.piDevDaysRaw).toBeLessThan(
       beforeHours.kpi.piDevDaysRaw,
     );
-
-    await page
-      .getByRole('button', { name: '% of available', exact: true })
-      .click();
-    await expect(
-      page.getByRole('button', { name: '% of available', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('radio', { name: '% of available capacity' }).check();
+    await saveTeam();
+    await expect
+      .poll(async () => (await stored()).team.deductionMode)
+      .toBe('percent');
+    await openCapacity(page);
     await page
       .getByRole('button', { name: 'Bulk overhead for General work' })
       .click();
@@ -470,14 +459,14 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await editVelocity();
     await velocity.getByLabel('PI velocity override').fill('1.05');
     await velocity.getByRole('button', { name: 'Save PI override' }).click();
+    await expect(velocity).toBeHidden();
+    const resetVelocity = summary.getByRole('button', {
+      name: 'Reset PI velocity override',
+    });
+    await expect(resetVelocity).toBeEnabled();
     await expect(
-      velocity.getByRole('button', { name: 'Clear PI override' }),
-    ).toBeEnabled();
-    await expect(
-      velocity.getByRole('button', { name: 'Save PI override' }),
-    ).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(summary).toContainText('PI override');
+      summary.getByTitle('Velocity source: PI override'),
+    ).toBeVisible();
     expect((await stored()).kpi.piForecastSpDisplay).toBeGreaterThan(
       baseline.kpi.piForecastSpDisplay!,
     );
@@ -485,16 +474,11 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
       (await capacity(request, ids.team, ids.emptyPi)).velocity.source,
     ).toBe('manual_seed');
     expect((await capacity(request, ids.cebu)).velocity.source).toBe('unset');
-    await editVelocity();
-    await velocity.getByRole('button', { name: 'Clear PI override' }).click();
+    await resetVelocity.click();
+    await expect(resetVelocity).toHaveCount(0);
     await expect(
-      velocity.getByRole('button', { name: 'Clear PI override' }),
-    ).toHaveCount(0);
-    await expect(
-      velocity.getByRole('button', { name: 'Save PI override' }),
-    ).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(summary).toContainText('Manual seed');
+      summary.getByTitle('Velocity source: Manual seed'),
+    ).toBeVisible();
 
     const override = await request.put('/api/capacity/overhead-deductions', {
       data: {
@@ -530,7 +514,7 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
       await expect(popover).toContainText('Half day');
       await expect(popover).toContainText('General work · 200h');
       await expect(popover).toContainText(
-        'max(0, Days − Leaves − deductions) × FTE = Dev',
+        'max(0, (Days − Leaves) × FTE − Overhead) + Planned OT = Dev',
       );
       await expect(popover).toContainText('→ clamped to 0');
       await expect(popover).toContainText('0 days / 0 hours');
@@ -545,7 +529,9 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     );
     expect(archiveCategory.ok(), await archiveCategory.text()).toBe(true);
     await page.reload();
-    await expect(page.getByText(/Invalid allocation/)).toBeVisible();
+    await expect(
+      page.getByText(/Drift warning|Invalid allocation/),
+    ).toBeVisible();
     await expect(allocation.getByText('Total 100% ✓')).toHaveCount(0);
     await page
       .getByRole('link', { name: 'Team calendar', exact: true })
@@ -554,17 +540,17 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await expect(page).toHaveURL(/\/calendar$/);
     await openCapacity(page);
     await page
-      .getByRole('link', { name: /Manage categories in Organization/ })
+      .getByRole('link', { name: /Manage Work categories/ })
       .first()
       .click();
-    await expect(page).toHaveURL(/\/organization$/);
+    await expect(page).toHaveURL('/settings/art/work-categories');
 
     await openCapacity(page, ids.otherTeam, ids.otherPi);
     await expect(page).toHaveURL(/\/capacity$/);
     await expect(context).toContainText('Delivery ART');
     await expect(context).toContainText('Delivery PI');
     await expect(page.getByText('This PI has no Iterations.')).toBeVisible();
-    await expect(summary).toContainText('Unset');
+    await expect(summary.getByTitle('Velocity source: Unset')).toBeVisible();
     await expect(page.getByText('No eligible Team members.')).toBeVisible();
     await context.getByRole('button', { name: /Switch Team/ }).click();
     await page
@@ -588,11 +574,11 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     ).toBeVisible();
     await expect(context).toContainText('PI-2027.2');
     await expect(
-      summary.getByRole('button', { name: /Edit hours per day/ }),
-    ).toBeDisabled();
+      page.getByRole('button', { name: 'Edit PI allocation' }),
+    ).toHaveCount(0);
     await expect(
-      summary.getByRole('button', { name: 'Edit velocity' }),
-    ).toBeDisabled();
+      summary.getByRole('button', { name: 'Edit PI velocity override' }),
+    ).toHaveCount(0);
     await page
       .getByRole('button', { name: 'Return to active selection' })
       .click();

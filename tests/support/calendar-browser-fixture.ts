@@ -238,7 +238,10 @@ export const calendarTest = base.extend<{
       return socket.close();
     });
     const retry = info.retry ? ` ${info.retry + 1}` : '';
-    const train = `${info.title.split(' ')[0]} calendar ART${retry}`;
+    const fixtureName = info.title.startsWith('F020 ')
+      ? `F020 ${info.testId.slice(-8)}`
+      : info.title.split(' ')[0];
+    const train = `${fixtureName} calendar ART${retry}`;
     const { id } = await requestJson<{ id: string }>(
       request,
       'organization/trains',

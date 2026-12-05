@@ -9,11 +9,13 @@ export function resolveNormalizedVelocity({
   piOverride,
   completedSprints,
   seedValue,
+  windowSize = 4,
 }: {
   sprintOverride?: number | null;
   piOverride?: number | null;
   completedSprints: readonly CompletedSprintHistoryEntry[];
   seedValue?: number | null;
+  windowSize?: number;
 }): ResolvedVelocity {
   const metadata = {
     piOverrideValue: piOverride ?? null,
@@ -37,13 +39,17 @@ export function resolveNormalizedVelocity({
     return resolved(sprintOverride, 'sprint_override');
   if (piOverride != null) return resolved(piOverride, 'pi_override');
 
+  if (seedValue != null && completedSprints.length < windowSize) {
+    return resolved(seedValue, 'manual_seed');
+  }
+
   const recent = [...completedSprints]
     .sort(
       (a, b) =>
         b.endDate.localeCompare(a.endDate) ||
         a.iterationId.localeCompare(b.iterationId),
     )
-    .slice(0, 4);
+    .slice(0, windowSize);
   const totalCompletedSp = recent.reduce(
     (sum, sprint) => sum + sprint.completedDevelopmentSp,
     0,
@@ -56,7 +62,7 @@ export function resolveNormalizedVelocity({
     totalActualDevDays > 0
       ? resolved(
           totalCompletedSp / totalActualDevDays,
-          recent.length === 4 ? 'rolling_4_sprint' : 'rolling_partial',
+          recent.length === windowSize ? 'rolling_window' : 'rolling_partial',
         )
       : resolved(
           seedValue ?? null,

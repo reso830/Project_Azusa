@@ -34,6 +34,7 @@ import {
   overheadDeductions as deductions,
   pis,
   teamPiVelocityOverrides as overrides,
+  teamPiCapacityReviews as reviews,
   teams,
   trains,
 } from '../../persistence/schema';
@@ -42,6 +43,10 @@ import {
   readHolidaySuppressionKeys,
 } from '../calendar/holiday-management-service';
 import { readTeamPiAllocation } from '../categories/category-service';
+import {
+  readTeamOverheadDefaults,
+  updateTeamDefaults,
+} from '../settings/team-defaults-service';
 import {
   ConflictError,
   type OrganizationOptions,
@@ -318,6 +323,14 @@ function velocityScope(teamId: string, piId: string) {
   return and(eq(overrides.teamId, teamId), eq(overrides.piId, piId));
 }
 
+function reviewScope(teamId: string, piId: string) {
+  return and(
+    eq(reviews.teamId, teamId),
+    eq(reviews.piId, piId),
+    eq(reviews.reviewKind, 'post_fte_general_work'),
+  );
+}
+
 export function getTeamPiCapacity(
   db: PgliteDatabase,
   input: unknown,
@@ -325,11 +338,47 @@ export function getTeamPiCapacity(
 ) {
   const { teamId, piId } = validate(CapacityViewQuerySchema, input);
   const today = options.today ?? getServerTodayIsoDate();
-  return db.transaction(async (tx) =>
-    calculateTeamPiCapacity(
-      await readTeamPiCapacityInput(tx, { teamId, piId }, today),
-    ),
-  );
+  return db.transaction(async (tx) => {
+    const input = await readTeamPiCapacityInput(tx, { teamId, piId }, today);
+    const view = calculateTeamPiCapacity(input);
+    const [review] = await tx
+      .select({ dismissedAt: reviews.dismissedAt })
+      .from(reviews)
+      .where(reviewScope(teamId, piId));
+    return {
+      ...view,
+      needsGeneralWorkReview: review?.dismissedAt === null,
+      overheadDefaults: await readTeamOverheadDefaults(tx, input.team),
+    };
+  });
+}
+
+export function acknowledgeGeneralWorkReview(
+  db: PgliteDatabase,
+  input: unknown,
+  options: OrganizationOptions = {},
+) {
+  const { teamId, piId } = validate(CapacityViewQuerySchema, input);
+  return writeOrganization(db, async (tx) => {
+    const { team } = await getTeamContext(tx, teamId);
+    const pi = await getPi(tx, piId);
+    requireSameArt(team, pi);
+    const scope = reviewScope(teamId, piId);
+    const [updated] = await tx
+      .update(reviews)
+      .set({ dismissedAt: sql`now()`, updatedBy: resolveActor(options.actor) })
+      .where(and(scope, isNull(reviews.dismissedAt)))
+      .returning({ dismissedAt: reviews.dismissedAt });
+    const [existing] = updated
+      ? []
+      : await tx
+          .select({ dismissedAt: reviews.dismissedAt })
+          .from(reviews)
+          .where(scope);
+    const dismissedAt =
+      (updated ?? existing)?.dismissedAt?.toISOString() ?? null;
+    return { teamId, piId, acknowledged: dismissedAt !== null, dismissedAt };
+  });
 }
 
 export async function readTeamPiCapacityInput(
@@ -407,6 +456,8 @@ export async function readTeamPiCapacityInput(
       sprintOffsetWorkdays: team.sprintOffsetWorkdays,
       deductionMode: team.deductionMode,
       seedNormalizedVelocity: team.seedNormalizedVelocity,
+      velocityRollingWindow: team.velocityRollingWindow,
+      dailyStandupMinutes: team.dailyStandupMinutes,
       recordStatus: team.recordStatus,
     },
     pi: {
@@ -423,38 +474,38 @@ export async function readTeamPiCapacityInput(
   };
 }
 
-export function updateTeamCapacitySettings(
+export async function updateTeamCapacitySettings(
   db: PgliteDatabase,
   input: unknown,
   options: OrganizationOptions = {},
 ) {
-  const { teamId, ...settings } = validate(
-    UpdateTeamCapacitySettingsSchema,
-    input,
-  );
-  const actor = resolveActor(options.actor);
-  return writeOrganization(db, async (tx) => {
-    requireWritableTeam(await getTeamContext(tx, teamId));
-    const team = requireRecord(
-      await tx
-        .update(teams)
-        .set({ ...settings, updatedBy: actor })
-        .where(eq(teams.id, teamId))
-        .returning({
-          id: teams.id,
-          trainId: teams.trainId,
-          name: teams.name,
-          hoursPerDay: teams.hoursPerDay,
-          sprintOffsetWorkdays: teams.sprintOffsetWorkdays,
-          deductionMode: teams.deductionMode,
-          seedNormalizedVelocity: teams.seedNormalizedVelocity,
-          recordStatus: teams.recordStatus,
-          updatedAt: teams.updatedAt,
-        }),
-      'Team',
-    );
-    return { team };
-  });
+  const settings = validate(UpdateTeamCapacitySettingsSchema, input);
+  const {
+    team: {
+      id,
+      trainId,
+      name,
+      hoursPerDay,
+      sprintOffsetWorkdays,
+      deductionMode,
+      seedNormalizedVelocity,
+      recordStatus,
+      updatedAt,
+    },
+  } = await updateTeamDefaults(db, settings, options);
+  return {
+    team: {
+      id,
+      trainId,
+      name,
+      hoursPerDay,
+      sprintOffsetWorkdays,
+      deductionMode,
+      seedNormalizedVelocity,
+      recordStatus,
+      updatedAt,
+    },
+  };
 }
 
 export function setTeamPiVelocityOverride(
@@ -634,7 +685,6 @@ export function bulkApplyOverheadDeductions(
           const deductedHours = computeBulkOverheadDeductionHours(
             mode,
             value,
-            team.hoursPerDay,
             available,
           );
           if (deductedHours > 744)

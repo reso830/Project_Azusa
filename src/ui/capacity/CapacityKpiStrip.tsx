@@ -1,9 +1,7 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { KumikoIcon } from '../icons/KumikoIcon';
 import type { TeamPiCapacityView } from '../../domain/capacity/types';
-import type {
-  CapacityEditor,
-  CapacityMutation,
-} from './CapacityPlannerWorkspace';
+import type { CapacityMutation } from './CapacityPlannerWorkspace';
 import {
   BreakdownPopover,
   ForecastBreakdown,
@@ -11,28 +9,35 @@ import {
   velocityLabel,
 } from './BreakdownPopover';
 import styles from './capacity.module.css';
-import { SavedNumberInput } from './SavedNumberInput';
 
 export function CapacityKpiStrip({
   view,
   busy,
   mutate,
   mutationError,
-  activeEditor,
+  editingVelocity,
   onEditorChange,
 }: {
   view: TeamPiCapacityView;
   busy: boolean;
   mutate: CapacityMutation;
   mutationError?: string;
-  activeEditor?: CapacityEditor;
-  onEditorChange: (editor: CapacityEditor, open: boolean) => void;
+  editingVelocity: boolean;
+  onEditorChange: (open: boolean) => void;
 }) {
   const { kpi, velocity, team, pi } = view;
   const pair = { teamId: team.id, piId: pi.id };
   const source = velocityLabel(velocity);
   const developmentDays = capacityNumber(kpi.piDevDaysDisplay);
-  const saveOverride = useRef<HTMLButtonElement>(null);
+  const velocityField = useRef<HTMLInputElement>(null);
+  const velocityEdit = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (editingVelocity) velocityField.current?.focus();
+  }, [editingVelocity]);
+  function finishEditing() {
+    onEditorChange(false);
+    velocityEdit.current?.focus();
+  }
   const excludedTitle = `Excluded members (${view.excludedMembers.length})`;
   const fteValue = kpi.eligibleFte.toLocaleString('en-US', {
     minimumFractionDigits: 1,
@@ -43,12 +48,6 @@ export function CapacityKpiStrip({
       {fteValue} <small>FTE</small>
     </>
   );
-  const saveWorkday = (input: HTMLInputElement) => {
-    if (view.readOnly || busy || !input.validity.valid) return;
-    const hoursPerDay = input.valueAsNumber;
-    if (hoursPerDay !== team.hoursPerDay)
-      void mutate('team-settings', 'PATCH', { teamId: team.id, hoursPerDay });
-  };
   return (
     <section className={styles.kpis} aria-label="Capacity summary">
       <article className={styles.planned}>
@@ -60,155 +59,121 @@ export function CapacityKpiStrip({
       <article>
         <h2>Development capacity</h2>
         <div className={styles.kpiValue}>
-          <BreakdownPopover
-            label={`${developmentDays} days · Edit hours per day`}
-            title="Development capacity"
-            trigger={
-              <>
-                {developmentDays} <small>days</small>
-              </>
-            }
-            disabled={view.readOnly}
-            onOpenChange={(open) => onEditorChange('workday', open)}
-          >
-            {activeEditor === 'workday' && mutationError && (
-              <p className={styles.warning} role="alert">
-                {mutationError}
-              </p>
-            )}
-            <div className={styles.editorForm}>
-              <label>
-                Hours per day
-                <SavedNumberInput
-                  min="1"
-                  max="24"
-                  step="0.5"
-                  savedValue={team.hoursPerDay}
-                  readOnly={busy}
-                  title="Save with Enter or by leaving the field"
-                  onBlur={(event) => saveWorkday(event.currentTarget)}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter' || busy) return;
-                    event.preventDefault();
-                    if (event.currentTarget.reportValidity())
-                      saveWorkday(event.currentTarget);
-                  }}
-                  required
-                />
-              </label>
-            </div>
-          </BreakdownPopover>
+          {developmentDays} <small>days</small>
         </div>
       </article>
-      <article>
-        <h2>Normalized velocity</h2>
-        <div className={styles.velocityActions}>
-          <BreakdownPopover
-            label={`${source} · Edit velocity${velocity.value === null ? ' · Set seed' : ''}`}
-            title="Normalized velocity"
-            trigger={<span className={styles.chip}>{source}</span>}
-            disabled={view.readOnly}
-            onOpenChange={(open) => onEditorChange('velocity', open)}
-          >
-            {activeEditor === 'velocity' && mutationError && (
-              <p className={styles.warning} role="alert">
-                {mutationError}
-              </p>
-            )}
-            <form
-              className={styles.editorForm}
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (busy || view.readOnly) return;
-                const form = event.currentTarget;
-                const value = new FormData(form).get('seed');
-                await mutate('team-settings', 'PATCH', {
-                  teamId: team.id,
-                  seedNormalizedVelocity: value === '' ? null : Number(value),
-                });
-              }}
-            >
-              <label>
-                Team velocity seed
-                <SavedNumberInput
-                  name="seed"
-                  min="0"
-                  max="1000"
-                  step="any"
-                  savedValue={team.seedNormalizedVelocity}
-                  disabled={view.readOnly}
-                  readOnly={busy}
-                />
-              </label>
+      <article
+        className={
+          velocity.piOverrideValue !== null
+            ? styles.velocityOverridden
+            : undefined
+        }
+        aria-label="Normalized velocity"
+      >
+        <div className={styles.velocityHeading}>
+          <h2>Normalized velocity</h2>
+          {!view.readOnly && (
+            <div className={styles.velocityActions}>
+              {velocity.piOverrideValue !== null && !editingVelocity && (
+                <button
+                  type="button"
+                  aria-label="Reset PI velocity override"
+                  title="Reset PI velocity override"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (
+                      await mutate(
+                        'velocity-override?' + new URLSearchParams(pair),
+                        'DELETE',
+                      )
+                    )
+                      velocityEdit.current?.focus();
+                  }}
+                >
+                  <KumikoIcon name="refresh" size={16} />
+                </button>
+              )}
               <button
-                className={styles.secondary}
-                disabled={view.readOnly}
+                ref={velocityEdit}
+                type="button"
+                aria-label="Edit PI velocity override"
+                title="Edit PI velocity override"
+                aria-expanded={editingVelocity}
                 aria-disabled={busy || undefined}
+                onClick={() => {
+                  if (!busy) onEditorChange(true);
+                }}
               >
-                Save seed
+                <KumikoIcon name="edit" size={16} />
               </button>
-            </form>
-            <form
-              className={styles.editorForm}
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (busy || view.readOnly) return;
-                const value = Number(
-                  new FormData(event.currentTarget).get('override'),
-                );
+            </div>
+          )}
+        </div>
+        {editingVelocity && !view.readOnly ? (
+          <form
+            className={styles.velocityEditor}
+            aria-label="Normalized velocity"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !busy) finishEditing();
+            }}
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (busy) return;
+              const value = Number(
+                new FormData(event.currentTarget).get('override'),
+              );
+              if (
                 await mutate('velocity-override', 'PUT', {
                   ...pair,
                   velocity: value,
-                });
-              }}
-            >
-              <label>
-                PI velocity override
-                <SavedNumberInput
-                  name="override"
-                  min="0"
-                  max="1000"
-                  step="any"
-                  savedValue={velocity.piOverrideValue}
-                  required
-                  disabled={view.readOnly}
-                  readOnly={busy}
-                />
-              </label>
+                })
+              )
+                finishEditing();
+            }}
+          >
+            <input
+              ref={velocityField}
+              aria-label="PI velocity override"
+              type="number"
+              name="override"
+              min="0"
+              max="1000"
+              step="any"
+              defaultValue={velocity.piOverrideValue ?? velocity.value ?? ''}
+              readOnly={busy}
+              required
+            />
+            <small>SP / day</small>
+            <div className={styles.velocityActions}>
               <button
-                ref={saveOverride}
-                className={styles.secondary}
-                disabled={view.readOnly}
+                type="submit"
+                aria-label="Save PI override"
+                title="Save PI override"
                 aria-disabled={busy || undefined}
               >
-                Save PI override
+                <KumikoIcon name="check" size={16} />
               </button>
-              {velocity.piOverrideValue !== null && (
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  disabled={view.readOnly}
-                  aria-disabled={busy || undefined}
-                  onClick={async (event) => {
-                    if (busy || view.readOnly) return;
-                    const button = event.currentTarget;
-                    const cleared = await mutate(
-                      `velocity-override?${new URLSearchParams(pair)}`,
-                      'DELETE',
-                    );
-                    if (cleared && document.activeElement === button)
-                      saveOverride.current?.focus();
-                  }}
-                >
-                  Clear PI override
-                </button>
-              )}
-            </form>
-          </BreakdownPopover>
-        </div>
-        <div className={`${styles.kpiValue} ${styles.accent}`}>
-          {capacityNumber(velocity.value)} <small>SP / day</small>
-        </div>
+              <button
+                type="button"
+                aria-label="Cancel velocity edit"
+                title="Cancel"
+                disabled={busy}
+                onClick={finishEditing}
+              >
+                <KumikoIcon name="close" size={16} />
+              </button>
+            </div>
+            {mutationError && (
+              <p className={styles.warning} role="alert">
+                {mutationError}
+              </p>
+            )}
+          </form>
+        ) : (
+          <div className={styles.kpiValue} title={'Velocity source: ' + source}>
+            {capacityNumber(velocity.value)} <small>SP / day</small>
+          </div>
+        )}
       </article>
       <article>
         <h2>Forecast SP</h2>

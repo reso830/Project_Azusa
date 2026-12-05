@@ -196,15 +196,26 @@ export const plannedOvertime = pgTable(
       .references(() => members.id, { onDelete: 'restrict' }),
     date: text('date').notNull(),
     durationMinutes: integer('duration_minutes').notNull(),
+    kind: text('kind', { enum: ['planned', 'actual'] })
+      .notNull()
+      .default('planned'),
     note: text('note'),
   },
   (t) => [
+    check(
+      'planned_overtime_kind_valid',
+      sql`${t.kind} in ('planned', 'actual')`,
+    ),
     check('planned_overtime_date_valid', isoDatePattern(t.date)),
     check(
       'planned_overtime_duration_valid',
       quarterHourDuration(t.durationMinutes),
     ),
-    uniqueIndex('planned_overtime_member_date_unique').on(t.memberId, t.date),
+    uniqueIndex('planned_overtime_member_date_kind_unique').on(
+      t.memberId,
+      t.date,
+      t.kind,
+    ),
   ],
 );
 

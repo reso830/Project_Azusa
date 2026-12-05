@@ -20,7 +20,7 @@ export function KumikoIcon({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={size >= 16 ? 1.75 : size >= 13 ? 2.2 : 2.6}
       strokeLinejoin="miter"
       strokeMiterlimit={10}
       strokeLinecap="butt"

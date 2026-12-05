@@ -117,7 +117,7 @@ async function seedLegacy(client: PGlite) {
   `);
 }
 
-it('upgrades F004 without changing any existing rows or legacy extra_hours', async () => {
+it('preserves F004 rows and legacy extra_hours through migration 0005', async () => {
   const baseline = path.join(root, 'f004-migrations');
   await mkdir(path.join(baseline, 'meta'), { recursive: true });
   const journal = JSON.parse(
@@ -144,11 +144,28 @@ it('upgrades F004 without changing any existing rows or legacy extra_hours', asy
     const after = await snapshot(client, legacyTables);
     expect(after).toEqual({
       ...before,
+      app_metadata: expect.arrayContaining([
+        ...before.app_metadata!,
+        expect.objectContaining({
+          key: 'f020.capacity_review_seed',
+          value: { seededAt: expect.any(String), seededCount: 0 },
+        }),
+      ]),
+      teams: before.teams!.map((team) => ({
+        ...team,
+        deduction_mode: 'fixed_hours',
+        planning_style: 'distributed',
+        daily_standup_minutes: 15,
+        velocity_rolling_window: 4,
+      })),
+      // This fixture already has its sole development-category allocation.
+      team_category_allocations: before.team_category_allocations,
       holidays: before.holidays!.map((holiday) => ({
         ...holiday,
         overrides_library_key: null,
       })),
     });
+    expect(after.app_metadata).toHaveLength(before.app_metadata!.length + 1);
     expect(after.absences).toContainEqual(
       expect.objectContaining({ id: 'legacy-absence', extra_hours: 2 }),
     );
@@ -235,7 +252,7 @@ it('enforces calendar checks, identities, and foreign-key delete actions in SQL'
       ],
       [
         "INSERT INTO planned_overtime (id, member_id, date, duration_minutes) VALUES ('dup', 'member', '2027-01-05', 15)",
-        'planned_overtime_member_date_unique',
+        'planned_overtime_member_date_kind_unique',
       ],
       [
         "INSERT INTO meeting_attendees (id, meeting_id, member_id) VALUES ('dup', 'meeting', 'member')",
