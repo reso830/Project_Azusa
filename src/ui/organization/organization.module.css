@@ -36,7 +36,7 @@
   min-width: 0;
   border-radius: 14px;
   background: #fff;
-  overflow: clip;
+  overflow: visible;
 }
 .toolbar,
 .record,
@@ -63,6 +63,178 @@
   gap: 10px;
   border-top: 1px solid #efeae3;
 }
+.treeChoice {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 4px;
+  background: transparent;
+  color: #1a1b22;
+  font-weight: 700;
+}
+.treeChoice span {
+  color: #67635c;
+}
+.treeScope,
+.treeControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.treeScope :is(label, div) {
+  min-width: 0;
+}
+.treeScope select {
+  min-width: min(145px, 100%);
+  min-height: 40px;
+  font-weight: 700;
+}
+.treeControls {
+  margin-left: auto;
+}
+.toolbar button.treeLink {
+  border: 0;
+  padding: 0 4px;
+  background: transparent;
+  color: #a65307;
+}
+.treeLink + .treeLink {
+  border-left: 1px solid #e6e2dc;
+}
+.recordMenu summary.newButton {
+  width: auto;
+  min-height: 34px;
+  padding: 0 12px;
+  background: #1a1b22;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.peopleRow,
+.cadenceRow {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 22px;
+  border-top: 1px solid #efeae3;
+  min-height: 44px;
+  font-size: 13px;
+}
+.peopleRow {
+  grid-template-columns:
+    minmax(0, 2fr) minmax(0, 1fr) minmax(0, 0.6fr) minmax(0, 0.9fr)
+    40px;
+}
+.cadenceRow {
+  grid-template-columns:
+    minmax(0, 2.8fr) repeat(2, minmax(0, 1fr)) minmax(0, 0.7fr)
+    minmax(0, 0.9fr) 40px;
+}
+.treeHead {
+  min-height: 32px;
+  background: #faf8f5;
+  color: #67635c;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.treeScope .field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.treeScope .picker {
+  gap: 6px;
+}
+.treeSummary {
+  grid-column: 2 / 5;
+  justify-self: end;
+}
+.teamTreeRow,
+.piTreeRow {
+  min-height: 49px;
+}
+.teamTreeRow:not(:first-child),
+.piTreeRow:not(:first-child) {
+  border-top-color: #d9d1c5;
+}
+.piCurrentRow {
+  background: #fdf6ef;
+}
+.treeChoice {
+  justify-self: start;
+  text-align: left;
+}
+.memberTreeRow .memberName,
+.sprintTreeRow > span:first-child {
+  padding-left: 28px;
+}
+.memberName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.memberAvatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.memberName small,
+.treeDateNote {
+  display: block;
+  color: #67635c;
+  font-size: 11.5px;
+}
+.treeUpcoming {
+  background: #e4eefc;
+  color: #244fa3;
+}
+.treeCurrent {
+  background: #fcefe2;
+  color: #8a4505;
+}
+.treeDone {
+  background: #e3f2e7;
+  color: #256b3b;
+}
+.treeEmpty,
+.treePreview {
+  padding: 8px 22px;
+  margin: 0;
+}
+.treeEmpty {
+  color: #67635c;
+  font-size: 13px;
+}
+.treePreview .field {
+  max-width: 285px;
+}
+@media (max-width: 1024px) {
+  .peopleRow,
+  .cadenceRow {
+    gap: 6px;
+    padding: 5px 12px;
+  }
+  .memberTreeRow .memberName,
+  .sprintTreeRow > span:first-child {
+    padding-left: 12px;
+  }
+  .treeControls {
+    margin-left: 0;
+  }
+  .treeDateNote {
+    overflow-wrap: anywhere;
+  }
+}
 .toolbar button,
 .actions button,
 .editor button,
@@ -80,9 +252,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #a65307;
+  color: #fff;
   border-color: transparent;
-  background: transparent;
+  background: #1a1b22;
 }
 .actions {
   display: flex;
@@ -102,11 +274,135 @@
   accent-color: #a65307;
 }
 .editor {
-  margin: 12px 18px;
-  padding: 14px;
-  background: #faf8f5;
-  border: 1px solid #efeae3;
+  margin: 0;
+}
+.dialog {
+  width: min(500px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  margin: auto;
+  padding: 24px;
+  border: 0;
+  border-radius: 16px;
+  color: #1a1b22;
+  background: #fff;
+  box-shadow: 0 16px 48px #1a1b222e;
+}
+.dialog::backdrop {
+  background: #1a1b2266;
+}
+.dialog h3 {
+  margin: 0 0 16px;
+  font: 700 22px var(--font-heading);
+}
+.dialog .actions {
+  justify-content: flex-end;
+}
+.recordMenu {
+  position: relative;
+}
+.recordMenu summary {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 19px;
+  line-height: 1;
+}
+.recordMenu summary::-webkit-details-marker {
+  display: none;
+}
+.recordMenu[open] summary,
+.recordMenu summary:hover {
+  background: #fcefe2;
+}
+.recordMenuItems {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  z-index: 12;
+  display: grid;
+  width: 172px;
+  padding: 6px;
+  gap: 2px;
   border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 26px #1a1b2233;
+}
+.recordMenuItems button {
+  text-align: left;
+  border-color: transparent;
+  background: #fff;
+}
+.recordMenuItems button:hover {
+  background: #fcefe2;
+}
+.confirmImpact {
+  padding: 10px 12px;
+  background: #fdf1df;
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+.confirmImpact p,
+.confirmImpact h4 {
+  margin: 4px 0;
+}
+.colorChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+.colorChoices legend {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.colorChoices button,
+.colorChoices .customColour {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #0003;
+  border-radius: 8px;
+}
+.colorChoices button[aria-pressed='true'],
+.colorChoices .customColour[data-selected='true'] {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1a1b22;
+}
+.colorChoices .customColour {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(
+    #e33c40,
+    #f0ae18,
+    #29a24b,
+    #00b0f0,
+    #7044d5,
+    #e33c40
+  );
+  color: #fff;
+  font-size: 19px;
+  font-weight: 700;
+  text-shadow: 0 0 3px #1a1b22;
+}
+.customColour input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.customColour:focus-within {
+  outline: 2px solid #a65307;
+  outline-offset: 3px;
 }
 .editor h3 {
   margin: 0 0 10px;

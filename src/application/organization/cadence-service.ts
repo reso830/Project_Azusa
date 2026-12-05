@@ -2,6 +2,10 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
 import {
+  copyDevelopmentDefaults,
+  deleteDependentConfiguration,
+} from '../categories/category-service';
+import {
   computeTeamIterationSchedule,
   validateIterationInPi,
   validatePiContainsIterations,
@@ -130,13 +134,15 @@ export async function createPi(
         'ART',
       );
       await validatePi(tx, { ...data, recordStatus: 'active' });
-      return requireRecord(
+      const pi = requireRecord(
         await tx
           .insert(pis)
           .values({ ...data, createdBy: actor, updatedBy: actor })
           .returning(),
         'PI',
       );
+      await copyDevelopmentDefaults(tx, { piId: pi.id }, actor);
+      return pi;
     },
     'A PI with this name already exists in this ART.',
   );
@@ -192,7 +198,11 @@ export async function updatePi(
   );
 }
 
-export async function deletePi(db: PgliteDatabase, piId: string) {
+export async function deletePi(
+  db: PgliteDatabase,
+  piId: string,
+  options: { confirm?: boolean } = {},
+) {
   const { id } = validate(IdPathSchema, { id: piId });
   return writeOrganization(
     db,
@@ -204,12 +214,21 @@ export async function deletePi(db: PgliteDatabase, piId: string) {
         )
       )
         throw new ConflictError('This PI has Team velocity overrides.');
+      if (await tx.$count(iterations, eq(iterations.piId, id)))
+        throw new ConflictError(
+          'Remove the PI’s Iterations before deleting it.',
+        );
+      await deleteDependentConfiguration(
+        tx,
+        { kind: 'pi', id },
+        options.confirm === true,
+      );
       return requireRecord(
         await tx.delete(pis).where(eq(pis.id, id)).returning(),
         'PI',
       );
     },
-    'Remove the PI’s Iterations and category allocations before deleting it.',
+    'Remove the PI’s Iterations before deleting it.',
   );
 }
 

@@ -7,8 +7,12 @@ import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
   createCalendarAbsence,
+  deleteCalendarAbsence,
   updateCalendarAbsence,
   upsertPlannedOvertime,
+  upsertOvertime,
+  updateOvertimeById,
+  deleteOvertimeById,
   deletePlannedOvertime,
   createCeremony,
   updateCeremony,
@@ -57,6 +61,7 @@ import {
   members,
   memberTeamAssignments,
   overheadDeductions,
+  plannedOvertime,
   pis,
   teams,
   trains,
@@ -201,6 +206,123 @@ async function views() {
   return { first, last, pi };
 }
 
+it('creates ranges atomically and keeps planned and actual overtime separate', async () => {
+  await db
+    .insert(holidays)
+    .values([
+      holiday('2027-01-11', 'Full holiday'),
+      holiday('2027-01-12', 'Half holiday', 'company', 'half'),
+    ]);
+  const { date, ...base } = leave('2027-01-08');
+  const range = {
+    ...base,
+    fromDate: date,
+    toDate: '2027-01-12',
+    note: 'Visible in both views',
+  };
+  const am = await createCalendarAbsence(
+    db,
+    { ...range, portion: 'am' },
+    today,
+  );
+  expect(am.absences.map(({ date, portion }) => [date, portion])).toEqual([
+    ['2027-01-08', 'am'],
+    ['2027-01-12', 'am'],
+  ]);
+  await expect(
+    createCalendarAbsence(db, { ...range, fromDate: '2027-01-07' }, today),
+  ).rejects.toMatchObject({
+    status: 409,
+    details: [{ date: '2027-01-08' }, { date: '2027-01-12' }],
+  });
+  expect(await db.$count(absences)).toBe(2);
+  await expect(
+    createCalendarAbsence(
+      db,
+      { ...range, fromDate: '2027-01-09', toDate: '2027-01-11' },
+      today,
+    ),
+  ).rejects.toMatchObject({ status: 400 });
+  for (const row of am.absences)
+    await expect(deleteCalendarAbsence(db, row.id)).resolves.toEqual({
+      deleted: true,
+      id: row.id,
+    });
+
+  const planned = await upsertOvertime(
+    db,
+    { memberId, date, durationMinutes: 60 },
+    today,
+  );
+  const later = { today: '2027-01-13' };
+  const actualInput = {
+    memberId,
+    date: '2027-01-12',
+    kind: 'actual',
+    durationMinutes: 60,
+  };
+  await expect(upsertOvertime(db, actualInput, today)).rejects.toMatchObject({
+    status: 400,
+  });
+  await expect(
+    upsertOvertime(db, { ...actualInput, kind: 'planned' }, later),
+  ).rejects.toMatchObject({ status: 400 });
+  const actual = await upsertOvertime(db, actualInput, later);
+  expect(actual.warnings).toEqual([]);
+  const full = await createCalendarAbsence(db, range, later);
+  expect(full.absence).toEqual(full.absences[0]);
+  expect(full.warnings).toEqual(['overlaps_planned_overtime']);
+  expect(full.warningDetails).toEqual([
+    { code: 'overlaps_planned_overtime', date },
+  ]);
+
+  const [legacy] = await db
+    .insert(plannedOvertime)
+    .values({
+      memberId,
+      date: actualInput.date,
+      kind: 'planned',
+      durationMinutes: 30,
+    })
+    .returning();
+  await expect(
+    updateOvertimeById(db, legacy!.id, { note: 'Legacy note' }, later),
+  ).resolves.toMatchObject({
+    overtime: {
+      id: legacy!.id,
+      memberId,
+      kind: 'planned',
+      durationMinutes: 30,
+      note: 'Legacy note',
+    },
+  });
+  await expect(
+    updateOvertimeById(db, legacy!.id, { date: '2027-01-07' }, later),
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(
+    updateOvertimeById(db, legacy!.id, { date }, today),
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(
+    updateOvertimeById(db, actual.overtime.id, { date: later.today }, later),
+  ).rejects.toMatchObject({ status: 400 });
+
+  const view = await getTeamSprintCalendar(db, context, later);
+  const cell = view.members
+    .find((row) => row.memberId === memberId)!
+    .dailyCells.find(({ date }) => date === actualInput.date);
+  expect(cell).toMatchObject({
+    absences: [{ note: range.note }],
+    overtime: { id: legacy!.id, kind: 'planned' },
+    actualOvertime: { id: actual.overtime.id, kind: 'actual' },
+  });
+  await deleteOvertimeById(db, legacy!.id);
+  await deletePlannedOvertime(db, { memberId, date: actualInput.date });
+  expect(await db.select().from(plannedOvertime)).toEqual(
+    expect.arrayContaining([planned.overtime, actual.overtime]),
+  );
+  expect(await db.$count(plannedOvertime)).toBe(2);
+});
+
 it('validates context, dated leave, cancellation, attendance and half days', async () => {
   await expect(async () => getTeamSprintCalendar(db, {})).rejects.toMatchObject(
     { status: 400 },
@@ -296,28 +418,43 @@ it('reconciles both views with all inputs and the final trailing-weekend assignm
   const { overtime: firstEntry, warnings } = await upsertPlannedOvertime(
     db,
     overtime,
+    today,
   );
   expect(warnings).toEqual(['overlaps_full_day_absence']);
   expect(
-    (await upsertPlannedOvertime(db, { ...overtime, durationMinutes: 90 }))
-      .overtime.id,
+    (
+      await upsertPlannedOvertime(
+        db,
+        { ...overtime, durationMinutes: 90 },
+        today,
+      )
+    ).overtime.id,
   ).toBe(firstEntry.id);
   expect(
     (await db.select().from(absences).where(eq(absences.id, absence.id)))[0],
   ).toEqual(absence);
   expect(
-    (await upsertPlannedOvertime(db, { ...overtime, date: '2027-01-18' }))
-      .warnings,
+    (
+      await upsertPlannedOvertime(
+        db,
+        { ...overtime, date: '2027-01-18' },
+        today,
+      )
+    ).warnings,
   ).toEqual(['outside_sprint_window']);
   await deletePlannedOvertime(db, { memberId, date: '2027-01-18' });
   await deletePlannedOvertime(db, { memberId, date: '2027-01-18' });
   expect(
     (
-      await upsertPlannedOvertime(db, {
-        memberId: weekendMember,
-        date: '2027-02-07',
-        durationMinutes: 120,
-      })
+      await upsertPlannedOvertime(
+        db,
+        {
+          memberId: weekendMember,
+          date: '2027-02-07',
+          durationMinutes: 120,
+        },
+        today,
+      )
     ).warnings,
   ).toEqual([]);
   await createCeremony(db, {
@@ -380,10 +517,10 @@ it('reconciles both views with all inputs and the final trailing-weekend assignm
   const dayOne = (memberId: string) =>
     first.members.find((row) => row.memberId === memberId)?.dailyCells[0];
   expect(dayOne(memberId)).toMatchObject({
-    devHours: 0.75,
+    devHours: 4,
     meetingMinutes: 60,
   });
-  expect(dayOne(teammate)).toMatchObject({ devHours: 1.75, meetingMinutes: 0 });
+  expect(dayOne(teammate)).toMatchObject({ devHours: 4, meetingMinutes: 0 });
   expect(first.holidays.map(({ devDaysLost }) => devDaysLost)).toEqual([1, 0]);
   expect(
     first.holidays.reduce((total, { devDaysLost }) => total + devDaysLost, 0),

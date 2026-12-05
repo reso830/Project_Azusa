@@ -15,6 +15,213 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { KumikoIcon } from '../../src/ui/icons/KumikoIcon';
 
 for (const width of [1440, 1024, 768]) {
+  test(`Phase 05 About, Planning and capacity, and Backup and data at ${width}px`, async ({
+    page,
+    context,
+  }, info) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 950 });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const teamId = '00000000-0000-4000-8000-000000000005';
+    const trainId = '00000000-0000-4000-8000-000000000006';
+    const recordStatus = 'active';
+    const checkedAt = '2027-02-04T01:00:00.000Z';
+    const databasePath = '/local/azusa/data/db';
+    const backup = {
+      backupId: 'backup-20270204-0900-auto',
+      createdAt: checkedAt,
+      kind: 'automatic',
+      totalBytes: 4096,
+      fileCount: 11,
+    };
+    let health: 'healthy' | 'problem_found' = 'healthy';
+    let empty = false;
+    let team = {
+      id: teamId,
+      trainId,
+      trainName: 'Payments ART',
+      name: 'Palawan',
+      recordStatus,
+      planningStyle: 'distributed',
+      hoursPerDay: 8,
+      dailyStandupMinutes: 15,
+      velocityRollingWindow: 4,
+      seedNormalizedVelocity: 0.9,
+      deductionMode: 'fixed_hours',
+    };
+    const overheadDefaults = [
+      {
+        categoryId: 'training',
+        color: '#00B0F0',
+        shortLabel: 'TR',
+        categoryName: 'Training',
+        fixedHoursValue: 4,
+        percentValue: 5,
+      },
+    ];
+    const allocationDefaults = {
+      rows: [
+        {
+          categoryId: 'feature',
+          categoryName: 'Feature development',
+          artDefaultPct: 100,
+          teamOverridePct: null,
+          effectivePct: 100,
+          color: '#2E8B57',
+        },
+      ],
+      effectiveTotalPct: 100,
+      isValid: true,
+      hasDrift: false,
+    };
+    await page.route('**/api/about', (route) =>
+      route.fulfill({
+        json: {
+          appVersion: '0.5.1',
+          buildId: 'visual-check',
+          tagline: 'SAFe planning for Scrum Masters',
+          databasePath,
+          lastBackup: backup,
+        },
+      }),
+    );
+    await page.route('**/api/organization/trains?*', (route) =>
+      route.fulfill({
+        json: [{ id: trainId, name: 'Payments ART', recordStatus }],
+      }),
+    );
+    await page.route('**/api/organization/teams?*', (route) =>
+      route.fulfill({ json: [team] }),
+    );
+    await page.route(
+      (url) => url.pathname === '/api/settings/team-defaults',
+      (route) => {
+        if (route.request().method() === 'PATCH') {
+          const payload = route.request().postDataJSON();
+          team = { ...team, deductionMode: payload.deductionMode };
+        }
+        return route.fulfill({
+          json: { team, overheadDefaults, allocationDefaults },
+        });
+      },
+    );
+    await page.route('**/api/settings/backup-data', (route) =>
+      route.fulfill({
+        json: {
+          database: {
+            status: health,
+            location: databasePath,
+            schemaVersion: '0005_settings_m0_alignment',
+            lastCheckedAt: checkedAt,
+            issue:
+              health === 'problem_found'
+                ? 'Database integrity check failed.'
+                : null,
+            nextSteps:
+              health === 'problem_found' ? 'Restore a verified backup.' : null,
+          },
+          backupDirectory: '/local/azusa/data/backups',
+          backups: empty ? [] : [backup],
+          retention: {
+            maxAutomatic: 10,
+            automaticCount: empty ? 0 : 1,
+            manualCount: 0,
+          },
+          cliCommands: {
+            backup: 'npm run db:backup',
+            verifyRestore: 'npm run db:restore -- --from latest',
+            activeRestore: `npm run db:restore -- --from <backup-id> --to "${databasePath}" --force-overwrite-active`,
+          },
+        },
+      }),
+    );
+    await page.goto('/settings/team/planning-and-capacity');
+    const nav = page.getByRole('navigation', { name: 'Settings sections' });
+    await expect(
+      nav.getByRole('link', { name: 'Planning and capacity' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(
+      page.getByRole('spinbutton', { name: 'Training' }),
+    ).toHaveValue('4');
+    await page.getByRole('radio', { name: '% of available capacity' }).check();
+    await expect(
+      page.getByRole('spinbutton', { name: 'Training' }),
+    ).toHaveValue('5');
+    await page.getByRole('button', { name: 'Save Team defaults' }).click();
+    await expect(page.getByText('Team defaults saved.')).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole('radio', { name: '% of available capacity' }),
+    ).toBeChecked();
+    await page.getByRole('radio', { name: 'Fixed hours' }).check();
+    await expect(
+      page.getByRole('spinbutton', { name: 'Training' }),
+    ).toHaveValue('4');
+    await page.screenshot({
+      path: info.outputPath('planning-and-capacity.png'),
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    const profile = page.getByRole('button', { name: 'Account menu' });
+    await profile.click();
+    await expect(
+      page.getByRole('menuitem', { name: 'Settings' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await page.getByRole('menuitem', { name: 'About' }).click();
+    const about = page.getByRole('dialog', { name: 'About', exact: true });
+    await expect(about.getByText('Build visual-check')).toBeVisible();
+    expect((await bounds(about)).width).toBe(480);
+    const time = about.locator('time');
+    expect(
+      await time.evaluate((element) => element.scrollWidth),
+    ).toBeLessThanOrEqual(
+      await time.evaluate((element) => element.clientWidth),
+    );
+    const backupTime = await bounds(time);
+    const backupLink = await bounds(
+      about.getByRole('link', { name: 'Backup and data' }),
+    );
+    expect(backupTime.y).toBeCloseTo(backupLink.y, 0);
+    await about.getByRole('button', { name: 'Copy database path' }).click();
+    await expect(about.getByRole('status')).toHaveText('Copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      databasePath,
+    );
+    await page.screenshot({ path: info.outputPath('about.png') });
+    await about.getByRole('link', { name: 'Backup and data' }).click();
+    await expect(page).toHaveURL('/settings/app/backup-and-data');
+    await expect(page.getByText('Healthy', { exact: true })).toBeVisible();
+    await expect(page.getByText(backup.backupId)).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await page.screenshot({
+      path: info.outputPath('backup-healthy.png'),
+      fullPage: true,
+    });
+    empty = true;
+    await page.reload();
+    await expect(page.getByText('No verified backups yet.')).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath('backup-empty.png'),
+      fullPage: true,
+    });
+    health = 'problem_found';
+    await page.reload();
+    await expect(
+      page.getByText('Problem found', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('Restore a verified backup.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /restore/i })).toHaveCount(0);
+    await page.screenshot({
+      path: info.outputPath('backup-problem.png'),
+      fullPage: true,
+    });
+  });
+}
+for (const width of [1440, 1024, 768]) {
   test(`shell geometry, tokens and overlays at ${width}px`, async ({
     page,
   }, info) => {
@@ -25,7 +232,7 @@ for (const width of [1440, 1024, 768]) {
     await freezeClock(page);
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
-    const header = page.locator('header');
+    const header = page.getByRole('banner');
     const today = page.getByTestId('today-widget');
     await expect(today).toHaveAttribute(
       'aria-label',
@@ -93,7 +300,11 @@ for (const width of [1440, 1024, 768]) {
             .trim(),
         token,
       );
-      expect(value.toLowerCase()).toBe(hex);
+      const normalized = value.replace(
+        /^#([\da-f])([\da-f])([\da-f])$/i,
+        '#$1$1$2$2$3$3',
+      );
+      expect(normalized.toLowerCase()).toBe(hex);
     }
     expect(
       rgbToHex(
@@ -137,27 +348,20 @@ for (const width of [1440, 1024, 768]) {
     await profile.click();
     await expect(menu).toHaveCount(0);
     const account = page.getByRole('menu', { name: 'Account', exact: true });
-    expect((await bounds(account)).width).toBe(250);
+    expect((await bounds(account)).width).toBe(270);
     await expect(account).toContainText('Scrum Master');
     await expect(account).toContainText('No ART or team configured');
     await expect(account).not.toContainText('local:sm');
-    await expect(account.getByRole('menuitem').first()).toHaveAttribute(
-      'href',
-      '/organization',
-    );
-    const settings = account.getByRole('menuitem', { name: 'Settings' });
-    await expect(settings).toHaveAttribute('aria-disabled', 'true');
-    const describedBy = await settings.getAttribute('aria-describedby');
-    await expect(page.locator(`#${describedBy}`)).toBeVisible();
-    await expect(page.locator(`#${describedBy}`)).toHaveText(
-      'Configured per feature (F002–F014)',
-    );
+    const preferences = account.getByRole('menuitem', { name: /Preferences/ });
+    await expect(preferences).toHaveAttribute('aria-disabled', 'true');
+    await expect(preferences).toContainText('Available in F021');
+    await expect(
+      account.getByRole('menuitem', { name: 'Settings' }),
+    ).toHaveAttribute('href', '/settings');
     await page.screenshot({
       path: info.outputPath(`${width}-profile.png`),
       fullPage: true,
     });
-    await settings.click({ force: true });
-    expect(new URL(page.url()).pathname).toBe('/');
     await page.keyboard.press('Escape');
     await expect(profile).toBeFocused();
     await search.click();
@@ -216,11 +420,11 @@ for (const width of [1440, 1024, 768]) {
     await profile.press('ArrowDown');
     const profileMenu = page.locator('#azusa-profile-menu');
     await expect(
-      profileMenu.getByRole('menuitem', { name: 'Organization' }),
+      profileMenu.getByRole('menuitem', { name: 'Settings' }),
     ).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(
-      profileMenu.getByRole('menuitem', { name: 'Settings' }),
+      profileMenu.getByRole('menuitem', { name: 'About' }),
     ).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(diagnostic).toBeFocused();
@@ -229,6 +433,134 @@ for (const width of [1440, 1024, 768]) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
+  });
+}
+
+for (const width of [1440, 1024, 768]) {
+  test(`Settings organization trees at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 950 });
+    const trainId = 'payments-art';
+    const team = {
+      id: 'palawan',
+      trainId,
+      name: 'Palawan',
+      recordStatus: 'active',
+      sprintOffsetWorkdays: -1,
+      hoursPerDay: 8,
+    };
+    const secondTeam = {
+      ...team,
+      id: 'cebu',
+      name: 'Cebu',
+      sprintOffsetWorkdays: 1,
+    };
+    const pi = {
+      id: 'pi-1',
+      trainId,
+      name: 'PI-2027.1',
+      recordStatus: 'active',
+      lifecycleStatus: 'planning',
+      startDate: '2027-01-04',
+      endDate: '2027-03-12',
+    };
+    const secondPi = {
+      ...pi,
+      id: 'pi-2',
+      name: 'PI-2027.2',
+      startDate: '2027-03-15',
+      endDate: '2027-05-21',
+    };
+    const fixtures = {
+      trains: [{ id: trainId, name: 'Payments ART', recordStatus: 'active' }],
+      teams: [team, secondTeam],
+      members: [
+        {
+          id: 'sam',
+          teamId: team.id,
+          initials: 'SM',
+          fullName: 'Sam Morales',
+          recordStatus: 'active',
+          role: 'SM',
+          fteFactor: 1,
+          location: { code: 'PH', name: 'Philippines' },
+          contributesToDevCapacity: false,
+        },
+      ],
+      pis: [
+        {
+          ...pi,
+          iterations: [
+            {
+              id: 'sprint-1',
+              piId: pi.id,
+              name: '2706',
+              kind: 'development',
+              startDate: '2027-02-01',
+              endDate: '2027-02-12',
+            },
+          ],
+        },
+        {
+          ...secondPi,
+          iterations: [
+            {
+              id: 'sprint-2',
+              piId: secondPi.id,
+              name: '2720',
+              kind: 'ip',
+              startDate: '2027-05-10',
+              endDate: '2027-05-21',
+            },
+          ],
+        },
+      ],
+    };
+    for (const [resource, rows] of Object.entries(fixtures))
+      await page.route(
+        (url) => url.pathname === `/api/organization/${resource}`,
+        (route) => route.fulfill({ json: rows }),
+      );
+    await page.goto('/settings/organization/arts-and-teams');
+    await page.getByRole('button', { name: 'Expand all' }).click();
+    await expect(
+      page.getByRole('region', { name: 'Members of Palawan' }),
+    ).toContainText('Sam Morales');
+    await expect(
+      page.getByRole('region', { name: 'Members of Cebu' }),
+    ).toBeVisible();
+    await expect(page.getByText('Starts 1 day earlier')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await page.screenshot({
+      path: info.outputPath('arts-and-teams-tree.png'),
+      fullPage: true,
+    });
+    await page.getByRole('button', { name: 'Collapse all' }).click();
+    await expect(
+      page.getByRole('region', { name: 'Members of Palawan' }),
+    ).toHaveCount(0);
+
+    await page.goto('/settings/organization/iterations');
+    await page.getByRole('button', { name: 'Expand all' }).click();
+    await expect(page.getByText('2 Teams', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Sprints in PI-2027.1' }),
+    ).toContainText('2706');
+    await expect(
+      page.getByRole('region', { name: 'Sprints in PI-2027.2' }),
+    ).toContainText('IP');
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await page.screenshot({
+      path: info.outputPath('iteration-tree.png'),
+      fullPage: true,
+    });
+    await page.getByRole('button', { name: 'Collapse all' }).click();
+    await expect(
+      page.getByRole('region', { name: 'Sprints in PI-2027.2' }),
+    ).toHaveCount(0);
   });
 }
 
@@ -265,17 +597,18 @@ test('all nine destinations render with their intended screen', async ({
       page.getByRole('heading', { name: 'Foundation status' }),
     ).toBeVisible();
   }
-  expect((await page.request.get('/settings')).status()).toBe(404);
+  await page.goto('/settings');
+  await expect(page).toHaveURL('/settings/organization/arts-and-teams');
 });
 
-test('all 42 Kumiko icons preserve wrapper geometry and size ramp', async ({
+test('all 47 Kumiko icons preserve wrapper geometry and size ramp', async ({
   page,
 }, info) => {
   const names = Object.keys(kumikoIcons) as KumikoIconName[];
   await page.setContent(
     `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:20px;background:#F4F1EC;padding:30px">${names.map((name) => `<div>${renderToStaticMarkup(createElement(KumikoIcon, { name, size: 40, label: name }))}<p>${name}</p></div>`).join('')}</div>`,
   );
-  await expect(page.locator('svg')).toHaveCount(42);
+  await expect(page.locator('svg')).toHaveCount(47);
   for (const icon of await page.locator('svg').all()) {
     await expect(icon).toHaveAttribute('viewBox', '0 0 24 24');
     await expect(icon).toHaveAttribute('fill', 'none');
@@ -286,13 +619,17 @@ test('all 42 Kumiko icons preserve wrapper geometry and size ramp', async ({
     path: info.outputPath('kumiko-icons.png'),
     fullPage: true,
   });
-  for (const size of [16, 18, 20, 24, 32, 40]) {
+  for (const size of [12, 13, 15, 16, 18, 20, 24, 32, 40]) {
     await page.setContent(
       renderToStaticMarkup(
         createElement(KumikoIcon, { name: 'team-board', size }),
       ),
     );
     expect((await bounds(page.locator('svg'))).width).toBe(size);
+    await expect(page.locator('svg')).toHaveAttribute(
+      'stroke-width',
+      String(size >= 16 ? 1.75 : size >= 13 ? 2.2 : 2.6),
+    );
   }
 });
 
@@ -417,7 +754,7 @@ for (const width of [1440, 1024, 768]) {
     );
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
-    const header = page.locator('header');
+    const header = page.getByRole('banner');
     const context = page.getByRole('navigation', { name: 'Context' });
     const today = page.getByTestId('today-widget');
     const profile = page.getByRole('button', { name: 'Account menu' });
@@ -517,6 +854,7 @@ for (const width of [1440, 1024, 768]) {
       width < 1100 ? 'hidden' : 'visible',
     );
     await page.keyboard.press('Escape');
+    await expect(search).toBeFocused();
     await profile.click();
     await expect(page.getByRole('menu', { name: 'Account' })).toContainText(
       'Cebu · Payments ART',
@@ -525,12 +863,12 @@ for (const width of [1440, 1024, 768]) {
       path: info.outputPath(`${width}-populated-profile.png`),
     });
 
-    // Phase 06 supplies the page. Exercise the real shell's pathname branch without a test-only route.
-    await page.evaluate(() => history.pushState(null, '', '/organization'));
+    await page.goto('/organization');
+    await expect(page).toHaveURL('/settings/organization/arts-and-teams');
     await expect(today).toHaveCount(0);
     await expect(context).toHaveCount(0);
     const account = page.getByRole('menu', { name: 'Account' });
-    const entry = account.getByRole('menuitem', { name: 'Organization' });
+    const entry = account.getByRole('menuitem', { name: 'Settings' });
     if (!(await account.isVisible())) await profile.click();
     await expect(entry).toHaveAttribute('aria-current', 'page');
     await expect(account).toContainText('Cebu · Payments ART');

@@ -41,18 +41,16 @@ export function snapToQuarterHour(hours: number) {
 export function computeBulkOverheadDeductionHours(
   mode: DeductionMode,
   value: number,
-  hoursPerDay: number,
   availability: Pick<
     MemberIterationAvailability,
     'assignedWeekdays' | 'scheduledWeekdays' | 'availableMinutes'
-  >,
+  > & { fteFactor: number },
 ) {
   if (availability.scheduledWeekdays === 0) return 0;
   const hours =
-    mode === 'fixed_days'
-      ? (value * hoursPerDay * availability.assignedWeekdays) /
-        availability.scheduledWeekdays
-      : (availability.availableMinutes * value) / 6000;
+    mode === 'fixed_hours'
+      ? (value * availability.assignedWeekdays) / availability.scheduledWeekdays
+      : (availability.availableMinutes * availability.fteFactor * value) / 6000;
   return snapToQuarterHour(hours);
 }
 
@@ -73,15 +71,16 @@ type AvailabilityInput = Pick<
   CapacityEngineInput,
   'assignments' | 'holidays' | 'absences' | 'suppressedHolidayKeys'
 > & {
-  member: Pick<Member, 'memberId' | 'location'>;
+  member: Pick<Member, 'memberId' | 'location' | 'fteFactor'>;
   schedule: TeamIterationSchedule;
   hoursPerDay: number;
 };
 
-export function calculateMemberIterationAvailability(
-  input: AvailabilityInput,
-): MemberIterationAvailability {
-  return resolveMemberAvailability(input).availability;
+export function calculateMemberIterationAvailability(input: AvailabilityInput) {
+  return {
+    ...resolveMemberAvailability(input).availability,
+    fteFactor: input.member.fteFactor,
+  };
 }
 
 function resolveMemberAvailability({
@@ -240,8 +239,9 @@ function makeMemberCell(
   const exclusionReason =
     availability.assignedWeekdays === 0 &&
     !input.plannedOvertime?.some(
-      ({ memberId, date }) =>
+      ({ memberId, date, kind }) =>
         memberId === member.memberId &&
+        (kind ?? 'planned') === 'planned' &&
         date >= grid.calendarStartDate &&
         date <= grid.calendarEndDate &&
         isAssigned(date),
@@ -267,12 +267,12 @@ function makeMemberCell(
   const overheadMinutes = sum(overheadDeductions, ({ deductedHours }) =>
     hoursToMinutes(deductedHours),
   );
-  const remainingMinutes = availability.availableMinutes - overheadMinutes;
-  const hasOverDeductedWarning =
-    exclusionReason === null && remainingMinutes < 0;
-  const preFteMinutes =
-    exclusionReason === null ? Math.max(0, remainingMinutes) : 0;
   const eligible = exclusionReason === null;
+  const postFteAvailableMinutes = eligible
+    ? availability.availableMinutes * member.fteFactor
+    : 0;
+  const afterOverhead = postFteAvailableMinutes - overheadMinutes;
+  const hasOverDeductedWarning = eligible && afterOverhead < 0;
   const ceremonies =
     input.ceremonies?.filter(
       ({ teamId, iterationId }) =>
@@ -302,7 +302,10 @@ function makeMemberCell(
       ? memberAbsences.filter((absence) => absence.date === date)
       : [];
     const overtimeEntry = assigned
-      ? (overtime.find((entry) => entry.date === date) ?? null)
+      ? (overtime.find(
+          (entry) =>
+            entry.date === date && (entry.kind ?? 'planned') === 'planned',
+        ) ?? null)
       : null;
     const ceremonyMinutes =
       assigned && !isWeekend
@@ -322,19 +325,11 @@ function makeMemberCell(
         : 0;
     const dayAvailability = availableByDate.get(date) ?? 0;
     const availablePostFte = dayAvailability * member.fteFactor;
-    const events = ceremonyMinutes + meetingMinutes;
-    const effectiveEvents = eligible ? Math.min(availablePostFte, events) : 0;
     const overtimeMinutes = eligible
       ? (overtimeEntry?.durationMinutes ?? 0)
       : 0;
     const devMinutes =
-      eligible && assigned
-        ? availablePostFte - effectiveEvents + overtimeMinutes
-        : null;
-    const warnings: CapacityWarning[] =
-      eligible && dayAvailability > 0 && events > availablePostFte
-        ? ['events_exceed_day']
-        : [];
+      eligible && assigned ? availablePostFte + overtimeMinutes : null;
     return {
       cell: {
         date,
@@ -342,35 +337,30 @@ function makeMemberCell(
         holiday: dayHolidays[0] ?? null,
         absences,
         overtime: overtimeEntry,
+        actualOvertime: assigned
+          ? (overtime.find(
+              (entry) => entry.date === date && entry.kind === 'actual',
+            ) ?? null)
+          : null,
         ceremonyMinutes,
         meetingMinutes,
         devMinutes,
         devHours: devMinutes === null ? null : devMinutes / 60,
-        warnings,
+        warnings: [] as CapacityWarning[],
       },
-      effectiveEvents,
       overtimeMinutes,
     };
   });
   const workdayMinutes = getWorkdayMinutes(team.hoursPerDay);
-  const calendarEventMinutes = sum(dailyCells, (day) => day.effectiveEvents);
+  const calendarEventMinutes = eligible
+    ? sum(dailyCells, ({ cell }) => cell.ceremonyMinutes + cell.meetingMinutes)
+    : 0;
   const overtimeMinutes = sum(dailyCells, (day) => day.overtimeMinutes);
-  const postFteMinutes = preFteMinutes * member.fteFactor;
-  const hasDayWarning = dailyCells.some(({ cell }) => cell.warnings.length > 0);
-  const afterEvents = postFteMinutes - calendarEventMinutes;
-  // Summing separately scaled days can accumulate floating-point error at fractional FTE.
-  const epsilon =
-    Number.EPSILON *
-    Math.max(postFteMinutes, calendarEventMinutes) *
-    dailyCells.length;
-  const hasSprintWarning = afterEvents < -epsilon;
-  const devMinutesRaw =
-    (afterEvents > epsilon ? afterEvents : 0) + overtimeMinutes;
+  const devMinutesRaw = Math.max(0, afterOverhead) + overtimeMinutes;
   const devDaysRaw = devMinutesRaw / workdayMinutes;
-  const warnings: CapacityWarning[] = [];
-  if (hasOverDeductedWarning) warnings.push('over_deducted');
-  if (hasDayWarning) warnings.push('events_exceed_day');
-  if (hasSprintWarning) warnings.push('events_exceed_sprint');
+  const warnings: CapacityWarning[] = hasOverDeductedWarning
+    ? ['over_deducted']
+    : [];
   const breakdown: MemberIterationBreakdown = {
     ...availability,
     iterationId: schedule.iterationId,
@@ -378,19 +368,15 @@ function makeMemberCell(
     overheadDeductions,
     overheadMinutes,
     overheadDaysRaw: hoursToDays(overheadMinutes / 60, team.hoursPerDay),
-    preFteMinutes,
+    postFteAvailableMinutes,
     devDaysRaw,
-    devHours:
-      calendarEventMinutes === 0 && overtimeMinutes === 0
-        ? devDaysRaw * team.hoursPerDay
-        : devMinutesRaw / 60,
+    devHours: devMinutesRaw / 60,
     devMinutes: Math.round(devMinutesRaw),
     hasOverDeductedWarning,
     calendarEventMinutes,
     calendarEventDaysRaw: calendarEventMinutes / workdayMinutes,
     overtimeMinutes,
     overtimeDaysRaw: overtimeMinutes / workdayMinutes,
-    hasEventsWarning: hasDayWarning || hasSprintWarning,
     warnings,
   };
   return { breakdown, dailyCells };
@@ -412,6 +398,7 @@ export function calculateTeamPiCapacity(
     piOverride: input.piVelocityOverride,
     completedSprints: input.completedSprintHistory ?? [],
     seedValue: team.seedNormalizedVelocity,
+    windowSize: team.velocityRollingWindow,
   };
   const velocity = resolveNormalizedVelocity(velocityInputs);
   const assigned = input.members
@@ -861,9 +848,7 @@ export function calculateTeamSprintCalendarCapacity(
       ({ breakdown }) => breakdown.devDaysRaw,
     ),
     teamHasClampedMember: eligible.some(
-      ({ breakdown }) =>
-        breakdown.warnings.includes('over_deducted') ||
-        breakdown.warnings.includes('events_exceed_sprint'),
+      ({ breakdown }) => breakdown.hasOverDeductedWarning,
     ),
     teamVsPiHours: teamDelta(piBaseline),
     teamVsSprintHours: teamDelta(sprintBaseline),

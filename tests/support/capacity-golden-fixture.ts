@@ -13,7 +13,7 @@ export function capacityGoldenFixture(adjusted = false): CapacityEngineInput {
     recordStatus: 'active',
     hoursPerDay: 8,
     sprintOffsetWorkdays: 0,
-    deductionMode: 'fixed_days',
+    deductionMode: 'fixed_hours',
     seedNormalizedVelocity: 0.92,
   } as const;
   const pi = {
@@ -187,5 +187,71 @@ export function capacityGoldenFixture(adjusted = false): CapacityEngineInput {
         [56, 15, 14, 8, 7].map((pct, index) => [`dev-${index}`, pct]),
       ),
     }),
+  };
+}
+
+export function postFteSprintFixture(): CapacityEngineInput {
+  const input = capacityGoldenFixture();
+  const iteration = input.iterations[0]!;
+  const member = { ...input.members[0]!, fteFactor: 0.5 };
+  const date = iteration.startDate;
+  const training =
+    input.overheadCategories.find(({ categoryId }) => categoryId !== 'gw')
+      ?.categoryId ?? 'training';
+  return {
+    ...input,
+    iterations: [iteration],
+    members: [member],
+    assignments: [
+      {
+        memberId: member.memberId,
+        teamId: input.team.id,
+        startDate: date,
+        endDate: null,
+      },
+    ],
+    holidays: [],
+    absences: [
+      {
+        id: 'leave',
+        memberId: member.memberId,
+        date,
+        name: 'Leave',
+        portion: 'full',
+        status: 'active',
+        affectsCapacity: true,
+      },
+    ],
+    overheadDeductions: [
+      {
+        teamId: input.team.id,
+        memberId: member.memberId,
+        iterationId: iteration.id,
+        categoryId: training,
+        deductedHours: 4,
+        source: 'pi_plan',
+      },
+      {
+        teamId: input.team.id,
+        memberId: member.memberId,
+        iterationId: iteration.id,
+        categoryId: 'gw',
+        deductedHours: 6,
+        source: 'pi_plan',
+      },
+    ],
+    ceremonies: [
+      {
+        teamId: input.team.id,
+        iterationId: iteration.id,
+        date,
+        isRecurringDaily: false,
+        durationMinutes: 120,
+      },
+    ],
+    plannedOvertime: [
+      { memberId: member.memberId, date, durationMinutes: 120 },
+      { memberId: member.memberId, date, durationMinutes: 180, kind: 'actual' },
+    ],
   };
 }

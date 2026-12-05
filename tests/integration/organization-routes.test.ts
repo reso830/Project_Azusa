@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import {
   FoundationError,
@@ -22,6 +23,15 @@ import * as iteration from '../../src/app/api/organization/iterations/[id]/route
 import * as locations from '../../src/app/api/organization/locations/route';
 import * as location from '../../src/app/api/organization/locations/[id]/route';
 import * as holidays from '../../src/app/api/organization/locations/[id]/holidays/route';
+import { saveTeamPiAllocation } from '../../src/application/categories/category-service';
+import { updateTeamDefaults } from '../../src/application/settings/team-defaults-service';
+import {
+  categories,
+  teamCategoryAllocations,
+  teamCategoryDefaults,
+  teamOverheadDefaults,
+  teamPiCapacityReviews,
+} from '../../src/persistence/schema';
 vi.mock(import('../../src/domain/calendar/iso-week'), async (original) => ({
   ...(await original()),
   getServerTodayIsoDate: () => '2026-11-24',
@@ -220,6 +230,15 @@ it('routes organization CRUD, dated roster changes, cadence and read-only holida
     ),
     201,
   );
+  expect(
+    await json(
+      await team.DELETE(
+        request('DELETE', 'teams/id?confirm=true'),
+        route(one.id),
+      ),
+      409,
+    ),
+  ).toMatchObject({ error: { code: 'CONFLICT' } });
   const effectiveDate = '2026-11-25';
   expect(
     await json(
@@ -301,6 +320,15 @@ it('routes organization CRUD, dated roster changes, cadence and read-only holida
     ),
     201,
   );
+  expect(
+    await json(
+      await pi.DELETE(
+        request('DELETE', 'pis/id?confirm=true'),
+        route(increment.id),
+      ),
+      409,
+    ),
+  ).toMatchObject({ error: { code: 'CONFLICT' } });
   await json(
     await iteration.PATCH(
       request('PATCH', 'iterations/id', { name: 'Renamed' }),
@@ -373,3 +401,143 @@ it('routes organization CRUD, dated roster changes, cadence and read-only holida
     200,
   );
 });
+
+it.each([
+  ['team', false],
+  ['team', true],
+  ['pi', false],
+  ['pi', true],
+] as const)(
+  'confirms %s deletion and removes its configuration (operator-saved: %s)',
+  async (kind, saved) => {
+    const art = await json(
+      await trains.POST(
+        request('POST', 'trains', { name: `Delete ${kind} ${saved}` }),
+      ),
+      201,
+    );
+    const crew = await json(
+      await teams.POST(
+        request('POST', 'teams', { name: 'Palawan', trainId: art.id }),
+      ),
+      201,
+    );
+    const [development, overhead] = await db
+      .insert(categories)
+      .values([
+        {
+          trainId: art.id,
+          name: 'Development',
+          shortLabel: 'DEV',
+          color: '#123456',
+          kind: 'development',
+          semanticRole: 'standard',
+          defaultPct: 100,
+        },
+        {
+          trainId: art.id,
+          name: 'General work',
+          shortLabel: 'GW',
+          color: '#123456',
+          kind: 'overhead',
+        },
+      ])
+      .returning();
+    const increment = await json(
+      await pis.POST(
+        request('POST', 'pis', {
+          trainId: art.id,
+          name: 'Config PI',
+          startDate: '2027-01-04',
+          endDate: '2027-01-29',
+        }),
+      ),
+      201,
+    );
+    const pair = { teamId: crew.id, piId: increment.id };
+    if (saved) {
+      await saveTeamPiAllocation(
+        db,
+        {
+          ...pair,
+          overrides: [{ categoryId: development!.id, overridePct: 100 }],
+        },
+        { actor: 'local:test' },
+      );
+      await updateTeamDefaults(db, {
+        teamId: crew.id,
+        allocationOverrides: [
+          { categoryId: development!.id, overridePct: 100 },
+        ],
+        overheadDefaults: [
+          { categoryId: overhead!.id, fixedHoursValue: 2, percentValue: 4 },
+        ],
+      });
+      await db
+        .insert(teamPiCapacityReviews)
+        .values({ ...pair, reviewKind: 'post_fte_general_work' });
+    }
+    const { DELETE } = kind === 'team' ? team : pi;
+    const target = kind === 'team' ? crew : increment;
+    const segment = kind === 'team' ? 'teams' : 'pis';
+    const remove = (query = '') =>
+      DELETE(
+        request('DELETE', `${segment}/${target.id}${query}`),
+        route(target.id),
+      );
+    expect(await json(await remove(), 409)).toEqual({
+      error: {
+        code: 'CONFIRMATION_REQUIRED',
+        message: expect.any(String),
+        details: [
+          {
+            affectedPiAllocations: [
+              {
+                ...pair,
+                teamName: 'Palawan',
+                piName: 'Config PI',
+                overridePct: 100,
+              },
+            ],
+            affectedTeamDefaults:
+              kind === 'team' && saved
+                ? [
+                    {
+                      teamId: crew.id,
+                      teamName: 'Palawan',
+                      kind: 'allocation',
+                    },
+                    { teamId: crew.id, teamName: 'Palawan', kind: 'overhead' },
+                  ]
+                : [],
+          },
+        ],
+      },
+    });
+    const allocationFilter = eq(teamCategoryAllocations.piId, increment.id);
+    expect(await db.$count(teamCategoryAllocations, allocationFilter)).toBe(1);
+    expect(await json(await remove('?confirm=true'), 200)).toMatchObject({
+      id: target.id,
+    });
+    expect(await db.$count(teamCategoryAllocations, allocationFilter)).toBe(0);
+    expect(
+      await db.$count(
+        teamPiCapacityReviews,
+        eq(teamPiCapacityReviews.piId, increment.id),
+      ),
+    ).toBe(0);
+    const remainingDefaults = saved && kind === 'pi' ? 1 : 0;
+    expect(
+      await db.$count(
+        teamCategoryDefaults,
+        eq(teamCategoryDefaults.teamId, crew.id),
+      ),
+    ).toBe(remainingDefaults);
+    expect(
+      await db.$count(
+        teamOverheadDefaults,
+        eq(teamOverheadDefaults.teamId, crew.id),
+      ),
+    ).toBe(remainingDefaults);
+  },
+);

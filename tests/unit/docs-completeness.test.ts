@@ -80,7 +80,7 @@ it('resolves every local README Markdown link and indexes all documentation arti
     );
 });
 
-it('retains the nineteen-feature roadmap across five milestones without accepting later features', async () => {
+it('retains the twenty-one-feature roadmap across five milestones without accepting later features', async () => {
   const features: { id: string; milestone: string; checked: string }[] = [];
   let milestone = '';
   for (const line of (await read('docs/feature-roadmap.md')).split(/\r?\n/)) {
@@ -98,6 +98,12 @@ it('retains the nineteen-feature roadmap across five milestones without acceptin
         n <= 5 ? 'M0' : n <= 12 ? 'M1' : n <= 15 ? 'M2' : n <= 18 ? 'M3' : 'M4',
     };
   });
+  expected.splice(
+    5,
+    0,
+    { id: 'F020', milestone: 'M1' },
+    { id: 'F021', milestone: 'M1' },
+  );
   expect(features.map(({ id, milestone }) => ({ id, milestone }))).toEqual(
     expected,
   );

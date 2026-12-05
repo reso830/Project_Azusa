@@ -9,12 +9,20 @@ import { POST as reorder } from '../../src/app/api/categories/reorder/route';
 import { POST as sample } from '../../src/app/api/categories/sample/route';
 import { PUT as defaults } from '../../src/app/api/categories/defaults/route';
 import * as allocations from '../../src/app/api/categories/allocations/route';
+import { createPi } from '../../src/application/organization/cadence-service';
+import { updateTeamDefaults } from '../../src/application/settings/team-defaults-service';
 import {
   FoundationError,
   getCachedDbError,
   getDbContext,
 } from '../../src/persistence/client';
-import { pis, teams, trains } from '../../src/persistence/schema';
+import {
+  pis,
+  teamCategoryAllocations,
+  teamCategoryDefaults,
+  teams,
+  trains,
+} from '../../src/persistence/schema';
 
 // Pin the server date so drift results do not depend on when the suite runs.
 vi.mock(import('../../src/domain/calendar/iso-week'), async (original) => ({
@@ -112,6 +120,101 @@ type CategoryDto = {
   kind: 'development' | 'overhead';
   defaultPct: number | null;
 };
+
+it.each([false, true])(
+  'confirms Category deletion and exposes PI drift (operator-saved: %s)',
+  async (saved) => {
+    const { trainId, pair } = await fixture();
+    const { development } = await loadSample(trainId);
+    const pi = await createPi(db, {
+      trainId,
+      name: 'New PI',
+      startDate: '2027-03-15',
+      endDate: '2027-04-23',
+    });
+    const ids = { teamId: pair.teamId, piId: pi.id };
+    const categoryId = development[0]!.id;
+    if (saved) {
+      const overrides = development.map(({ id, defaultPct }) => ({
+        categoryId: id,
+        overridePct: defaultPct,
+      }));
+      await updateTeamDefaults(db, {
+        teamId: pair.teamId,
+        allocationOverrides: overrides,
+      });
+      await json(
+        await allocations.PUT(
+          request('PUT', '/allocations', { ...ids, overrides }),
+        ),
+        200,
+      );
+    }
+    const remove = (suffix = '') =>
+      category.DELETE(
+        request('DELETE', `/${categoryId}${suffix}`),
+        context(categoryId),
+      );
+    const confirmation = await json(await remove(), 409);
+    expect(confirmation).toEqual({
+      error: {
+        code: 'CONFIRMATION_REQUIRED',
+        message: expect.any(String),
+        details: [
+          {
+            affectedPiAllocations: [
+              {
+                ...ids,
+                teamName: 'Palawan',
+                piName: 'New PI',
+                overridePct: development[0]!.defaultPct,
+              },
+            ],
+            affectedTeamDefaults: saved
+              ? [
+                  {
+                    teamId: pair.teamId,
+                    teamName: 'Palawan',
+                    kind: 'allocation',
+                  },
+                ]
+              : [],
+          },
+        ],
+      },
+    });
+    expect(await json(await remove('?confirm=true'), 200)).toEqual({
+      deleted: true,
+      id: categoryId,
+    });
+    expect(
+      await db.$count(
+        teamCategoryAllocations,
+        eq(teamCategoryAllocations.categoryId, categoryId),
+      ),
+    ).toBe(0);
+    expect(
+      await db.$count(
+        teamCategoryDefaults,
+        eq(teamCategoryDefaults.categoryId, categoryId),
+      ),
+    ).toBe(0);
+    const view = await json(
+      await allocations.GET(
+        request('GET', `/allocations?${new URLSearchParams(ids)}`),
+      ),
+      200,
+    );
+    expect(view).toMatchObject({
+      isValid: false,
+      hasDrift: true,
+      effectiveTotalPct: 100 - development[0]!.defaultPct!,
+    });
+    expect(
+      view.items.map(({ overridePct }: { overridePct: number }) => overridePct),
+    ).toEqual(development.slice(1).map(({ defaultPct }) => defaultPct));
+  },
+);
 async function loadSample(trainId: string) {
   const result = await json(
     await sample(request('POST', '/sample', { trainId })),
@@ -214,14 +317,15 @@ it('routes every operation and returns uncached JSON', async () => {
     activeDevelopmentTotalPct: 100,
     artDefaultsValid: true,
   });
-  const inherited = await json(
+  const unconfigured = await json(
     await allocations.GET(request('GET', pairQuery)),
     200,
   );
-  expect(inherited).toMatchObject({
+  expect(unconfigured).toMatchObject({
     ...pair,
-    isValid: true,
-    effectiveTotalPct: 100,
+    isConfigured: false,
+    isValid: false,
+    effectiveTotalPct: 0,
   });
   const overrides = development.map(({ id }, index) => ({
     categoryId: id,
@@ -245,10 +349,7 @@ it('routes every operation and returns uncached JSON', async () => {
   expect(listed.categories).toHaveLength(7);
   for (const entry of listed.categories) {
     expect(entry.isReferenced, entry.name).toBe(
-      overrides.some(
-        ({ categoryId, overridePct }) =>
-          categoryId === entry.id && overridePct !== null,
-      ),
+      overrides.some(({ categoryId }) => categoryId === entry.id),
     );
   }
   const reset = await json(
@@ -256,8 +357,8 @@ it('routes every operation and returns uncached JSON', async () => {
     200,
   );
   expect(
-    reset.items.every(({ source }: { source: string }) => source === 'inherit'),
-  ).toBe(true);
+    reset.items.map(({ overridePct }: { overridePct: number }) => overridePct),
+  ).toEqual(values);
 });
 
 it('rejects malformed inputs before opening the database and exposes the recoverable 503 envelope', async () => {
@@ -432,11 +533,34 @@ it('preserves business error precedence and returns exact allocation error detai
   ])
     await expectError(response, 409);
   await json(await put(ids, [56, 15, null, 8, null]), 200);
-  for (const response of [
-    await category.DELETE(
-      request('DELETE', `/${first!.id}`),
-      context(first!.id),
+  expect(
+    await json(
+      await category.DELETE(
+        request('DELETE', `/${first!.id}`),
+        context(first!.id),
+      ),
+      409,
     ),
+  ).toEqual({
+    error: {
+      code: 'CONFIRMATION_REQUIRED',
+      message: expect.any(String),
+      details: [
+        {
+          affectedPiAllocations: [
+            {
+              ...pair,
+              teamName: 'Palawan',
+              piName: 'PI-2027.1',
+              overridePct: 56,
+            },
+          ],
+          affectedTeamDefaults: [],
+        },
+      ],
+    },
+  });
+  for (const response of [
     await category.PATCH(
       request('PATCH', `/${first!.id}`, { kind: 'overhead' }),
       context(first!.id),

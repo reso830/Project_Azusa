@@ -136,6 +136,7 @@ export async function getFoundationHealth(options: Options = {}) {
       ...backupSummary,
       lastBackupTrigger:
         backupSummary.lastBackupTrigger ?? ctx?.startupBackup.trigger ?? null,
+      startupBackupTrigger: ctx?.startupBackup.trigger ?? null,
       retentionLimit: 10,
     },
     latestDiagnostic,

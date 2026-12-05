@@ -1,20 +1,13 @@
 import { expect, test } from '@playwright/test';
-import {
-  resolveTeamPiAllocation,
-  validateArtDefaultTotals,
-} from '../../src/domain/categories/rules';
+import { validateArtDefaultTotals } from '../../src/domain/categories/rules';
 import { SAMPLE_CATEGORY_CATALOG } from '../../src/domain/categories/sample-catalog';
 import { bounds, overlaps } from '../support/visual-helpers';
 
 for (const width of [1440, 1024, 768]) {
-  test(`Categories & Allocation geometry at ${width}px`, async ({
-    page,
-  }, info) => {
+  test(`Work categories geometry at ${width}px`, async ({ page }, info) => {
     test.setTimeout(90_000);
     // Keep the shared visual database empty for the shell tests.
     const trainId = 'visual-art';
-    const teamId = 'visual-team';
-    const piId = 'visual-pi';
     const recordStatus = 'active' as const;
     const fixture = SAMPLE_CATEGORY_CATALOG.map((category, index) => ({
       ...category,
@@ -25,8 +18,6 @@ for (const width of [1440, 1024, 768]) {
     }));
     for (const [path, json] of [
       ['trains', [{ id: trainId, name: 'Payments ART', recordStatus }]],
-      ['teams', [{ id: teamId, name: 'Palawan', recordStatus }]],
-      ['pis', [{ id: piId, name: 'PI-2027.1', recordStatus }]],
     ] as const) {
       await page.route(
         (url) => url.pathname === `/api/organization/${path}`,
@@ -68,47 +59,13 @@ for (const width of [1440, 1024, 768]) {
       categories = fixture;
       return route.fulfill({ status: 201, json: catalogResponse() });
     });
-    await page.route(
-      (url) => url.pathname === '/api/categories/allocations',
-      (route) =>
-        route.fulfill({
-          json: resolveTeamPiAllocation({
-            trainId,
-            teamId,
-            piId,
-            teamRecordStatus: recordStatus,
-            piRecordStatus: recordStatus,
-            piEndDate: '2027-03-12',
-            today: '2026-11-24',
-            activeDevCategories: categories.filter(
-              (
-                category,
-              ): category is Extract<
-                (typeof fixture)[number],
-                { kind: 'development' }
-              > => category.kind === 'development',
-            ),
-            overridesByCategoryId: new Map(),
-          }),
-        }),
-    );
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/organization');
-    const tabs = page.getByRole('tablist', { name: 'Organization sections' });
-    const target = tabs.getByRole('tab', { name: 'Categories & Allocation' });
-    await expect(tabs.getByRole('tab')).toHaveCount(4);
-    await tabs.getByRole('tab', { name: 'ARTs & PI Cadence' }).focus();
-    await page.keyboard.press('End');
-    await expect(target).toBeFocused();
-    await page.keyboard.press('ArrowLeft');
-    await expect(tabs.getByRole('tab', { name: 'Locations' })).toBeFocused();
-    await page.keyboard.press('ArrowRight');
-    await expect(target).toHaveAttribute('aria-selected', 'true');
-    await page.keyboard.press('Home');
+    await page.goto('/settings/art/work-categories');
+    const nav = page.getByRole('navigation', { name: 'Settings sections' });
     await expect(
-      tabs.getByRole('tab', { name: 'ARTs & PI Cadence' }),
-    ).toBeFocused();
-    await page.keyboard.press('End');
+      nav.getByRole('link', { name: 'Work categories' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(nav.locator('[aria-disabled="true"]')).toHaveCount(5);
     await page.getByLabel('ART', { exact: true }).selectOption(trainId);
     const catalog = page.getByRole('region', { name: 'ART Work Categories' });
     if (width === 1440) {
@@ -136,17 +93,11 @@ for (const width of [1440, 1024, 768]) {
       fullPage: true,
     });
     await page.getByRole('button', { name: 'Apply sample catalog' }).click();
-    const teamPanel = page.getByRole('region', { name: 'Team PI Allocation' });
-    await expect(teamPanel.getByRole('table')).toBeVisible();
-    await expect(teamPanel.getByText('100% ✓', { exact: true })).toBeVisible();
-    expect(overlaps(await bounds(catalog), await bounds(teamPanel))).toBe(
-      false,
-    );
-    const tableFits = await teamPanel.getByRole('table').evaluate((table) => {
-      const box = table.getBoundingClientRect();
-      return box.left >= 0 && box.right <= document.documentElement.clientWidth;
-    });
-    expect(tableFits).toBe(true);
+    await expect(catalog.getByText('100% ✓', { exact: true })).toBeVisible();
+    expect(overlaps(await bounds(nav), await bounds(catalog))).toBe(false);
+    await expect(
+      catalog.getByRole('group', { name: 'Training' }),
+    ).toBeVisible();
     const header = page.getByRole('banner');
     await expect(header.getByTestId('today-widget')).toHaveCount(0);
     await expect(
@@ -156,7 +107,7 @@ for (const width of [1440, 1024, 768]) {
     await profile.click();
     await expect(
       page.getByRole('menuitem', { name: 'Settings' }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    ).toHaveAttribute('aria-current', 'page');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(
@@ -177,5 +128,26 @@ for (const width of [1440, 1024, 768]) {
       path: info.outputPath('categories-populated.png'),
       fullPage: true,
     });
+    await catalog.getByRole('button', { name: 'Add Category' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add Category' });
+    const palette = dialog.getByRole('group', { name: 'Colour' });
+    await expect(palette.getByRole('button')).toHaveCount(10);
+    await palette.getByRole('button', { name: 'Sky blue' }).click();
+    await expect(
+      palette.getByRole('button', { name: 'Sky blue' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(palette.getByRole('button', { name: 'Sky blue' })).toHaveCSS(
+      'width',
+      '28px',
+    );
+    await expect(palette.locator('input').last()).toHaveAttribute(
+      'type',
+      'color',
+    );
+    await dialog.screenshot({ path: info.outputPath('category-colours.png') });
+    const custom = palette.getByLabel('Custom colour');
+    await custom.fill('#bf3535');
+    await expect(custom.locator('..')).toHaveAttribute('data-selected', 'true');
+    await expect(palette.getByRole('button', { pressed: true })).toHaveCount(0);
   });
 }

@@ -10,22 +10,38 @@ import {
 const expect = baseExpect.configure({ timeout: 15_000 });
 test.use({ actionTimeout: 15_000 });
 
-const labels = {
-  cadence: 'ARTs & PI Cadence',
-  teams: 'Teams & Members',
-  locations: 'Locations',
+const destinations = {
+  cadence: '/settings/organization/iterations',
+  teams: '/settings/organization/arts-and-teams',
+  locations: '/settings/organization/locations-and-holidays',
 };
-const categoriesTab = 'Categories & Allocation';
 const section = (page: Page, name: string) =>
   page.getByRole('region', { name, exact: true });
-const tab = (page: Page, name: string) =>
-  page.getByRole('tab', { name, exact: true });
 const action = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true });
 const group = (scope: Page | Locator, name: string) =>
   scope.getByRole('group', { name, exact: true });
 const profile = (page: Page) =>
   page.getByRole('button', { name: 'Account menu' });
+
+async function newOrganizationRecord(scope: Locator, name: string) {
+  await scope.locator('summary').filter({ hasText: '+ New' }).click();
+  await action(scope, name).click();
+}
+
+async function chooseTeam(scope: Locator, team: string) {
+  await action(scope, 'Collapse all').click();
+  await group(scope, team)
+    .getByRole('button', { name: new RegExp('^' + team) })
+    .click();
+}
+
+async function runRecordAction(scope: Locator, name: string) {
+  await scope.locator('summary').click();
+  await action(scope, name).click();
+  if (name === 'Archive' || name === 'Reactivate')
+    await action(scope.page().getByRole('dialog'), name).click();
+}
 
 async function fillForm(
   page: Page,
@@ -74,6 +90,8 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   const paymentsArt = `Payments ART ${suffix}`;
   const spareArt = `Z Spare ART ${suffix}`;
   const mistakeArt = `Z Mistake ${suffix}`;
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
   const external: string[] = [];
   page.on('request', (request) => {
     if (
@@ -86,13 +104,15 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   await page.goto('/');
   await profile(page).click();
   await expect(
-    page.getByRole('menuitem', { name: 'Settings' }),
+    page.getByRole('menuitem', { name: /Preferences/ }),
   ).toHaveAttribute('aria-disabled', 'true');
-  await page.getByRole('menuitem', { name: 'Organization' }).click();
-  await expect(page).toHaveURL(/\/organization$/);
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(destinations.teams);
   await expect(
-    page.getByRole('heading', { name: 'Organization', exact: true }),
+    page.getByRole('heading', { name: 'Settings', exact: true }),
   ).toBeVisible();
+  await page.goto('/organization');
+  await expect(page).toHaveURL(destinations.teams);
   await expect(page.getByTestId('today-widget')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Context' })).toHaveCount(
     0,
@@ -111,10 +131,8 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   await page.keyboard.press('Escape');
   await expect(action(page, 'Search')).toBeFocused();
 
-  await tab(page, labels.cadence).press('End');
-  await expect(tab(page, categoriesTab)).toBeFocused();
-  await tab(page, categoriesTab).press('ArrowLeft');
-  await expect(tab(page, labels.locations)).toBeFocused();
+  await page.goto('/calendar/holidays');
+  await expect(page).toHaveURL(destinations.locations);
   const locations = section(page, 'Locations');
   const registry = page.getByRole('region', { name: 'Location registry' });
   await expect(registry.getByRole('cell').first()).toHaveText('PH');
@@ -122,7 +140,7 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
     registry.getByRole('cell', { name: 'UTC+8', exact: true }).first(),
   ).toBeVisible();
   const singapore = registry.getByRole('row', { name: /SG Singapore/ });
-  await action(singapore, 'View holidays').click();
+  await runRecordAction(singapore, 'View holidays');
   await pick(page, 'Holiday year', '2027');
   const holidays = section(page, 'Singapore holidays');
   await expect(
@@ -139,10 +157,10 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
     'Time zone': 'Asia/Tokyo',
     'Calendar source': 'Public holidays, JP',
   });
-  await action(
+  await runRecordAction(
     registry.getByRole('row', { name: new RegExp(`${officeCode} Japan`) }),
     'Edit',
-  ).click();
+  );
   await expect(
     page
       .getByRole('form', { name: 'Edit Location' })
@@ -150,63 +168,65 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   ).not.toBeEditable();
   await save(page, 'Edit Location', { 'Location name': 'Tokyo Office' });
   await page.reload();
-  await tab(page, labels.locations).click();
+  await page.goto(destinations.locations);
   const tokyo = registry.getByRole('row', {
     name: new RegExp(`${officeCode} Tokyo Office`),
   });
   await expect(tokyo).toBeVisible();
-  await action(tokyo, 'Archive').click();
+  await runRecordAction(tokyo, 'Archive');
   await expect(tokyo).toHaveCount(0);
   await page.getByLabel('Show archived Locations').check();
   await expect(tokyo).toContainText('Archived');
 
-  await tab(page, labels.cadence).click();
-  const arts = section(page, 'ARTs');
-  const pis = section(page, 'Program increments');
+  await page.goto(destinations.teams);
+  const arts = section(page, 'ARTs and teams');
+  const pis = section(page, 'Iterations');
   const iterations = section(page, 'Iterations');
-  await action(arts, 'Add ART').click();
+  await newOrganizationRecord(arts, 'ART');
   await save(page, 'Add ART', { Name: draftArt });
   await pick(arts, 'ART', draftArt);
-  await action(group(arts, draftArt), 'Edit').click();
+  await runRecordAction(group(arts, draftArt), 'Edit');
   await save(page, 'Edit ART', { Name: paymentsArt });
   await page.reload();
   await pick(arts, 'ART', paymentsArt);
   await expect(group(arts, paymentsArt)).toBeVisible();
-  await action(arts, 'Add ART').click();
+  await newOrganizationRecord(arts, 'ART');
   await save(page, 'Add ART', { Name: spareArt });
-  await action(arts, 'Add ART').click();
+  await newOrganizationRecord(arts, 'ART');
   await save(page, 'Add ART', { Name: mistakeArt });
   await pick(arts, 'ART', mistakeArt);
-  await action(group(arts, mistakeArt), 'Delete').click();
-  await action(group(arts, mistakeArt), 'Confirm delete').click();
+  await runRecordAction(group(arts, mistakeArt), 'Delete');
+  await action(page.getByRole('dialog'), 'Confirm delete').click();
   await expect(arts.getByRole('option', { name: mistakeArt })).toHaveCount(0);
   await pick(arts, 'ART', paymentsArt);
 
+  await page.goto(destinations.cadence);
+  await pick(page, 'ART', paymentsArt);
   const dates = { 'Start date': '2027-01-01', 'End date': '2027-01-29' };
-  await action(pis, 'Add PI').click();
+  await action(pis, 'PI').click();
   await save(page, 'Add PI', { Name: 'PI-2027', ...dates });
-  await action(group(pis, 'PI-2027'), 'Edit').click();
+  await runRecordAction(group(pis, 'PI-2027'), 'Edit');
   await save(page, 'Edit PI', { Name: 'PI-2027.1' });
   await page.reload();
-  await pick(arts, 'ART', paymentsArt);
-  await expect(group(pis, 'PI-2027.1')).toContainText('Planning');
-  await action(pis, 'Add PI').click();
+  await pick(page, 'ART', paymentsArt);
+  await expect(group(pis, 'PI-2027.1')).toBeVisible();
+  await action(pis, 'PI').click();
   const clash = await fillForm(page, 'Add PI', { Name: 'Overlap', ...dates });
   await expect(clash.getByRole('alert')).toContainText(/overlap/i);
   await action(clash, 'Cancel').click();
-  await action(pis, 'Add PI').click();
+  await action(pis, 'PI').click();
   await save(page, 'Add PI', {
     Name: 'PI-2027.2',
     'Start date': '2027-02-01',
     'End date': '2027-02-26',
   });
-  await pick(arts, 'ART', spareArt);
-  await action(pis, 'Add PI').click();
+  await pick(page, 'ART', spareArt);
+  await action(pis, 'PI').click();
   await save(page, 'Add PI', { Name: 'Same dates', ...dates });
   await expect(group(pis, 'Same dates')).toBeVisible();
-  await pick(arts, 'ART', paymentsArt);
+  await pick(page, 'ART', paymentsArt);
 
-  await action(iterations, 'Add Iteration').click();
+  await runRecordAction(group(pis, 'PI-2027.1'), 'New Sprint');
   const sprint = await fillForm(page, 'Add Iteration', {
     Name: 'Weekend',
     'Start date': '2027-01-02',
@@ -219,14 +239,12 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   await action(sprint, 'Suggest YYWW').click();
   await expect(sprint.getByLabel('Name', { exact: true })).toHaveValue('2702');
   await action(sprint, 'Save').click();
-  await action(group(iterations, '2702'), 'Edit').click();
+  await runRecordAction(group(iterations, '2702'), 'Edit');
   await save(page, 'Edit Iteration', { Name: 'Sprint 5' });
   await page.reload();
-  await pick(arts, 'ART', paymentsArt);
-  await expect(group(iterations, 'Sprint 5')).toContainText(
-    '2027-01-04 – 2027-01-15',
-  );
-  await action(iterations, 'Add Iteration').click();
+  await pick(page, 'ART', paymentsArt);
+  await expect(group(iterations, 'Sprint 5')).toContainText('Jan 4, 2027');
+  await runRecordAction(group(pis, 'PI-2027.1'), 'New Sprint');
   const invalid = await fillForm(page, 'Add Iteration', {
     Name: 'IP',
     'Iteration kind': 'IP',
@@ -239,28 +257,37 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   await fillForm(page, 'Add Iteration', { 'Start date': '2027-01-18' });
   await expect(invalid).toHaveCount(0);
   await expect(group(iterations, 'IP')).toBeVisible();
+  await action(iterations, 'Expand all').click();
+  await expect(
+    page.getByRole('region', { name: 'Sprints in PI-2027.1' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Sprints in PI-2027.2' }),
+  ).toBeVisible();
+  await action(iterations, 'Collapse all').click();
+  await expect(
+    page.getByRole('region', { name: 'Sprints in PI-2027.1' }),
+  ).toHaveCount(0);
 
-  const teams = section(page, 'Teams');
-  await tab(page, labels.teams).click();
-  await pick(teams, 'ART', paymentsArt);
-  const members = section(page, 'Members');
-  await action(teams, 'Add Team').click();
+  const teams = section(page, 'ARTs and teams');
+  await page.goto(destinations.teams);
+  await pick(page, 'ART', paymentsArt);
+  const members = page.getByRole('region', { name: /^Members of / });
+  await newOrganizationRecord(teams, 'Team');
   await save(page, 'Add Team', { Name: 'Lead Team' });
-  await action(group(teams, 'Lead Team'), 'Edit').click();
+  await runRecordAction(group(teams, 'Lead Team'), 'Edit');
   await save(page, 'Edit Team', {
     Name: 'Palawan',
     'Sprint offset': '−1 working day · lead',
   });
   await page.reload();
-  await tab(page, labels.teams).click();
-  await pick(teams, 'ART', paymentsArt);
-  await expect(group(teams, 'Palawan')).toContainText(
-    '8.0 h/day · -1 working-day offset',
-  );
-  await action(teams, 'Add Team').click();
+  await page.goto(destinations.teams);
+  await pick(page, 'ART', paymentsArt);
+  await expect(group(teams, 'Palawan')).toContainText('Starts 1 day earlier');
+  await newOrganizationRecord(teams, 'Team');
   await save(page, 'Add Team', { Name: 'Z Cebu' });
-  await expect(teams.getByRole('option', { name: 'Z Cebu' })).toBeAttached();
-  await action(members, 'Add Member').click();
+  await expect(group(teams, 'Z Cebu')).toBeVisible();
+  await runRecordAction(group(teams, 'Palawan'), 'Add Member');
   const addMember = page.getByRole('form', { name: 'Add Member' });
   await expect(
     addMember.getByRole('option', { name: `${officeCode} · Tokyo Office` }),
@@ -271,42 +298,45 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
     Role: 'PO',
     Location: 'PH · Philippines',
   });
-  await action(group(members, 'Jane Lee'), 'Edit').click();
+  await runRecordAction(group(members, 'Jane Lee'), 'Edit');
   await save(page, 'Edit Member', { 'Full name': 'Jane Lee Edited' });
   await page.reload();
-  await tab(page, labels.teams).click();
-  await pick(teams, 'ART', paymentsArt);
+  await page.goto(destinations.teams);
+  await pick(page, 'ART', paymentsArt);
   const jane = group(members, 'Jane Lee Edited');
   await expect(jane).toContainText('Excluded from dev capacity');
-  await action(jane, 'Move').click();
+  await runRecordAction(jane, 'Move');
   await save(page, 'Move Member', {
     'Destination Team': `Z Cebu · ${paymentsArt}`,
     'Effective date': '2099-12-01',
   });
   await expect(jane).toContainText('Pending move to Z Cebu');
-  await action(jane, 'Cancel pending move').click();
+  await runRecordAction(jane, 'Cancel pending move');
   await expect(jane).not.toContainText('Pending move');
-  await action(jane, 'Move').click();
+  await runRecordAction(jane, 'Move');
   await save(page, 'Move Member', {
     'Destination Team': `Z Cebu · ${paymentsArt}`,
   });
   await expect(jane).toHaveCount(0);
-  await pick(teams, 'Team', 'Z Cebu');
+  await chooseTeam(teams, 'Z Cebu');
   await expect(jane).toBeVisible();
-  await action(jane, 'Move').click();
+  await runRecordAction(jane, 'Move');
   await save(page, 'Move Member', {
     'Destination Team': `Palawan · ${paymentsArt}`,
   });
-  await pick(teams, 'Team', 'Palawan');
+  await chooseTeam(teams, 'Palawan');
   await expect(jane).toBeVisible();
 
   const memberUrl = new URL('/api/organization/members', page.url()).href;
-  const teamId = await teams.getByLabel('Team', { exact: true }).inputValue();
+  const rosterId = await group(teams, 'Palawan')
+    .getByRole('button', { name: /^Palawan/ })
+    .getAttribute('aria-controls');
+  const teamId = rosterId!.replace('roster-', '');
   const officeRows = (await (
     await page.request.get('/api/organization/locations')
   ).json()) as { code: string; id: string }[];
   const sgId = officeRows.find((location) => location.code === 'SG')!.id;
-  await action(members, 'Add Member').click();
+  await runRecordAction(group(teams, 'Palawan'), 'Add Member');
   await save(page, 'Add Member', {
     'Full name': 'Scrum Lead',
     Initials: 'SL',
@@ -329,32 +359,38 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
     ).toBe(201);
   }
   await page.reload();
-  await tab(page, labels.teams).click();
-  await pick(teams, 'ART', paymentsArt);
-  await expect(members.getByRole('group')).toHaveCount(14);
+  await page.goto(destinations.teams);
+  await pick(page, 'ART', paymentsArt);
+  await expect(members.locator('[role="group"]')).toHaveCount(14);
+  await action(teams, 'Expand all').click();
+  await expect(
+    page.getByRole('region', { name: 'Members of Z Cebu' }),
+  ).toBeVisible();
+  await chooseTeam(teams, 'Palawan');
   await expect(group(members, 'Scrum Lead')).toContainText(
     'Excluded from dev capacity',
   );
-  await action(group(teams, 'Palawan'), 'Delete').click();
-  await action(group(teams, 'Palawan'), 'Confirm delete').click();
-  await expect(group(teams, 'Palawan').getByRole('alert')).toContainText(
+  await runRecordAction(group(teams, 'Palawan'), 'Delete');
+  await action(page.getByRole('dialog'), 'Confirm delete').click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
     /assignments/i,
   );
-  await action(group(teams, 'Palawan'), 'Archive').click();
-  await expect(teams.getByRole('option', { name: 'Palawan' })).toHaveCount(0);
-  await page.getByLabel('Show archived Teams').check();
-  await pick(teams, 'Team', 'Palawan');
+  await action(page.getByRole('dialog'), 'Cancel').click();
+  await runRecordAction(group(teams, 'Palawan'), 'Archive');
+  await expect(group(teams, 'Palawan')).toHaveCount(0);
+  await teams.getByLabel('Show archived', { exact: true }).check();
+  await chooseTeam(teams, 'Palawan');
   await expect(jane).toBeVisible();
-  await action(group(teams, 'Palawan'), 'Reactivate').click();
-  await expect(group(teams, 'Palawan')).toContainText('Active');
+  await runRecordAction(group(teams, 'Palawan'), 'Reactivate');
+  await expect(group(teams, 'Palawan')).not.toContainText('Archived');
 
-  await tab(page, labels.locations).click();
+  await page.goto(destinations.locations);
   await page.getByLabel('Show archived Locations').check();
-  await action(tokyo, 'Reactivate').click();
+  await runRecordAction(tokyo, 'Reactivate');
   await page.getByLabel('Show archived Locations').uncheck();
   await expect(tokyo).toBeVisible();
-  await tab(page, labels.cadence).click();
-  await pick(arts, 'ART', paymentsArt);
+  await page.goto(destinations.cadence);
+  await pick(page, 'ART', paymentsArt);
   await pick(iterations, 'Team schedule preview', 'Palawan');
   await expect(group(iterations, 'Sprint 5')).toContainText(
     'Team: 2027-01-01 – 2027-01-14',
@@ -365,13 +401,13 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
 
   for (const width of [1440, 1024, 768]) {
     await page.setViewportSize({ width, height: 1000 });
-    for (const [name, label] of Object.entries(labels)) {
-      await tab(page, label).click();
+    for (const [name, path] of Object.entries(destinations)) {
+      await page.goto(path);
       if (name === 'cadence') {
-        await pick(arts, 'ART', paymentsArt);
+        await pick(page, 'ART', paymentsArt);
         await expect(group(iterations, 'Sprint 5')).toBeVisible();
       } else if (name === 'teams') {
-        await pick(teams, 'ART', paymentsArt);
+        await pick(page, 'ART', paymentsArt);
         await expect(jane).toBeVisible();
       } else {
         await expect(tokyo).toBeVisible();
@@ -385,11 +421,14 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(width);
     }
-    expect(
-      await registry.evaluate(
-        (element) => element.scrollWidth <= element.clientWidth,
-      ),
-    ).toBe(width !== 768);
+    await expect(registry).toHaveCSS('overflow-x', 'auto');
+    if (width === 1440) {
+      expect(
+        await registry.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ),
+      ).toBe(true);
+    }
     await expect(
       registry.getByRole('columnheader', { name: 'Last refreshed' }),
     ).toHaveCSS('white-space', 'nowrap');
@@ -437,9 +476,10 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   await profile(page).click();
   const account = page.getByRole('menu', { name: 'Account' });
   await expect(account).toContainText(`Palawan · ${paymentsArt}`);
-  await account.getByRole('menuitem', { name: 'Organization' }).click();
-  await expect(page).toHaveURL(/\/organization$/);
+  await account.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(destinations.teams);
   await profile(page).click();
   await expect(account).toContainText(`Palawan · ${paymentsArt}`);
   expect(external).toEqual([]);
+  expect(pageErrors).toEqual([]);
 });

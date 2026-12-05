@@ -227,7 +227,11 @@ function EventEditor({
             min="15"
             max="1440"
             step="15"
-            defaultValue={row?.durationMinutes ?? 15}
+            key={String(daily)}
+            defaultValue={
+              row?.durationMinutes ??
+              (daily ? view.team.dailyStandupMinutes || 15 : 15)
+            }
             required
           />
         </label>
@@ -333,7 +337,11 @@ export function CalendarTables({
           label="Holidays in this sprint"
           headers={['Date', 'Holiday', 'Loc.', 'Dev days']}
           columnWidths={[88, undefined, 54, 64]}
-          action={<Link href="/calendar/holidays">Manage holidays ›</Link>}
+          action={
+            <Link href="/settings/organization/locations-and-holidays">
+              Manage holidays ›
+            </Link>
+          }
         >
           {sprintHolidays.length ? (
             sprintHolidays.map((row) => (

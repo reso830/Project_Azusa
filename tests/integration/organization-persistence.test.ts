@@ -204,7 +204,12 @@ it('resolves dated moves, corrections and equivalent cancellation paths', async 
     { teamId: a.id, effectiveDate: future },
     options,
   );
-  await expect(org.deleteTeam(db, b.id)).rejects.toMatchObject({ status: 409 });
+  await expect(
+    org.deleteTeam(db, b.id, { confirm: true }),
+  ).rejects.toMatchObject({
+    status: 409,
+    code: 'CONFLICT',
+  });
   await org.deleteMember(db, member.id);
   expect(await history()).toEqual([]);
   await org.deleteTeam(db, b.id);
@@ -283,7 +288,9 @@ it('enforces canonical cadence and derives Team schedules and context', async ()
   await expect(
     cadence.updatePi(db, pi.id, { startDate: '2027-01-05' }),
   ).rejects.toMatchObject({ status: 409 });
-  await expect(cadence.deletePi(db, pi.id)).rejects.toMatchObject({
+  await expect(
+    cadence.deletePi(db, pi.id, { confirm: true }),
+  ).rejects.toMatchObject({
     status: 409,
   });
   const edited = await cadence.updateIteration(db, first.id, {

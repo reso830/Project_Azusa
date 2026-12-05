@@ -166,16 +166,12 @@ test('Geometry keeps calendar context, grids, Key and tables within the page', a
       }
 
       await page.getByRole('link', { name: /Manage holidays/ }).click();
-      await expect(page).toHaveURL(/\/calendar\/holidays/);
-      const train = page.getByRole('combobox', { name: 'Train' });
+      await expect(page).toHaveURL(
+        '/settings/organization/locations-and-holidays',
+      );
+      const train = page.getByRole('combobox', { name: 'ART', exact: true });
       await expect(train).toHaveValue(holidayMonth.trainId);
-      await expect(
-        page.getByText(`2 in use across ${calendar.train}`),
-      ).toBeVisible();
       await insideViewport(train, width);
-      const locations = page.getByRole('table', {
-        name: 'Read-only locations',
-      });
       const annualGrid = page.getByRole('table', {
         name: `${holidayMonth.year} holiday calendar`,
       });
@@ -197,20 +193,12 @@ test('Geometry keeps calendar context, grids, Key and tables within the page', a
         );
         expect(tagBox.y).toBeGreaterThan(monthBox.y + 18);
       }
-      await expect(
-        locations.getByText('Philippines', { exact: true }),
-      ).toBeVisible();
-      await expect(
-        locations.getByText('Singapore', { exact: true }),
-      ).toBeVisible();
-      await expect(locations.getByRole('button')).toHaveCount(0);
-      await expect(locations.getByRole('textbox')).toHaveCount(0);
       await expect(annualGrid.getByRole('rowheader')).toHaveCount(12);
       await expect(
         annualGrid.getByRole('columnheader', { name: 'Philippines' }),
       ).toBeVisible();
       const locationsBox = await insideViewport(
-        page.getByRole('region', { name: 'Locations table' }),
+        page.getByRole('region', { name: 'Location registry' }),
         width,
       );
       const annualBox = await insideViewport(

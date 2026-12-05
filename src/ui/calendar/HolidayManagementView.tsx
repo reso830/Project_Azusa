@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { getAnnualHolidays } from '@/application/calendar/holiday-management-service';
 import { defaultLocations } from '@/domain/organization/default-locations';
@@ -335,8 +336,11 @@ function AnnualGrid({
         </div>
       ) : (
         <p className={styles.holidayEmpty}>
-          Assign a location to a Train member in Organization to manage its
-          holidays.
+          Assign a Location to an ART member in{' '}
+          <Link href="/settings/organization/arts-and-teams">
+            Settings → ARTs and teams
+          </Link>{' '}
+          to manage its holidays.
         </p>
       )}
     </section>
@@ -562,18 +566,25 @@ export function HolidayManagementView({
   trains,
   contextLoading,
   contextUnavailable,
+  embedded = false,
+  externalRevision = 0,
+  onMutated,
 }: {
   today: string;
   defaultTrainId?: string;
   trains: readonly Train[];
   contextLoading: boolean;
   contextUnavailable: boolean;
+  embedded?: boolean;
+  externalRevision?: number;
+  onMutated?: () => void;
 }) {
   const referenceYear = Number(today.slice(0, 4));
   const [pickedTrainId, setPickedTrainId] = useState<string>();
   const [year, setYear] = useState(referenceYear);
   const [result, setResult] = useState<LoadResult>();
-  const [revision, setRevision] = useState(0);
+  const [localRevision, setRevision] = useState(0);
+  const revision = localRevision + externalRevision;
   const [editor, setEditor] = useState<EditorState>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -654,6 +665,7 @@ export function HolidayManagementView({
     try {
       setMessage(await operation());
       setRevision((value) => value + 1);
+      onMutated?.();
       return true;
     } catch (cause) {
       setError((cause as Error).message);
@@ -733,10 +745,10 @@ export function HolidayManagementView({
   return (
     <div className={styles.holidayManagement}>
       <div className={styles.holidayToolbar}>
-        <h1>Locations and holidays</h1>
+        {!embedded && <h1>Locations and holidays</h1>}
         <div className={styles.holidayToolbarActions}>
           <label className={holidayStyles.trainSelector}>
-            <span>Train</span>
+            <span>ART</span>
             <select
               value={trainId ?? ''}
               disabled={!train || busy}
@@ -862,7 +874,7 @@ export function HolidayManagementView({
       )}
       {contextUnavailable && !train && (
         <p className={styles.holidayError} role="alert">
-          Could not load Trains.
+          Could not load ARTs.
         </p>
       )}
       {!data && !loadError && (train || contextLoading) && (
@@ -872,11 +884,13 @@ export function HolidayManagementView({
       )}
       {data && train && (
         <>
-          <LocationsOverview
-            locations={locations}
-            year={data.year}
-            trainName={train.name}
-          />
+          {!embedded && (
+            <LocationsOverview
+              locations={locations}
+              year={data.year}
+              trainName={train.name}
+            />
+          )}
           <AnnualGrid
             data={data}
             locations={locations}

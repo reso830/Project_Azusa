@@ -13,11 +13,9 @@ export const hourText = (value: number | null) =>
     ? '—'
     : new Intl.NumberFormat('en', { maximumFractionDigits: 2 }).format(value);
 export const sprintEquation =
-  'max(0, max(0, Days − Leaves − deductions) × FTE − Events) + Overtime = Dev';
+  'max(0, (Days − Leaves) × FTE − Overhead) + Planned OT = Dev';
 export const warningText = {
   over_deducted: 'Overhead deductions exceed available capacity',
-  events_exceed_day: 'Events exceed available capacity on a day',
-  events_exceed_sprint: 'Events exceed available Sprint capacity',
 } as const;
 
 function luminance(color: string) {
@@ -126,6 +124,14 @@ function markersFor(
     if (cancelled < 0) markers.push(marker);
     else markers.splice(cancelled, 0, marker);
   }
+  if (cell.actualOvertime) {
+    markers.push({
+      code: 'A+' + hourText(cell.actualOvertime.durationMinutes / 60),
+      kind: 'actual-overtime',
+      fill: '#e5e5e9',
+      ink: '#3f4148',
+    });
+  }
   return markers;
 }
 
@@ -191,7 +197,7 @@ export function CalendarGrid({
   }
   const catalog = new Map(view.absenceTypes.map((type) => [type.id, type]));
   const overheadTitle = (hours: number, clamped: boolean) =>
-    `${hours} h post-FTE overhead. ${clamped ? 'Capacity was clamped to zero before overtime. ' : ''}${sprintEquation}`;
+    `Sprint overhead (unscaled hours; deducted after FTE) · ${hours} h. ${clamped ? 'Capacity was clamped to zero before overtime. ' : ''}${sprintEquation}`;
   return (
     <div
       ref={scroll}
@@ -340,10 +346,12 @@ export function CalendarGrid({
                     `${cell.holiday.name}${cell.holiday.confirmed ? '' : ' (est.)'}`,
                   ...cell.absences.map(
                     (absence) =>
-                      `${absence.name} (${absence.status === 'cancelled' ? 'cancelled' : absence.planned ? 'planned' : 'unplanned'})`,
+                      `${absence.name} (${absence.status === 'cancelled' ? 'cancelled' : absence.planned ? 'planned' : 'unplanned'})${absence.note ? ': ' + absence.note : ''}`,
                   ),
                   cell.overtime &&
-                    `Overtime +${hourText(cell.overtime.durationMinutes / 60)} h`,
+                    `Planned overtime +${hourText(cell.overtime.durationMinutes / 60)} h`,
+                  cell.actualOvertime &&
+                    `Actual overtime +${hourText(cell.actualOvertime.durationMinutes / 60)} h`,
                   ...dayWarnings,
                 ].filter(Boolean);
                 const [primary, ...secondary] = markersFor(
@@ -463,13 +471,12 @@ export function CalendarGrid({
                   <td
                     className={styles.total}
                     title={overheadTitle(
-                      member.sprintOverheadPostFteHours,
-                      member.warnings.includes('over_deducted') ||
-                        member.warnings.includes('events_exceed_sprint'),
+                      member.sprintOverheadHours,
+                      member.warnings.includes('over_deducted'),
                     )}
-                    data-value={member.sprintOverheadPostFteHours}
+                    data-value={member.sprintOverheadHours}
                   >
-                    {totalHours(member.sprintOverheadPostFteHours)}
+                    {totalHours(member.sprintOverheadHours)}
                   </td>
                   <td
                     className={styles.total}
@@ -550,18 +557,14 @@ export function CalendarGrid({
               })}
               <td
                 className={styles.total}
-                title={overheadTitle(
-                  view.teamSprintOverheadPostFteHours,
-                  view.teamHasClampedMember,
-                )}
-                data-value={view.teamSprintOverheadPostFteHours}
+                data-value={view.teamSprintOverheadHours}
               >
-                {totalHours(view.teamSprintOverheadPostFteHours)}
+                {totalHours(view.teamSprintOverheadHours)}
               </td>
               <td
                 className={styles.total}
                 data-value={view.teamSprintDevHours}
-                title={view.teamSprintDevHours + ' hours'}
+                title="Team Dev h = Σ Member Dev h (clamped per Member before summing)"
               >
                 {totalHours(view.teamSprintDevHours)}
               </td>

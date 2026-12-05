@@ -34,6 +34,18 @@ const roles = [
   { value: 'maintenance_bugs', label: 'Bugs and Maintenance' },
   { value: 'standard', label: 'Standard' },
 ];
+const categoryColors = [
+  ['#2E8B57', 'Sea green'],
+  ['#C93A3A', 'Red'],
+  ['#E8890C', 'Orange'],
+  ['#7A4CC2', 'Purple'],
+  ['#3F4148', 'Charcoal'],
+  ['#2F62C8', 'Blue'],
+  ['#11806F', 'Teal'],
+  ['#B8407E', 'Magenta'],
+  ['#A39C93', 'Warm grey'],
+  ['#00B0F0', 'Sky blue'],
+] as const;
 type Kind = (typeof kinds)[number]['value'];
 type Category = RecordState & {
   kind: Kind;
@@ -184,6 +196,7 @@ function CategoryEditor({
   close: () => void;
 }) {
   const [kind, setKind] = useState<string>(category?.kind ?? 'development');
+  const [color, setColor] = useState(category?.color ?? '#2E8B57');
   const path = category ? `${resource}/${category.id}` : resource;
   return (
     <Editor
@@ -216,12 +229,37 @@ function CategoryEditor({
         value={category?.shortLabel}
         required
       />
-      <Field
-        label="Color"
-        name="color"
-        value={category?.color ?? '#2E8B57'}
-        required
-      />
+      <fieldset className={styles.colorChoices}>
+        <legend>Colour</legend>
+        <input type="hidden" name="color" value={color} />
+        {categoryColors.map(([swatch, name]) => (
+          <button
+            key={swatch}
+            type="button"
+            aria-label={name}
+            title={name}
+            aria-pressed={swatch.toUpperCase() === color.toUpperCase()}
+            style={{ backgroundColor: swatch }}
+            onClick={() => setColor(swatch)}
+          />
+        ))}
+        <label
+          className={styles.customColour}
+          data-selected={
+            !categoryColors.some(
+              ([swatch]) => swatch.toUpperCase() === color.toUpperCase(),
+            )
+          }
+        >
+          <span aria-hidden="true">+</span>
+          <input
+            type="color"
+            aria-label="Custom colour"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
+          />
+        </label>
+      </fieldset>
       <Picker
         label="Kind"
         name="kind"
@@ -477,7 +515,6 @@ function ArtWorkCategories({
                           resource={resource}
                           writes={writes}
                           edit={() => open(row)}
-                          allowDelete={!row.isReferenced}
                         />
                       </div>
                     )}
@@ -762,9 +799,11 @@ function TeamPiAllocation({
 function ArtAllocation({
   train,
   writes,
+  catalogOnly,
 }: {
   train: RecordState;
   writes: Writes;
+  catalogOnly: boolean;
 }) {
   const [archived, setArchived] = useState(false);
   const catalog = useResult<Catalog>(
@@ -780,12 +819,15 @@ function ArtAllocation({
         setArchived={setArchived}
         writes={writes}
       />
-      <TeamPiAllocation train={train} writes={writes} />
+      {!catalogOnly && <TeamPiAllocation train={train} writes={writes} />}
     </>
   );
 }
 
-export function CategoriesAndAllocationPanel({ onMutated }: PanelProps) {
+export function CategoriesAndAllocationPanel({
+  onMutated,
+  catalogOnly = false,
+}: PanelProps & { catalogOnly?: boolean }) {
   const [trainId, setTrain] = useState('');
   const trains = useRows<RecordState>('trains?includeArchived=true', 0);
   const writes = useWrites(onMutated);
@@ -807,12 +849,19 @@ export function CategoriesAndAllocationPanel({ onMutated }: PanelProps) {
           data={trains}
           empty={
             !train
-              ? 'Create an ART in ARTs & PI Cadence to configure categories.'
+              ? 'Create an ART in ARTs and teams to configure categories.'
               : undefined
           }
         />
       </div>
-      {train && <ArtAllocation key={train.id} train={train} writes={writes} />}
+      {train && (
+        <ArtAllocation
+          key={train.id}
+          train={train}
+          writes={writes}
+          catalogOnly={catalogOnly}
+        />
+      )}
     </div>
   );
 }

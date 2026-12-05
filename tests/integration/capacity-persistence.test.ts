@@ -7,6 +7,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
+  acknowledgeGeneralWorkReview,
   bulkApplyOverheadDeductions,
   clearTeamPiVelocityOverride,
   getTeamPiCapacity,
@@ -14,6 +15,7 @@ import {
   updateTeamCapacitySettings,
   upsertOverheadDeduction,
 } from '../../src/application/capacity/capacity-service';
+import { updateTeamDefaults } from '../../src/application/settings/team-defaults-service';
 import {
   deleteCategory,
   listCategories,
@@ -40,6 +42,7 @@ import {
   overheadDeductions,
   pis,
   teamCategoryAllocations,
+  teamPiCapacityReviews,
   teams,
   trains,
 } from '../../src/persistence/schema';
@@ -174,12 +177,12 @@ it('reads the canonical Palawan PI from real organization and allocation records
   const { teamId, piId, id } = await seedGolden();
   const result = await getTeamPiCapacity(db, { teamId, piId }, today);
   expect(result.kpi).toMatchObject({
-    piDevDaysRaw: 291.25,
-    piForecastSpDisplay: 268,
+    piDevDaysRaw: 287.5,
+    piForecastSpDisplay: 264,
     plannedSp: null,
   });
   expect(result.allocation.rows.map((row) => row.piBudgetSpDisplay)).toEqual([
-    149, 40, 38, 21, 20,
+    147, 40, 37, 20, 20,
   ]);
   expect(result.iterations[0]?.overheadByCategory).toContainEqual({
     categoryId: id('gw'),
@@ -194,6 +197,7 @@ it('reads the canonical Palawan PI from real organization and allocation records
 
 it('updates Team settings while stored deductions remain fixed in hours', async () => {
   const { teamId, piId, id } = await seedGolden();
+  const pair = { teamId, piId };
   const deductionsBefore = await db
     .select()
     .from(overheadDeductions)
@@ -217,17 +221,56 @@ it('updates Team settings while stored deductions remain fixed in hours', async 
     },
   });
   expect(
+    (await db.select().from(teams).where(eq(teams.id, teamId)))[0],
+  ).toMatchObject({
+    updatedBy: 'local:capacity-test',
+  });
+  const overheadDefault = {
+    categoryId: id('training'),
+    fixedHoursValue: 4.25,
+    percentValue: 12,
+  };
+  await updateTeamDefaults(db, {
+    teamId,
+    overheadDefaults: [overheadDefault],
+    velocityRollingWindow: 6,
+  });
+  await updateTeamDefaults(db, { teamId, deductionMode: 'fixed_hours' });
+  await updateTeamDefaults(db, { teamId, deductionMode: 'percent' });
+  expect(
     await db
       .select()
       .from(overheadDeductions)
       .orderBy(asc(overheadDeductions.id)),
   ).toEqual(deductionsBefore);
-  expect(
-    (await db.select().from(teams).where(eq(teams.id, teamId)))[0],
-  ).toMatchObject({
-    updatedBy: 'local:capacity-test',
-  });
   const recalculated = await getTeamPiCapacity(db, { teamId, piId }, today);
+  expect(recalculated.team.velocityRollingWindow).toBe(6);
+  expect(recalculated.overheadDefaults).toContainEqual(
+    expect.objectContaining(overheadDefault),
+  );
+  expect(recalculated.needsGeneralWorkReview).toBe(false);
+  await expect(acknowledgeGeneralWorkReview(db, pair)).resolves.toEqual({
+    ...pair,
+    acknowledged: false,
+    dismissedAt: null,
+  });
+  expect(await db.$count(teamPiCapacityReviews)).toBe(0);
+  await db
+    .insert(teamPiCapacityReviews)
+    .values({ ...pair, reviewKind: 'post_fte_general_work' });
+  expect(
+    (await getTeamPiCapacity(db, pair, today)).needsGeneralWorkReview,
+  ).toBe(true);
+  const acknowledged = await acknowledgeGeneralWorkReview(db, pair);
+  expect(acknowledged).toEqual({
+    ...pair,
+    acknowledged: true,
+    dismissedAt: expect.any(String),
+  });
+  expect(await acknowledgeGeneralWorkReview(db, pair)).toEqual(acknowledged);
+  expect(
+    (await getTeamPiCapacity(db, pair, today)).needsGeneralWorkReview,
+  ).toBe(false);
   const sprint = recalculated.iterations[0]!;
   expect(sprint.overheadByCategory).toEqual(
     expect.arrayContaining([
@@ -235,8 +278,8 @@ it('updates Team settings while stored deductions remain fixed in hours', async 
       { categoryId: id('training'), hours: 32, daysRaw: 32 / 7.5 },
     ]),
   );
-  expect(sprint.teamDevDaysRaw).toBeCloseTo(60);
-  expect(sprint.forecastSpDisplay).toBe(55);
+  expect(sprint.teamDevDaysRaw).toBeCloseTo(59.2);
+  expect(sprint.forecastSpDisplay).toBe(54);
   for (const seedNormalizedVelocity of [0, null]) {
     await updateTeamCapacitySettings(db, { teamId, seedNormalizedVelocity });
     const view = await getTeamPiCapacity(db, { teamId, piId }, today);
@@ -268,16 +311,16 @@ it('prorates bulk deductions across Team transfers and clears only submitted PI-
       {
         teamId: targetTeam,
         piId,
-        mode: 'fixed_days',
+        mode: 'fixed_hours',
         entries: [{ categoryId, value }],
       },
       today,
     );
-  await expect(bulk(teamId, 1)).resolves.toMatchObject({
+  await expect(bulk(teamId, 8)).resolves.toMatchObject({
     appliedCount: 36,
     clearedCount: 0,
   });
-  await expect(bulk(otherTeamId, 1)).resolves.toMatchObject({
+  await expect(bulk(otherTeamId, 8)).resolves.toMatchObject({
     appliedCount: 1,
     clearedCount: 0,
   });
@@ -355,7 +398,7 @@ it('prorates bulk deductions across Team transfers and clears only submitted PI-
       }),
     ).rejects.toThrow('Sprint-adjusted deductions cannot be edited');
   }
-  await expect(bulk(teamId, 2)).resolves.toMatchObject({
+  await expect(bulk(teamId, 16)).resolves.toMatchObject({
     appliedCount: 35,
     clearedCount: 0,
   });
@@ -593,8 +636,8 @@ it('isolates velocity overrides by Team and PI and guards archived planning cont
         db,
         {
           ...pair,
-          mode: 'fixed_days',
-          entries: [{ categoryId: id('gw'), value: 1 }],
+          mode: 'fixed_hours',
+          entries: [{ categoryId: id('gw'), value: 8 }],
         },
         today,
       ),
@@ -702,15 +745,21 @@ it('keeps archived Members in past capacity, rejects ineligible writes, and guar
 
   await setTeamPiVelocityOverride(db, { teamId, piId, velocity: 1 });
   for (const [remove, message] of [
-    [() => deleteTeam(db, teamId), 'This Team has overhead deductions.'],
+    [
+      () => deleteTeam(db, teamId, { confirm: true }),
+      'This Team has overhead deductions.',
+    ],
     [() => deleteMember(db, memberId), 'This Member has overhead deductions.'],
     [
       () => deleteIteration(db, id('2702')),
       'This Iteration has overhead deductions.',
     ],
-    [() => deletePi(db, piId), 'This PI has Team velocity overrides.'],
     [
-      () => deleteCategory(db, id('gw')),
+      () => deletePi(db, piId, { confirm: true }),
+      'This PI has Team velocity overrides.',
+    ],
+    [
+      () => deleteCategory(db, id('gw'), { confirm: true }),
       'A category with overhead deductions cannot be deleted.',
     ],
     [

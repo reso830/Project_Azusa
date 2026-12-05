@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -16,6 +17,26 @@ export type RecordState = {
   name: string;
   recordStatus: 'active' | 'archived';
 };
+
+type DeletionDetails = {
+  affectedPiAllocations: {
+    teamId: string;
+    teamName: string;
+    piId: string;
+    piName: string;
+    overridePct: number;
+  }[];
+  affectedTeamDefaults: { teamId: string; teamName: string; kind: string }[];
+};
+
+class ConfirmationRequired extends Error {
+  constructor(
+    message: string,
+    readonly impact: DeletionDetails,
+  ) {
+    super(message);
+  }
+}
 
 export async function api<T>(
   path: string,
@@ -38,6 +59,8 @@ export async function api<T>(
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     const error = payload?.error;
+    if (error?.code === 'CONFIRMATION_REQUIRED' && error.details?.[0])
+      throw new ConfirmationRequired(error.message, error.details[0]);
     const details = (error?.details ?? []) as { message?: string }[];
     const fieldMessages = details.flatMap(({ message }) =>
       message ? [message] : [],
@@ -87,7 +110,11 @@ export function useRows<T>(path: string | null, revision: number) {
 export function useWrites(onMutated: PanelProps['onMutated']) {
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ message: string; target?: string }>();
+  const [error, setError] = useState<{
+    message: string;
+    target?: string;
+    impact?: DeletionDetails;
+  }>();
   async function write(
     path: string,
     method: string,
@@ -104,6 +131,8 @@ export function useWrites(onMutated: PanelProps['onMutated']) {
     } catch (cause) {
       setError({
         target,
+        impact:
+          cause instanceof ConfirmationRequired ? cause.impact : undefined,
         message:
           cause instanceof Error
             ? cause.message
@@ -115,6 +144,8 @@ export function useWrites(onMutated: PanelProps['onMutated']) {
     }
   }
   return {
+    impactFor: (target: string) =>
+      error?.target === target ? error.impact : undefined,
     revision,
     busy,
     write,
@@ -131,7 +162,7 @@ export function RowsState({
   empty,
 }: {
   data: { loading: boolean; error?: string; retry: () => void };
-  empty?: string;
+  empty?: ReactNode;
 }) {
   if (data.loading)
     return (
@@ -281,6 +312,40 @@ export function Field({
   );
 }
 
+function MutationDialog({
+  title,
+  busy,
+  close,
+  children,
+}: {
+  title: string;
+  busy: boolean;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.dialog}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) close();
+      }}
+    >
+      <h3 id={titleId}>{title}</h3>
+      {children}
+    </dialog>
+  );
+}
+
 export function Editor({
   title,
   busy,
@@ -296,27 +361,27 @@ export function Editor({
   close: () => void;
   children: ReactNode;
 }) {
-  const titleId = useId();
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (await submit(new FormData(event.currentTarget))) close();
   }
   return (
-    <form className={styles.editor} aria-labelledby={titleId} onSubmit={save}>
-      <h3 id={titleId}>{title}</h3>
-      <fieldset disabled={busy}>
-        <div className={styles.fields}>{children}</div>
-        <WriteError error={error} />
-        <div className={styles.actions}>
-          <button type="submit" className={styles.primary}>
-            {busy ? 'Saving…' : 'Save'}
-          </button>
-          <button type="button" onClick={close}>
-            Cancel
-          </button>
-        </div>
-      </fieldset>
-    </form>
+    <MutationDialog title={title} busy={busy} close={close}>
+      <form className={styles.editor} aria-label={title} onSubmit={save}>
+        <fieldset disabled={busy}>
+          <div className={styles.fields}>{children}</div>
+          <WriteError error={error} />
+          <div className={styles.actions}>
+            <button type="button" onClick={close}>
+              Cancel
+            </button>
+            <button type="submit" className={styles.primary}>
+              {busy ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </MutationDialog>
   );
 }
 
@@ -327,6 +392,7 @@ export function RecordActions({
   edit,
   inspect,
   allowDelete = true,
+  extraActions = [],
 }: {
   record: RecordState | { id: string; name: string };
   resource: string;
@@ -334,66 +400,159 @@ export function RecordActions({
   edit: () => void;
   inspect?: () => void;
   allowDelete?: boolean;
+  extraActions?: readonly {
+    label: string;
+    onClick: () => void;
+    disabled?: boolean;
+  }[];
 }) {
   const archived =
     'recordStatus' in record && record.recordStatus === 'archived';
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const target = `${resource}/${record.id}`;
+  const [action, setAction] = useState<'delete' | 'status'>();
+  const menu = useRef<HTMLDetailsElement>(null);
+  const target = resource + '/' + record.id;
+  const impact = writes.impactFor(target);
+  const statusAction = archived ? 'Reactivate' : 'Archive';
+
+  function select(callback: () => void) {
+    if (menu.current) menu.current.open = false;
+    writes.clearError();
+    callback();
+  }
+
+  function close() {
+    writes.clearError();
+    setAction(undefined);
+  }
+  async function confirm() {
+    const ok =
+      action === 'delete'
+        ? await writes.write(
+            impact ? target + '?confirm=true' : target,
+            'DELETE',
+            undefined,
+            target,
+          )
+        : await writes.write(
+            target,
+            'PATCH',
+            { recordStatus: archived ? 'active' : 'archived' },
+            target,
+          );
+    if (ok) close();
+  }
+
   return (
     <div className={styles.actions}>
-      {inspect && (
-        <button type="button" onClick={inspect}>
-          View holidays
-        </button>
-      )}
-      <button type="button" onClick={edit} disabled={writes.busy}>
-        Edit
-      </button>
-      {'recordStatus' in record && (
-        <button
-          type="button"
-          disabled={writes.busy}
-          onClick={() => {
-            void writes.write(
-              target,
-              'PATCH',
-              {
-                recordStatus: archived ? 'active' : 'archived',
-              },
-              target,
-            );
-          }}
-        >
-          {archived ? 'Reactivate' : 'Archive'}
-        </button>
-      )}
-      {allowDelete &&
-        (confirmDelete ? (
-          <>
+      <details ref={menu} className={styles.recordMenu}>
+        <summary aria-label={`Actions for ${record.name}`}>⋯</summary>
+        <div className={styles.recordMenuItems}>
+          {extraActions.map(({ label, onClick, disabled }) => (
+            <button
+              key={label}
+              type="button"
+              disabled={disabled || writes.busy}
+              onClick={() => select(onClick)}
+            >
+              {label}
+            </button>
+          ))}
+          {inspect && (
+            <button type="button" onClick={() => select(inspect)}>
+              View holidays
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => select(edit)}
+            disabled={writes.busy}
+          >
+            Edit
+          </button>
+          {'recordStatus' in record && (
             <button
               type="button"
               disabled={writes.busy}
-              onClick={async () => {
-                if (await writes.write(target, 'DELETE', undefined, target))
-                  setConfirmDelete(false);
-              }}
+              onClick={() => select(() => setAction('status'))}
             >
-              Confirm delete
+              {statusAction}
             </button>
-            <button type="button" onClick={() => setConfirmDelete(false)}>
-              Cancel delete
+          )}
+          {allowDelete && (
+            <button
+              type="button"
+              disabled={writes.busy}
+              onClick={() => select(() => setAction('delete'))}
+            >
+              Delete
             </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            disabled={writes.busy}
-            onClick={() => setConfirmDelete(true)}
-          >
-            Delete
-          </button>
-        ))}
-      <WriteError error={writes.errorFor(target)} />
+          )}
+        </div>
+      </details>
+      {action ? (
+        <MutationDialog
+          title={`${action === 'delete' ? 'Delete' : statusAction} ${record.name}`}
+          busy={writes.busy}
+          close={close}
+        >
+          {impact ? (
+            <div className={styles.confirmImpact}>
+              <p>{writes.errorFor(target)}</p>
+              {impact.affectedPiAllocations.length > 0 && (
+                <>
+                  <h4>Affected PI allocations</h4>
+                  <ul>
+                    {impact.affectedPiAllocations.map((row, index) => (
+                      <li key={`${row.teamId}:${row.piId}:${index}`}>
+                        {row.teamName} · {row.piName} · {row.overridePct}%
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {impact.affectedTeamDefaults.length > 0 && (
+                <>
+                  <h4>Affected Team defaults</h4>
+                  <ul>
+                    {impact.affectedTeamDefaults.map((row) => (
+                      <li key={`${row.teamId}:${row.kind}`}>
+                        {row.teamName} ·{' '}
+                        {row.kind === 'allocation'
+                          ? 'Team allocation defaults'
+                          : 'Overhead deduction defaults'}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {resource === '/api/categories' && (
+                <p>Remaining PIs may need rebalancing to 100%.</p>
+              )}
+            </div>
+          ) : (
+            <WriteError error={writes.errorFor(target)} />
+          )}
+          <div className={styles.actions}>
+            <button type="button" onClick={close} disabled={writes.busy}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={() => void confirm()}
+              disabled={writes.busy}
+            >
+              {action === 'delete'
+                ? impact
+                  ? 'Delete and discard configuration'
+                  : 'Confirm delete'
+                : statusAction}
+            </button>
+          </div>
+        </MutationDialog>
+      ) : (
+        <WriteError error={writes.errorFor(target)} />
+      )}
     </div>
   );
 }

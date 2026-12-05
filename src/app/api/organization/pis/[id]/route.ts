@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { updatePi, deletePi } from '@/application/organization/cadence-service';
 import { UpdatePiSchema } from '@/domain/organization/schemas';
 import {
@@ -6,7 +7,7 @@ import {
   readId,
   type OrganizationRouteContext,
   readBody,
-  requireNoQuery,
+  readQuery,
 } from '../../http';
 
 export function PATCH(request: Request, context: OrganizationRouteContext) {
@@ -20,7 +21,12 @@ export function PATCH(request: Request, context: OrganizationRouteContext) {
 export function DELETE(request: Request, context: OrganizationRouteContext) {
   return organizationResponse(async () => {
     const id = await readId(context);
-    requireNoQuery(request);
-    return deletePi(await organizationDb(), id);
+    const { confirm } = readQuery(
+      request,
+      z.strictObject({ confirm: z.literal('true').optional() }),
+    );
+    return deletePi(await organizationDb(), id, {
+      confirm: confirm === 'true',
+    });
   });
 }

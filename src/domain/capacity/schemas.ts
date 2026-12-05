@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const id = z.uuidv4();
 const velocity = z.number().min(0).max(1000);
-const deductionMode = z.enum(['fixed_days', 'percent']);
+const deductionMode = z.enum(['fixed_hours', 'percent']);
 
 export const CapacityViewQuerySchema = z.strictObject({ teamId: id, piId: id });
 export const DeleteTeamPiVelocityOverrideQuerySchema = CapacityViewQuerySchema;
@@ -33,7 +33,7 @@ export const BulkApplyOverheadDeductionsSchema = CapacityViewQuerySchema.extend(
       .min(1),
   },
 ).superRefine(({ mode, entries }, ctx) => {
-  const max = mode === 'fixed_days' ? 31 : 100;
+  const max = mode === 'fixed_hours' ? 744 : 100;
   const seen = new Set<string>();
   for (const [index, { categoryId, value }] of entries.entries()) {
     if (seen.has(categoryId)) {
@@ -44,6 +44,13 @@ export const BulkApplyOverheadDeductionsSchema = CapacityViewQuerySchema.extend(
       });
     }
     seen.add(categoryId);
+    if (mode === 'fixed_hours' && (value * 4) % 1 !== 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['entries', index, 'value'],
+        message: 'Use 0.25-hour increments.',
+      });
+    }
     if (value > max) {
       ctx.addIssue({
         code: 'custom',

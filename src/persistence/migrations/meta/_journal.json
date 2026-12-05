@@ -36,6 +36,13 @@
       "when": 1795888867501,
       "tag": "0004_team_calendar_availability",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796322739018,
+      "tag": "0005_settings_m0_alignment",
+      "breakpoints": true
     }
   ]
 }

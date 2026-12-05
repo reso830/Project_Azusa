@@ -10,6 +10,8 @@ import {
   members,
   memberTeamAssignments,
   pis,
+  plannedOvertime,
+  teamPiCapacityReviews,
   teams,
   trains,
 } from '../../src/persistence/schema';
@@ -27,6 +29,16 @@ export const capacityBrowserIds = {
   otherTeam: uuid(7),
   otherPi: uuid(8),
   archivedTeam: uuid(9),
+};
+
+export const historicalCapacity = {
+  trainId: uuid(90),
+  teamId: uuid(91),
+  piId: uuid(92),
+  iterationId: uuid(93),
+  memberId: uuid(94),
+  overtimeId: uuid(95),
+  date: '2025-02-04',
 };
 
 // Calendar writes have no public HTTP surface; this runs on the isolated
@@ -156,6 +168,59 @@ export async function seedCapacityBrowserFixture(db: PgliteDatabase) {
         absenceTypeId: typeIds.get('BT')!,
       },
     ]);
+    const history = historicalCapacity;
+    const startDate = '2025-02-03';
+    const endDate = '2025-02-14';
+    await tx.insert(trains).values({
+      id: history.trainId,
+      name: 'Historical capacity ART',
+      recordStatus: 'archived',
+    });
+    await tx.insert(teams).values({
+      id: history.teamId,
+      trainId: history.trainId,
+      name: 'Historical capacity Team',
+    });
+    await tx.insert(pis).values({
+      id: history.piId,
+      trainId: history.trainId,
+      name: 'Historical capacity PI',
+      startDate,
+      endDate,
+    });
+    await tx.insert(iterations).values({
+      id: history.iterationId,
+      piId: history.piId,
+      name: 'Historical Sprint',
+      kind: 'development',
+      startDate,
+      endDate,
+    });
+    await tx.insert(members).values({
+      id: history.memberId,
+      locationId: locationIds.get('PH')!,
+      fullName: 'Historical Member',
+      initials: 'HM',
+      role: 'Team member',
+    });
+    await tx.insert(memberTeamAssignments).values({
+      memberId: history.memberId,
+      teamId: history.teamId,
+      startDate,
+    });
+    // The live API cannot create a past planned row or a legacy short duration.
+    await tx.insert(plannedOvertime).values({
+      id: history.overtimeId,
+      memberId: history.memberId,
+      date: history.date,
+      kind: 'planned',
+      durationMinutes: 45,
+    });
+    await tx.insert(teamPiCapacityReviews).values({
+      teamId: history.teamId,
+      piId: history.piId,
+      reviewKind: 'post_fte_general_work',
+    });
   });
 }
 
@@ -173,15 +238,19 @@ export async function setCapacityFixtureActive(
 
 export async function prepareCapacityCatalog(request: APIRequestContext) {
   const { art, team, pi } = capacityBrowserIds;
-  const sample = await request.post('/api/categories/sample', {
-    data: { trainId: art },
-  });
-  if (!sample.ok()) throw new Error(await sample.text());
+  let catalog = await request.get('/api/categories?trainId=' + art);
+  if (!catalog.ok()) throw new Error(await catalog.text());
+  if ((await catalog.json()).totalCategoryCount === 0) {
+    catalog = await request.post('/api/categories/sample', {
+      data: { trainId: art },
+    });
+    if (!catalog.ok()) throw new Error(await catalog.text());
+  }
   const {
     categories,
   }: {
     categories: { id: string; kind: string; name: string; sortOrder: number }[];
-  } = await sample.json();
+  } = await catalog.json();
   const development = categories
     .filter((category) => category.kind === 'development')
     .sort((a, b) => a.sortOrder - b.sortOrder);

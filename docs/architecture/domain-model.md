@@ -26,8 +26,8 @@
 | Location / Holiday    | Country/subdivision, IANA zone, calendar source; dated holiday portion/source/confirmation with library seed and company/manual overrides. Member location controls local holidays.                                                                        |
 | Absence / AbsenceType | Member/date/portion/type/planned/active-or-cancelled, `affects_capacity`, optional note. The catalog governs capacity impact. Legacy `extra_hours` is unused. Reserved leave still uses a placeholder date that can later move. |
 | SprintCeremony        | Team/Sprint, name, and clock-time duration. A Sprint has at most one recurring Daily stand-up. Other ceremonies have a date. Assigned Members attend.                                                                                                   |
-| Meeting               | Team/date/name/duration with whole-Team or named attendees; deduct only each attendee's time that day.                                                                                                                                                     |
-| PlannedOvertime | One record per Member and date. Stores integer minutes in 15-minute steps. It contributes after FTE and deductions when the date is in the assigned Sprint calendar window. |
+| Meeting               | Team/date/name/duration with whole-Team or named attendees. Attendance stays visible without reducing development capacity.                                                                                                                                                     |
+| Overtime | Stored in `planned_overtime`, unique by Member, date and kind. Edit by ID and preserve kind. Planned overtime contributes after the Sprint clamp. Actual overtime is a past-date record with zero capacity effect. |
 | Milestone             | Team/date/name and `scope=team`. Milestones have zero capacity effect and take precedence over ceremony tint. ART milestones belong to a later feature.                                                                    |
 
 ## Capacity and work allocation
@@ -35,10 +35,11 @@
 | Concept                       | Rule                                                                                                                                                                                                                           |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Category                      | ART-owned name, short label, color, kind, and order. Development categories carry a semantic role and an integer default percentage. Overhead categories have neither. Archiving excludes a category from active totals and preserves its references. |
-| TeamCategoryAllocation        | Explicit integer percentage override for an ART's development category, Team, and PI. An absent override inherits the live ART default. Saved effective development splits must total 100%. F012 owns immutable commitment snapshots. |
-| OverheadDeduction             | Fixed quarter-hour increments of deducted time scoped to Member, Team, Sprint, and overhead category. F004 writes `pi_plan`. Sprint Planning owns `sprint_adjusted`. Deduct once before FTE. |
+| TeamCategoryDefault | A Team's development-category percentage override. Missing defaults inherit the current ART value. The explicit effective split is copied when a PI is created, and when a Team is created for its active non-closed PIs. |
+| TeamCategoryAllocation | Explicit percentage per Team, PI, and development category. Existing PIs do not live-inherit defaults. A category added after PI creation starts at 0%. Saving requires a 100% total, and reset explicitly copies current Team defaults. F012 owns immutable commitments. |
+| OverheadDeduction             | Fixed quarter-hour increments of deducted time scoped to Member, Team, Sprint, and overhead category. F004 writes `pi_plan`. Sprint Planning owns `sprint_adjusted`. Deduct once after FTE. |
 | TeamPiVelocityOverride        | Explicit normalized velocity for one Team and PI. A stored zero is valid. Clearing it allows the normal fallback chain. |
-| OverheadTicket                | Proposed F013 Team/Sprint/category activity record with title, Member, hours, optional date, and notes. F013 must revise the v0.6 ticket workflow to follow F004 R9. Overhead is a pre-FTE deduction and capacity flags over-deduction only when the plan exceeds availability. |
+| OverheadTicket                | Proposed F013 Team/Sprint/category activity record with title, Member, hours, optional date, and notes. F013 must revise the v0.6 ticket workflow to use F020's unscaled, post-FTE overhead deductions. Capacity flags planned overhead that exceeds post-FTE availability. |
 | UnplannedDeduction / activity | Member(s)/date/duration/category/note for actual Sprint overhead; no Project or Story parent.                                                                                                                                  |
 | Buffer                        | Team/Sprint/category/title/holder/SP/PI-planned SP. Reserves unknown work, counts toward planned load, remains outside commitment. Revisit at Sprint Planning; release unused SP at closure; never velocity credit.            |
 | BufferDraw                    | Buffer/work item/SP. Replaces reserved SP with traceable actual work so planned load stays flat; overdraw warns.                                                                                                               |
@@ -49,18 +50,17 @@ For each capacity-contributing Member `m` and Team Sprint `i`, Team-scheduled we
 
 ```text
 available_minutes(m,i) = assigned Team-scheduled working time after holidays and absences
-pre_fte_minutes(m,i) = max(0, available_minutes(m,i) - overhead_minutes(m,i))
-post_fte_minutes(m,i) = pre_fte_minutes(m,i) * fte_factor(m)
-dev_minutes_raw(m,i) = max(0, post_fte_minutes(m,i) - effective_event_minutes(m,i)) + overtime_minutes(m,i)
+post_fte_minutes(m,i) = available_minutes(m,i) * fte_factor(m)
+dev_minutes_raw(m,i) = max(0, post_fte_minutes(m,i) - overhead_minutes(m,i)) + planned_overtime_minutes(m,i)
 dev_days_raw(m,i) = dev_minutes_raw(m,i) / workday_minutes
 team_dev_days_raw(i) = sum(dev_days_raw(m,i)) for eligible Members
 velocity(i) = Sprint override ?? Team/PI override ?? rolling normalized velocity ?? Team seed
 forecast_sp_display(i) = round(team_dev_days_raw(i) * velocity(i))
 ```
 
-Effective event minutes sum applicable ceremony and attended meeting minutes on assigned working dates, capped at each date's available minutes after FTE scaling. A full-day holiday or absence leaves no daily capacity for event deductions. The Sprint result clamps after event deductions and then adds overtime for eligible assigned dates, including weekends in the calendar window. The calendar reconciles pre-FTE overhead as a separate Sprint-level column expressed after FTE scaling. See [ADR 0005](decisions/0005-team-calendar-and-availability.md).
+Ceremonies and meetings remain visible as events. Daily development cells show post-FTE availability plus planned overtime, including eligible assigned weekend overtime. Sprint overhead is displayed separately in unscaled hours. The upgrade to migration `0005` accepts the resulting recalculation and records review notices for affected Team/PI pairs. See [ADR 0005](decisions/0005-team-calendar-and-availability.md).
 
-The rolling velocity uses the **ratio of sums** of completed development SP to actual development days over up to four completed Sprints, including IP. F004 exposes the Team/PI override and Team seed. F013 and F015 own Sprint overrides and completed-history inputs respectively. PI forecasts sum displayed Sprint SP, and whole-SP category budgets use largest-remainder allocation per Sprint. Team deduction mode supports prorated fixed days or one-off percent of available time. Both persist fixed pre-FTE hours. See [ADR 0004](decisions/0004-capacity-engine-and-planner.md).
+Rolling velocity divides summed completed development SP by summed actual development days over the Team's configured window (default four Sprints), including IP. Use the Team seed until the window fills when a seed is set. PI forecasts sum displayed Sprint SP, and whole-SP category budgets use largest-remainder allocation per Sprint. Team Settings stores one `fixed_hours` or `percent` deduction mode and separate per-category values for each mode. Percent bulk deductions use post-FTE availability. See [ADR 0004](decisions/0004-capacity-engine-and-planner.md).
 
 Future planned SP includes committed and Stretch slice SP and buffer SP. Load divides planned SP by the applicable displayed forecast or budget. The on-target range is 85–115%.
 

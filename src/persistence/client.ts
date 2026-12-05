@@ -107,7 +107,7 @@ export async function getDbContext(
       }
       stage = 'backup';
       const startupBackup = await createStartupSnapshotIfNeeded(
-        { dbDir, backupDir },
+        { dbDir, backupDir, migrationsFolder: folder },
         checkLock,
       );
       checkLock();

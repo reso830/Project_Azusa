@@ -34,7 +34,7 @@ export type ResolvedCategoryAllocation = Omit<
   artDefaultPct: number;
   overridePct: number | null;
   effectivePct: number;
-  source: 'inherit' | 'override';
+  source: 'inherit' | 'override' | 'unallocated_in_pi';
 };
 
 export type TeamPiAllocationView = {
@@ -50,6 +50,8 @@ export type TeamPiAllocationView = {
   effectiveTotalPct: number;
   isValid: boolean;
   hasDriftWarning: boolean;
+  isConfigured?: boolean;
+  hasDrift?: boolean;
 };
 
 const REQUIRED_TOTAL = 100;
@@ -88,6 +90,7 @@ export function resolveTeamPiAllocation({
   today,
   activeDevCategories,
   overridesByCategoryId,
+  explicitSnapshot = false,
 }: {
   trainId: string;
   teamId: string;
@@ -98,6 +101,7 @@ export function resolveTeamPiAllocation({
   today: string;
   activeDevCategories: readonly DevelopmentAllocation[];
   overridesByCategoryId: ReadonlyMap<string, number | null>;
+  explicitSnapshot?: boolean;
 }): TeamPiAllocationView {
   const items = [...activeDevCategories]
     .sort((left, right) => left.sortOrder - right.sortOrder)
@@ -120,9 +124,14 @@ export function resolveTeamPiAllocation({
           semanticRole,
           sortOrder,
           artDefaultPct: defaultPct,
-          overridePct,
-          effectivePct: overridePct ?? defaultPct,
-          source: overridePct === null ? 'inherit' : 'override',
+          overridePct: explicitSnapshot ? (overridePct ?? 0) : overridePct,
+          effectivePct: overridePct ?? (explicitSnapshot ? 0 : defaultPct),
+          source:
+            overridePct !== null
+              ? 'override'
+              : explicitSnapshot
+                ? 'unallocated_in_pi'
+                : 'inherit',
         };
       },
     );
@@ -147,6 +156,10 @@ export function resolveTeamPiAllocation({
     artDefaultTotalPct,
     effectiveTotalPct,
     isValid,
+    ...(explicitSnapshot && {
+      isConfigured: overridesByCategoryId.size > 0,
+      hasDrift: !isValid,
+    }),
     hasDriftWarning:
       teamRecordStatus === 'active' &&
       piRecordStatus === 'active' &&

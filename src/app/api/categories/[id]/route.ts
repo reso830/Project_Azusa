@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   deleteCategory,
   updateCategory,
@@ -8,7 +9,7 @@ import {
   organizationResponse,
   readBody,
   readId,
-  requireNoQuery,
+  readQuery,
   type OrganizationRouteContext,
 } from '../../organization/http';
 
@@ -23,7 +24,12 @@ export function PATCH(request: Request, context: OrganizationRouteContext) {
 export function DELETE(request: Request, context: OrganizationRouteContext) {
   return organizationResponse(async () => {
     const id = await readId(context);
-    requireNoQuery(request);
-    return deleteCategory(await organizationDb(), id);
+    const { confirm } = readQuery(
+      request,
+      z.strictObject({ confirm: z.literal('true').optional() }),
+    );
+    return deleteCategory(await organizationDb(), id, {
+      confirm: confirm === 'true',
+    });
   });
 }

@@ -6,12 +6,12 @@ import type { TeamIterationSchedule } from '../organization/cadence';
 import type { HolidaySuppressionKeys } from '../organization/holidays';
 import type { MemberRole } from '../organization/roles';
 
-export type DeductionMode = 'fixed_days' | 'percent';
+export type DeductionMode = 'fixed_hours' | 'percent';
 export type OverheadDeductionSource = 'pi_plan' | 'sprint_adjusted';
 export type VelocitySource =
   | 'sprint_override'
   | 'pi_override'
-  | 'rolling_4_sprint'
+  | 'rolling_window'
   | 'rolling_partial'
   | 'manual_seed'
   | 'unset';
@@ -52,6 +52,8 @@ type Team = {
   sprintOffsetWorkdays: TeamIterationSchedule['offsetWorkdays'];
   deductionMode: DeductionMode;
   seedNormalizedVelocity: number | null;
+  velocityRollingWindow?: number;
+  dailyStandupMinutes?: number;
 };
 type Pi = {
   id: string;
@@ -170,6 +172,7 @@ type CalendarOvertime = {
   memberId: string;
   date: string;
   durationMinutes: number;
+  kind?: 'planned' | 'actual';
 };
 
 type CapacityCommitment = {
@@ -177,8 +180,7 @@ type CapacityCommitment = {
   byIteration: ReadonlyMap<string, ReadonlyMap<string, number>>;
 };
 
-export type CapacityWarning =
-  'over_deducted' | 'events_exceed_day' | 'events_exceed_sprint';
+export type CapacityWarning = 'over_deducted';
 
 export type MemberIterationAvailability = {
   scheduledWeekdays: number;
@@ -201,7 +203,7 @@ export type MemberIterationBreakdown = MemberIterationAvailability & {
   exclusionReason: 'role' | 'archived' | 'unassigned' | null;
   overheadMinutes: number;
   overheadDaysRaw: number;
-  preFteMinutes: number;
+  postFteAvailableMinutes: number;
   devDaysRaw: number;
   devMinutes: number;
   devHours: number;
@@ -210,7 +212,6 @@ export type MemberIterationBreakdown = MemberIterationAvailability & {
   calendarEventDaysRaw: number;
   overtimeMinutes: number;
   overtimeDaysRaw: number;
-  hasEventsWarning: boolean;
   warnings: CapacityWarning[];
   overheadDeductions: (Pick<
     OverheadDeduction,
@@ -255,6 +256,15 @@ export type CategoryBudgetRow = ResolvedCategoryAllocation & {
   })[];
 };
 export type TeamPiCapacityView = {
+  needsGeneralWorkReview?: boolean;
+  overheadDefaults?: {
+    categoryId: string;
+    categoryName: string;
+    shortLabel: string;
+    color: string;
+    fixedHoursValue: number | null;
+    percentValue: number | null;
+  }[];
   team: Team;
   pi: Pi;
   readOnly: boolean;

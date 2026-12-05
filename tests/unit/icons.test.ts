@@ -3,10 +3,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { kumikoIcons } from '../../src/ui/icons/kumiko-icons';
 import { KumikoIcon } from '../../src/ui/icons/KumikoIcon';
-it('preserves all 42 icons and their common SVG geometry', () => {
-  expect(Object.keys(kumikoIcons)).toHaveLength(42);
+it('preserves all 47 icons and their common SVG geometry', () => {
+  expect(Object.keys(kumikoIcons)).toHaveLength(47);
   expect(Object.keys(kumikoIcons).sort()).toEqual(
-    'team-board,art-board,pi-brief,capacity,iteration,dashboard,settings,search,add,filter,export,present,refresh,warning,dependency,delivery-flow,calendar,location,clock,members,risk,objective,velocity,asanoha,chevron,expand,backlog,sprint-plan,info,lock,copy-link,more,edit,close,check,close-item,flag-missed,flag-aging,flag-blocked,commit-committed,commit-stretch,commit-buffer'
+    'team-board,art-board,pi-brief,capacity,backlog,sprint-plan,iteration,dashboard,settings,search,add,filter,export,present,refresh,chevron,expand,copy-link,more,edit,close-item,check,close,arrow-right,drag,legend,dependency,dependency-external,delivery-flow,objective,risk,warning,velocity,calendar,info,lock,unlock,flag-missed,flag-aging,flag-blocked,commit-committed,commit-stretch,commit-buffer,location,clock,members,asanoha'
       .split(',')
       .sort(),
   );
@@ -23,9 +23,7 @@ it('preserves all 42 icons and their common SVG geometry', () => {
     ])
       expect(svg).toContain(attribute);
   }
-  expect(kumikoIcons['delivery-flow']).toContain(
-    'stroke="var(--kumiko-surface, #FFFFFF)"',
-  );
+  expect(kumikoIcons['delivery-flow']).toContain('stroke="#FFFFFF"');
   expect(kumikoIcons['commit-buffer']).toContain('stroke-dasharray');
   for (const name of [
     'warning',
@@ -41,7 +39,7 @@ it('preserves all 42 icons and their common SVG geometry', () => {
 
 it('preserves the semantic glyph fills and contrast strokes', () => {
   const attributes = {
-    warning: ['fill="#E07F24"', 'fill="#1A1B22"'],
+    warning: ['fill="#C2600E"', 'fill="#FFFFFF"'],
     'flag-missed': ['fill="#D9443A"', 'fill="#FFFFFF"', 'stroke="#FFFFFF"'],
     'flag-aging': ['fill="#E39A1B"', 'stroke="#1A1B22"'],
     'flag-blocked': ['fill="#D9443A"', 'fill="#FFFFFF"'],

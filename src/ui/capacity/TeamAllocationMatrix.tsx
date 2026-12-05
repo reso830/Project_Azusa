@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CapacityMutation } from './CapacityPlannerWorkspace';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { TeamPiCapacityView } from '../../domain/capacity/types';
 import {
@@ -79,12 +80,29 @@ export function capacityTableWidth(
 export function TeamAllocationMatrix({
   view,
   expanded,
+  busy,
+  mutate,
 }: {
   view: TeamPiCapacityView;
   expanded?: string;
+  busy: boolean;
+  mutate: CapacityMutation;
 }) {
   const columns = capacityColumns(view);
   const { allocation, overheadCategories } = view;
+  const [draft, setDraft] = useState<Record<string, string>>();
+  const query = { teamId: view.team.id, piId: view.pi.id };
+  const values = allocation.rows.map(({ categoryId, effectivePct }) => ({
+    categoryId,
+    value: draft?.[categoryId] ?? String(effectivePct),
+  }));
+  const total = values.reduce((sum, { value }) => sum + Number(value), 0);
+  const valid =
+    total === 100 &&
+    values.every(
+      ({ value }) => /^\d{1,3}$/.test(value) && Number(value) <= 100,
+    );
+  const editable = !view.readOnly && allocation.rows.length > 0;
   const minWidth = capacityTableWidth(
     columns.length,
     expanded,
@@ -101,13 +119,95 @@ export function TeamAllocationMatrix({
     <section aria-labelledby="capacity-allocation">
       <div className={styles.sectionHeading}>
         <h2 id="capacity-allocation">Team allocation</h2>
+        {editable && !draft && (
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => setDraft({})}
+            disabled={busy}
+          >
+            Edit PI allocation
+          </button>
+        )}
       </div>
       {!allocation.isValid && (
         <p className={styles.warning} role="status">
           {allocation.artConfigStatus === 'not_configured'
             ? 'No development categories configured.'
-            : `Invalid allocation · Development categories total ${allocation.effectiveTotalPct}% (100% required).`}
+            : `${allocation.hasDriftWarning ? 'Drift warning' : 'Invalid allocation'} · Development categories total ${allocation.effectiveTotalPct}% (100% required).`}
         </p>
+      )}
+      {editable && draft && (
+        <form
+          className={styles.allocationEditor}
+          aria-label="Edit PI allocation"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (!valid || busy) return;
+            const saved = await mutate('/api/categories/allocations', 'PUT', {
+              ...query,
+              overrides: values.map(({ categoryId, value }) => ({
+                categoryId,
+                overridePct: Number(value),
+              })),
+            });
+            if (saved) setDraft(undefined);
+          }}
+        >
+          {allocation.rows.map(({ categoryId, name, effectivePct }) => (
+            <label key={categoryId}>
+              {name}
+              <span>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="1"
+                  required
+                  value={draft[categoryId] ?? String(effectivePct)}
+                  onChange={(event) =>
+                    setDraft({ ...draft, [categoryId]: event.target.value })
+                  }
+                />{' '}
+                %
+              </span>
+            </label>
+          ))}
+          <p className={valid ? styles.valid : styles.warning} role="status">
+            {valid
+              ? 'Development total 100% ✓'
+              : `Development total ${total}% (100% required)`}
+          </p>
+          <div className={styles.allocationActions}>
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  await mutate(
+                    '/api/categories/allocations?' + new URLSearchParams(query),
+                    'DELETE',
+                  )
+                )
+                  setDraft(undefined);
+              }}
+            >
+              Reset to Team defaults
+            </button>
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={busy}
+              onClick={() => setDraft(undefined)}
+            >
+              Cancel
+            </button>
+            <button className={styles.primary} disabled={!valid || busy}>
+              Save PI allocation
+            </button>
+          </div>
+        </form>
       )}
       <div
         className={styles.scroll}
@@ -125,9 +225,9 @@ export function TeamAllocationMatrix({
               <th scope="col">
                 <Link
                   className={styles.tableAction}
-                  href="/organization"
-                  aria-label="Category · Manage categories in Organization"
-                  title="Manage categories in Organization"
+                  href="/settings/art/work-categories"
+                  aria-label="Category · Manage Work categories"
+                  title="Manage Work categories"
                 >
                   Category
                 </Link>
@@ -170,10 +270,9 @@ export function TeamAllocationMatrix({
                     <span>
                       {category.name}
                       <small>
-                        {category.source === 'inherit'
-                          ? 'Inherits train'
-                          : 'Train'}{' '}
-                        {category.artDefaultPct}%
+                        {category.source === 'unallocated_in_pi'
+                          ? 'Added after PI created'
+                          : `ART default ${category.artDefaultPct}%`}
                       </small>
                     </span>
                     <span

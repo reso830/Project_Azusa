@@ -93,7 +93,7 @@ it('backs up an existing cluster before pending migrations', async () => {
       backupDir: path.join(root, 'backups'),
       migrationsFolder: folder,
     });
-    expect(reopened.startupBackup.trigger).toBe('startup');
+    expect(reopened.startupBackup.trigger).toBe('auto');
     expect(
       (
         await reopened.client.query(
