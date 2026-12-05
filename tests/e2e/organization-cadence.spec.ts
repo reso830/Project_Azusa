@@ -90,6 +90,8 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   const paymentsArt = `Payments ART ${suffix}`;
   const spareArt = `Z Spare ART ${suffix}`;
   const mistakeArt = `Z Mistake ${suffix}`;
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
   const external: string[] = [];
   page.on('request', (request) => {
     if (
@@ -479,4 +481,5 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   await profile(page).click();
   await expect(account).toContainText(`Palawan · ${paymentsArt}`);
   expect(external).toEqual([]);
+  expect(pageErrors).toEqual([]);
 });

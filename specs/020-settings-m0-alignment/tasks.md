@@ -425,10 +425,26 @@
 
 **Purpose**: Walk every User Story's **Independent Test** (`US1`–`US7`) in a real browser against the built `0.6.0` to-be-merged application (ordered AFTER Release Prep).
 
-- [ ] **T037** `[US1]` Smoke test Profile Menu, About Dialog, Settings Shell & 47-Icon Kumiko Set (`/` and `/settings/*`, `1440px`/`1024px`/`768px`, zero console errors, zero external requests)
-- [ ] **T038** `[US2]` Smoke test Organization & Holiday Management Migration + `/organization` & `/calendar/holidays` redirects (CRUD + PI creation allocation copy + refresh/override/suppression)
-- [ ] **T039** `[US3]` Smoke test Work Categories v3 Refinements (`#00B0F0` Training, `8px` swatches, native custom picker, no hex row, no `workflow_id`)
-- [ ] **T040** `[US4]` Smoke test Planning & Capacity Settings, Single `deduction_mode`, Editable `/capacity` Allocations, Velocity Tile, Bulk-Apply Prefill, Ceremony Review Flag & Post-FTE Breakdown (`/settings/team/planning-and-capacity`, `/capacity`)
-- [ ] **T041** `[US5]` Smoke test Unified Day Entry Modal (multi-day Day off skipping weekends/holidays, atomic overlap rejection, single-day Edit `Cancel leave`/`Delete`, Planned vs. Actual overtime, edit past `planned` by ID, public note tooltips, `/calendar` & `/capacity`)
-- [ ] **T042** `[US6]` Smoke test Backup and Data Settings (`Healthy` & CLI commands, `createdAt` sort, no graphical restore, same-day restart skips duplicate automatic snapshot)
-- [ ] **T043** `[US7]` Record final verification summary in `specs/020-settings-m0-alignment/tasks.md` and present F020 for operator UAT acceptance (ticking `docs/feature-roadmap.md` ONLY after explicit operator UAT sign-off)
+- [x] **T037** `[US1]` Smoke test Profile Menu, About Dialog, Settings Shell & 47-Icon Kumiko Set (`/` and `/settings/*`, `1440px`/`1024px`/`768px`, zero console errors, zero external requests)
+- [x] **T038** `[US2]` Smoke test Organization & Holiday Management Migration + `/organization` & `/calendar/holidays` redirects (CRUD + PI creation allocation copy + refresh/override/suppression)
+- [x] **T039** `[US3]` Smoke test Work Categories v3 Refinements (`#00B0F0` Training, swatches with `8px` corners, native custom picker, no hex row, no `workflow_id`)
+- [x] **T040** `[US4]` Smoke test Planning & Capacity Settings, Single `deduction_mode`, Editable `/capacity` Allocations, Velocity Tile, Bulk-Apply Prefill, Ceremony Review Flag & Post-FTE Breakdown (`/settings/team/planning-and-capacity`, `/capacity`)
+- [x] **T041** `[US5]` Smoke test Unified Day Entry Modal (multi-day Day off skipping weekends/holidays, atomic overlap rejection, single-day Edit `Cancel leave`/`Delete`, Planned vs. Actual overtime, edit past `planned` by ID, public note tooltips, `/calendar` & `/capacity`)
+- [x] **T042** `[US6]` Smoke test Backup and Data Settings (`Healthy` & CLI commands, `createdAt` sort, no graphical restore, same-day restart skips duplicate automatic snapshot)
+- [x] **T043** `[US7]` Record final verification summary in `specs/020-settings-m0-alignment/tasks.md` and present F020 for operator UAT acceptance (ticking `docs/feature-roadmap.md` ONLY after explicit operator UAT sign-off)
+
+### Phase 08 verification summary
+
+The initial production walkthrough used Azusa 0.6.0 with a fresh database and a copy of the operator’s 0.5.x database. The upgrade preserved existing records, took a pre-migration snapshot, and applied the Training recolour. The walkthrough checked horizontal overflow and external requests at 1440, 1024, and 768px. Its nine findings were fixed in `ebae3c1`.
+
+The PR #10 recheck on 2026-12-06 built 0.6.0 from `ebae3c1` plus the holiday-year hydration fix. Chrome exercised the production build with an isolated database. The original walkthrough and the recheck provide the following evidence.
+
+- **T037 / US1 — passed.** Profile menu, live About data, full backup time and link on one line, Settings navigation and scope selectors, and all 47 icons with the three stroke tiers. Shell geometry and accessibility checks ran at 1440, 1024, and 768px.
+- **T038 / US2 — passed.** Both redirects, ART/Team/Member and cadence workflows, PI allocation copy, and the Calendar Holidays link. Location and holiday tests covered refresh, company holidays, overrides, suppressions, and the registry updating after writes. The Organization E2E test loaded at a browser New Year without page errors.
+- **T039 / US3 — passed.** Training recolour, palette and custom colour controls, persisted category edits, category constraints, and allocation validation.
+- **T040 / US4 — passed.** Team settings, separate values under the single overhead mode, PI allocation copy and editing, bulk prefill, velocity override, and the General Work review notice. Calendar and Capacity reconcile with the post-FTE calculation.
+- **T041 / US5 — passed.** Shared Day Entry from Calendar and Capacity, multi-day skipping and atomic overlap rejection, single-day edits and removal, public notes, and independent Planned and Actual overtime. The overlap request returned the expected 409.
+- **T042 / US6 — passed.** Backup and data rendered the healthy and problem states, snapshot list and CLI commands. Browser and integration checks covered sibling restore, startup decisions, same-day deduplication, pre-migration backups, sorting, and retention.
+- **T043 / US7 — verification recorded.** Lint, formatting, typecheck, all 231 Vitest tests, and the production build passed. Of the 46 Playwright tests, 44 passed against production. The two simulated-startup-failure tests passed on the development server, where fault injection is enabled.
+
+F020 is ready for operator UAT. The roadmap checkbox awaits explicit operator acceptance.

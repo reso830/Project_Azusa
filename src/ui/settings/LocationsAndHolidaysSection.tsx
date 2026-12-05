@@ -20,6 +20,7 @@ export function LocationsAndHolidaysSection({ today }: { today: string }) {
         holidays and manage exceptions here.
       </SettingsHeading>
       <LocationsPanel
+        today={today}
         onMutated={refreshLocations}
         revision={locationRevision}
       />

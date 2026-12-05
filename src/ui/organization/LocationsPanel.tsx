@@ -64,14 +64,15 @@ function utcOffset(timeZone: string) {
 }
 
 export function LocationsPanel({
+  today,
   onMutated,
   revision = 0,
-}: PanelProps & { revision?: number }) {
+}: PanelProps & { today: string; revision?: number }) {
   const writes = useWrites(onMutated);
   const [archived, setArchived] = useState(false);
   const [editing, setEditing] = useState<Location | 'new'>();
   const [inspectedId, setInspected] = useState('');
-  const [year, setYear] = useState(() => String(new Date().getFullYear()));
+  const [year, setYear] = useState(() => today.slice(0, 4));
   const locations = useRows<Location>(
     `locations?includeArchived=${archived}&year=${year}`,
     writes.revision + revision,
