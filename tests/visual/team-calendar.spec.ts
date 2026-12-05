@@ -169,7 +169,7 @@ test('Geometry keeps calendar context, grids, Key and tables within the page', a
       await expect(page).toHaveURL(
         '/settings/organization/locations-and-holidays',
       );
-      const train = page.getByRole('combobox', { name: 'Train' });
+      const train = page.getByRole('combobox', { name: 'ART', exact: true });
       await expect(train).toHaveValue(holidayMonth.trainId);
       await insideViewport(train, width);
       const annualGrid = page.getByRole('table', {

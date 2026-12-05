@@ -347,8 +347,7 @@ it('exposes database health and About metadata even when the active database fai
     cliCommands: {
       backup: 'npm run db:backup',
       verifyRestore: 'npm run db:restore -- --from latest',
-      activeRestore:
-        'npm run db:restore -- --from <backup-id> --to .azusa/data/db --force-overwrite-active',
+      activeRestore: `npm run db:restore -- --from <backup-id> --to "${options.dbDir}" --force-overwrite-active`,
     },
   });
   expect((await getAboutMetadata(options)).lastBackup).toBeNull();

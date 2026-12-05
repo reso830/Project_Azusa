@@ -50,6 +50,7 @@ Returns database health, completed snapshots list (sorted by `createdAt` descend
     "nextSteps": null
   },
   "backupDirectory": "D:/Alvin/_CodeProjects/Project_Azusa/.azusa/data/backups",
+  "startupBackupTrigger": "auto",
   "backups": [
     {
       "backupId": "backup-20261203-0900-auto",
@@ -67,7 +68,7 @@ Returns database health, completed snapshots list (sorted by `createdAt` descend
   "cliCommands": {
     "backup": "npm run db:backup",
     "verifyRestore": "npm run db:restore -- --from latest",
-    "activeRestore": "npm run db:restore -- --from <backup-id> --to .azusa/data/db --force-overwrite-active"
+    "activeRestore": "npm run db:restore -- --from <backup-id> --to \"D:/Alvin/_CodeProjects/Project_Azusa/.azusa/data/db\" --force-overwrite-active"
   }
 }
 ```
@@ -297,7 +298,7 @@ Applies to `DELETE /api/categories/[id]`, `DELETE /api/organization/teams/[id]`,
 3. **Confirmed delete (`?confirm=true`, or zero dependent config rows)**: Recomputes and atomically deletes whatever dependent config rows exist at delete time inside the delete transaction before deleting the target row, returning `200 OK`.
 
 ## 4. Reused & Health Endpoints
-- `GET /api/health`: `HealthResponseSchema.backup.lastBackupTrigger` (`src/domain/health/schemas.ts:90-92`) is extended to `'auto' | 'startup' | 'manual' | 'skipped_cold_start' | 'skipped_unverified' | 'skipped_daily_exists'` (nullable) so `/api/health` succeeds after both automatic `-auto` backups and same-day restarts (`skipped_daily_exists`).
+- `GET /api/health` returns `backup.startupBackupTrigger` for the current startup decision. A same-day restart reports `skipped_daily_exists` here while `backup.lastBackupTrigger` continues to describe the latest snapshot when one exists. Backup and data also exposes the startup decision.
 - `/api/organization/*` (with `createPi` and `createTeam` atomically copying Team/ART allocation defaults into `team_category_allocations` per `R2`, and `DELETE` on teams/PIs honoring §3 above).
 - `/api/categories/*` (catalog CRUD, reorder, sample, ART defaults; `DELETE /api/categories/[id]` honoring §3 above).
 - `/api/calendar/holidays/*` (annual view, company/manual CRUD, library override/suppression, refresh).

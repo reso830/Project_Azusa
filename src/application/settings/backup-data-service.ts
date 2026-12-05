@@ -8,8 +8,6 @@ type HealthOptions = Parameters<typeof getFoundationHealth>[0];
 const cliCommands = {
   backup: 'npm run db:backup',
   verifyRestore: 'npm run db:restore -- --from latest',
-  activeRestore:
-    'npm run db:restore -- --from <backup-id> --to .azusa/data/db --force-overwrite-active',
 };
 
 export async function getBackupAndDataView(options?: HealthOptions) {
@@ -32,13 +30,17 @@ export async function getBackupAndDataView(options?: HealthOptions) {
       nextSteps: error?.recoveryHint ?? null,
     },
     backupDirectory: health.backup.backupDir,
+    startupBackupTrigger: health.backup.startupBackupTrigger ?? null,
     backups,
     retention: {
       maxAutomatic: health.backup.retentionLimit,
       automaticCount,
       manualCount: backups.length - automaticCount,
     },
-    cliCommands,
+    cliCommands: {
+      ...cliCommands,
+      activeRestore: `npm run db:restore -- --from <backup-id> --to "${health.database.dbDir}" --force-overwrite-active`,
+    },
   };
 }
 

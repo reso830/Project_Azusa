@@ -103,6 +103,15 @@ export const HealthResponseSchema = z
         ])
         .nullable(),
       backupCount: count,
+      startupBackupTrigger: z
+        .enum([
+          'auto',
+          'skipped_cold_start',
+          'skipped_unverified',
+          'skipped_daily_exists',
+        ])
+        .nullable()
+        .optional(),
       retentionLimit: z.literal(10),
     }),
     latestDiagnostic: diagnostic.nullable(),

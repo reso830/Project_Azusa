@@ -136,10 +136,18 @@ for (const width of [1440, 1024, 768]) {
     await expect(
       palette.getByRole('button', { name: 'Sky blue' }),
     ).toHaveAttribute('aria-pressed', 'true');
+    await expect(palette.getByRole('button', { name: 'Sky blue' })).toHaveCSS(
+      'width',
+      '28px',
+    );
     await expect(palette.locator('input').last()).toHaveAttribute(
       'type',
       'color',
     );
     await dialog.screenshot({ path: info.outputPath('category-colours.png') });
+    const custom = palette.getByLabel('Custom colour');
+    await custom.fill('#bf3535');
+    await expect(custom.locator('..')).toHaveAttribute('data-selected', 'true');
+    await expect(palette.getByRole('button', { pressed: true })).toHaveCount(0);
   });
 }

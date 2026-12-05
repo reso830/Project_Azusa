@@ -101,14 +101,29 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
                   </button>
                 </dd>
                 <dt>Last backup</dt>
-                <dd>
+                <dd className={styles.aboutBackup}>
                   {data.lastBackup ? (
-                    <time dateTime={data.lastBackup.createdAt}>
-                      {new Date(data.lastBackup.createdAt).toLocaleString()}
+                    <time
+                      dateTime={data.lastBackup.createdAt}
+                      title={new Date(
+                        data.lastBackup.createdAt,
+                      ).toLocaleString()}
+                    >
+                      {new Date(data.lastBackup.createdAt).toLocaleString(
+                        undefined,
+                        {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        },
+                      )}
                     </time>
                   ) : (
                     <span>No backups yet</span>
                   )}
+                  <span aria-hidden="true">·</span>
                   <Link href="/settings/app/backup-and-data" onClick={close}>
                     Backup and data
                   </Link>

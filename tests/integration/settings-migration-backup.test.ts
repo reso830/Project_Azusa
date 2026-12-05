@@ -437,7 +437,11 @@ it('keeps the existing health response valid after a daily backup and restart', 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       status: 'healthy',
-      backup: { backupCount: 1, lastBackupTrigger: 'auto' },
+      backup: {
+        backupCount: 1,
+        lastBackupTrigger: 'auto',
+        startupBackupTrigger: 'auto',
+      },
     });
     await closeDbContext();
     const sameDay = await getDbContext({ dbDir, backupDir });
@@ -446,7 +450,11 @@ it('keeps the existing health response valid after a daily backup and restart', 
     expect(restarted.status).toBe(200);
     expect(await restarted.json()).toMatchObject({
       status: 'healthy',
-      backup: { backupCount: 1, lastBackupTrigger: 'auto' },
+      backup: {
+        backupCount: 1,
+        lastBackupTrigger: 'auto',
+        startupBackupTrigger: 'skipped_daily_exists',
+      },
     });
   } finally {
     await closeDbContext();

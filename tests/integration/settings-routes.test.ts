@@ -337,7 +337,7 @@ it('returns the persisted bulk overhead apply and clear counts and rejects a mod
 });
 
 it('serves Backup and Data and About on a health problem and returns 503 for an unexpected failure', async () => {
-  const dbDir = path.join(root, 'database');
+  const dbDir = path.join(root, 'active database');
   const backupDir = path.join(root, 'backups');
   const healthy = {
     status: 'healthy' as const,
@@ -354,6 +354,7 @@ it('serves Backup and Data and About on a health problem and returns 503 for an 
       lastBackupId: null,
       lastBackupAt: null,
       lastBackupTrigger: null,
+      startupBackupTrigger: 'skipped_daily_exists' as const,
       backupCount: 0,
       retentionLimit: 10 as const,
     },
@@ -373,13 +374,13 @@ it('serves Backup and Data and About on a health problem and returns 503 for an 
       nextSteps: null,
     },
     backupDirectory: backupDir,
+    startupBackupTrigger: 'skipped_daily_exists',
     backups: [],
     retention: { maxAutomatic: 10, automaticCount: 0, manualCount: 0 },
     cliCommands: {
       backup: 'npm run db:backup',
       verifyRestore: 'npm run db:restore -- --from latest',
-      activeRestore:
-        'npm run db:restore -- --from <backup-id> --to .azusa/data/db --force-overwrite-active',
+      activeRestore: `npm run db:restore -- --from <backup-id> --to "${dbDir}" --force-overwrite-active`,
     },
   });
   const failure = {

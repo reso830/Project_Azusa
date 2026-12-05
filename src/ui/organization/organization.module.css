@@ -362,16 +362,47 @@
   margin-bottom: 6px;
 }
 .colorChoices button,
-.colorChoices input[type='color'] {
-  width: 32px;
-  height: 32px;
-  padding: 2px;
+.colorChoices .customColour {
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 1px solid #0003;
   border-radius: 8px;
 }
-.colorChoices button[aria-pressed='true'] {
-  outline: 2px solid #1a1b22;
-  outline-offset: 2px;
+.colorChoices button[aria-pressed='true'],
+.colorChoices .customColour[data-selected='true'] {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1a1b22;
+}
+.colorChoices .customColour {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(
+    #e33c40,
+    #f0ae18,
+    #29a24b,
+    #00b0f0,
+    #7044d5,
+    #e33c40
+  );
+  color: #fff;
+  font-size: 19px;
+  font-weight: 700;
+  text-shadow: 0 0 3px #1a1b22;
+}
+.customColour input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.customColour:focus-within {
+  outline: 2px solid #a65307;
+  outline-offset: 3px;
 }
 .editor h3 {
   margin: 0 0 10px;

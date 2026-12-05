@@ -60,6 +60,17 @@ export function BackupAndDataSection() {
 function BackupCards({ view }: { view: View }) {
   const { database, backupDirectory, backups, retention, cliCommands } = view;
   const healthy = database.status === 'healthy';
+  const startupMessage =
+    view.startupBackupTrigger &&
+    {
+      auto: 'Azusa created an automatic snapshot on this startup.',
+      skipped_daily_exists:
+        'Azusa skipped this startup snapshot because an automatic snapshot already exists for today.',
+      skipped_cold_start:
+        'Azusa started with a new database. There was no existing database to snapshot.',
+      skipped_unverified:
+        'Azusa skipped this startup snapshot because the existing database was unverified.',
+    }[view.startupBackupTrigger];
   return (
     <>
       <section className={styles.card} aria-label="Database">
@@ -114,6 +125,7 @@ function BackupCards({ view }: { view: View }) {
           before any database update. It keeps the last {retention.maxAutomatic}{' '}
           automatic ones. Manual snapshots stay until you delete them.
         </p>
+        {startupMessage && <p className={styles.status}>{startupMessage}</p>}
         {backups.length ? (
           <div className={styles.tableWrap}>
             <table className={styles.table}>

@@ -35,6 +35,8 @@ At startup, while holding ownership:
 
 New automatic snapshots use local `backup-YYYYMMDD-HHMM-auto` names, with a collision suffix when needed. Legacy `-startup` snapshots use manifest `createdAt` converted to the server's local date. For example, a snapshot at `16:30Z` on December 4 counts as December 5 on a UTC+8 server.
 
+`/api/health` exposes the current decision as `backup.startupBackupTrigger`. **Settings → Backup and data** explains that decision separately from its snapshot list. The replace-active command on that page uses the configured database path.
+
 Snapshot creation ignores incomplete entries in summaries and removes `.tmp-*` entries older than one hour when making another snapshot. Windows snapshot/restore directory renames retry transient sharing/permission errors up to five attempts (1.5 seconds total delay), retaining lock checks. Persistent errors still fail.
 
 ## Manual backup

@@ -243,12 +243,22 @@ function CategoryEditor({
             onClick={() => setColor(swatch)}
           />
         ))}
-        <input
-          type="color"
-          aria-label="Custom colour"
-          value={color}
-          onChange={(event) => setColor(event.target.value)}
-        />
+        <label
+          className={styles.customColour}
+          data-selected={
+            !categoryColors.some(
+              ([swatch]) => swatch.toUpperCase() === color.toUpperCase(),
+            )
+          }
+        >
+          <span aria-hidden="true">+</span>
+          <input
+            type="color"
+            aria-label="Custom colour"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
+          />
+        </label>
       </fieldset>
       <Picker
         label="Kind"

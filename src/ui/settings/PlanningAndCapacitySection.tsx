@@ -58,9 +58,15 @@ export function PlanningAndCapacitySection() {
       <RowsState
         data={teams}
         empty={
-          !current
-            ? 'Create a Team in ARTs and teams to configure these settings.'
-            : undefined
+          !current && (
+            <>
+              Create a Team in{' '}
+              <Link href="/settings/organization/arts-and-teams">
+                ARTs and teams
+              </Link>{' '}
+              to configure these settings.
+            </>
+          )
         }
       />
       {current && (
@@ -232,7 +238,8 @@ function DefaultsForm({
       >
         <h3>Planning style</h3>
         <p className={styles.description}>
-          Choose how work and load are assigned to people during a Sprint.
+          Decides what each person’s load ring measures on Sprint planning. SP
+          stays team-level in both.
         </p>
         <div className={styles.tiles}>
           {[
@@ -358,7 +365,8 @@ function DefaultsForm({
             <h3>Overhead deduction defaults</h3>
             <p className={styles.description}>
               Prefill per-person, per-Sprint overhead deductions when bulk
-              applying on the Capacity planner.
+              applying on the Capacity planner. Overhead is always hours, never
+              SP. Members with the PO or SM role are never counted in capacity.
             </p>
           </div>
           <div className={styles.mode}>

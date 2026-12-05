@@ -9,7 +9,7 @@ export function ArtsAndTeamsSection() {
     <>
       <SettingsHeading title="ARTs and teams">
         Set up your ARTs, their Teams, and the people on each Team. A person’s
-        role, FTE, and Location stay with them if they move.
+        role, FTE, and Location stay with them if they move to another Team.
       </SettingsHeading>
       <TeamsAndMembersPanel onMutated={refresh} />
     </>

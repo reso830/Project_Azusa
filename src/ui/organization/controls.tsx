@@ -162,7 +162,7 @@ export function RowsState({
   empty,
 }: {
   data: { loading: boolean; error?: string; retry: () => void };
-  empty?: string;
+  empty?: ReactNode;
 }) {
   if (data.loading)
     return (

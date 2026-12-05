@@ -315,14 +315,14 @@
 }
 .aboutBody {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 8px;
   align-items: center;
   font-size: 13.5px;
 }
 .aboutDialog img {
   display: block;
-  margin: 0 0 0 -7px;
+  margin: -12px -6px -12px -12px;
 }
 .aboutDialog p {
   margin: 6px 0;
@@ -345,8 +345,8 @@
 }
 .aboutMetadata dt {
   color: #67635c;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 400;
 }
 .aboutMetadata dd {
   display: flex;
@@ -363,6 +363,14 @@
   white-space: nowrap;
   font-size: 12px;
   user-select: text;
+}
+.aboutMetadata .aboutBackup {
+  white-space: nowrap;
+  font-size: 13px;
+  gap: 4px;
+}
+.aboutBackup time {
+  flex-shrink: 0;
 }
 .aboutMetadata a {
   color: #a65307;

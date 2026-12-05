@@ -63,7 +63,10 @@ function utcOffset(timeZone: string) {
   return offset && offset !== 'GMT' ? offset.replace('GMT', 'UTC') : 'UTC+0';
 }
 
-export function LocationsPanel({ onMutated }: PanelProps) {
+export function LocationsPanel({
+  onMutated,
+  revision = 0,
+}: PanelProps & { revision?: number }) {
   const writes = useWrites(onMutated);
   const [archived, setArchived] = useState(false);
   const [editing, setEditing] = useState<Location | 'new'>();
@@ -71,7 +74,7 @@ export function LocationsPanel({ onMutated }: PanelProps) {
   const [year, setYear] = useState(() => String(new Date().getFullYear()));
   const locations = useRows<Location>(
     `locations?includeArchived=${archived}&year=${year}`,
-    writes.revision,
+    writes.revision + revision,
   );
   const orderedLocations = locations.rows.toSorted(
     (left, right) => locationOrder(left.code) - locationOrder(right.code),
@@ -81,7 +84,7 @@ export function LocationsPanel({ onMutated }: PanelProps) {
   );
   const holidays = useRows<Holiday>(
     inspected ? `locations/${inspected.id}/holidays?year=${year}` : null,
-    writes.revision,
+    writes.revision + revision,
   );
 
   function open(location?: Location | 'new') {

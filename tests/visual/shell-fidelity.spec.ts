@@ -130,8 +130,7 @@ for (const width of [1440, 1024, 768]) {
           cliCommands: {
             backup: 'npm run db:backup',
             verifyRestore: 'npm run db:restore -- --from latest',
-            activeRestore:
-              'npm run db:restore -- --from <backup-id> --to .azusa/data/db --force-overwrite-active',
+            activeRestore: `npm run db:restore -- --from <backup-id> --to "${databasePath}" --force-overwrite-active`,
           },
         },
       }),
@@ -174,6 +173,17 @@ for (const width of [1440, 1024, 768]) {
     const about = page.getByRole('dialog', { name: 'About', exact: true });
     await expect(about.getByText('Build visual-check')).toBeVisible();
     expect((await bounds(about)).width).toBe(480);
+    const time = about.locator('time');
+    expect(
+      await time.evaluate((element) => element.scrollWidth),
+    ).toBeLessThanOrEqual(
+      await time.evaluate((element) => element.clientWidth),
+    );
+    const backupTime = await bounds(time);
+    const backupLink = await bounds(
+      about.getByRole('link', { name: 'Backup and data' }),
+    );
+    expect(backupTime.y).toBeCloseTo(backupLink.y, 0);
     await about.getByRole('button', { name: 'Copy database path' }).click();
     await expect(about.getByRole('status')).toHaveText('Copied');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(

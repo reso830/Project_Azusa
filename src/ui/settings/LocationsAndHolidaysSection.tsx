@@ -7,9 +7,10 @@ import { SettingsHeading } from './SettingsShell';
 
 export function LocationsAndHolidaysSection({ today }: { today: string }) {
   const { refresh } = useOrganizationContext();
-  const [revision, increment] = useState(0);
+  const [holidayRevision, setHolidayRevision] = useState(0);
+  const [locationRevision, setLocationRevision] = useState(0);
   async function refreshLocations() {
-    increment((value) => value + 1);
+    setHolidayRevision((value) => value + 1);
     await refresh();
   }
   return (
@@ -18,8 +19,15 @@ export function LocationsAndHolidaysSection({ today }: { today: string }) {
         A Member’s Location determines their public holidays. Add company
         holidays and manage exceptions here.
       </SettingsHeading>
-      <LocationsPanel onMutated={refreshLocations} />
-      <HolidayManagementContext key={revision} today={today} />
+      <LocationsPanel
+        onMutated={refreshLocations}
+        revision={locationRevision}
+      />
+      <HolidayManagementContext
+        today={today}
+        revision={holidayRevision}
+        onMutated={() => setLocationRevision((value) => value + 1)}
+      />
     </>
   );
 }

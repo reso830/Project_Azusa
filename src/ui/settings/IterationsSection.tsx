@@ -12,7 +12,7 @@ export function IterationsSection() {
         Set up the PIs and Sprints for each ART. Change a Team’s Sprint offset
         in{' '}
         <Link href="/settings/organization/arts-and-teams">ARTs and teams</Link>
-        .
+        . The last Sprint in a PI is its Innovation and Planning (IP) Sprint.
       </SettingsHeading>
       <TrainsAndCadencePanel onMutated={refresh} />
     </>

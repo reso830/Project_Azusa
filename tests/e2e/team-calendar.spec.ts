@@ -536,7 +536,7 @@ test('Holiday Train switches the Locations, grid columns and monthly PI tags', a
     await expect(memberCell(page, dates.first)).toBeVisible();
     await expect(page).toHaveURL(/\/calendar$/);
     await page.getByRole('link', { name: /Manage holidays/ }).click();
-    const train = page.getByRole('combobox', { name: 'Train' });
+    const train = page.getByRole('combobox', { name: 'ART', exact: true });
     const grid = page.getByRole('table', { name: `${year} holiday calendar` });
     const columns = grid.getByRole('columnheader');
     const piMonth = grid.getByRole('rowheader', {
@@ -616,6 +616,22 @@ test('Holidays preserve company records, manual overrides and suppressions throu
     ).toBeVisible();
     await selectNextYear();
 
+    const philippines = page
+      .getByRole('region', { name: 'Location registry' })
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: 'PH', exact: true }) });
+    await page
+      .getByRole('combobox', { name: 'Holiday year' })
+      .selectOption(String(year));
+    const holidayCount = philippines.getByRole('cell').nth(5);
+    const registry = await requestJson<{ id: string; holidayCount: number }[]>(
+      request,
+      `organization/locations?year=${year}`,
+    );
+    const initialCount = registry.find(
+      ({ id }) => id === calendar.ph,
+    )!.holidayCount;
+    await expect(holidayCount).toHaveText(String(initialCount));
     await page
       .getByRole('button', { name: '+ Company holiday', exact: true })
       .click();
@@ -625,6 +641,7 @@ test('Holidays preserve company records, manual overrides and suppressions throu
     await add.getByLabel('Date', { exact: true }).fill(`${year}-02-16`);
     await add.getByRole('button', { name: 'Save holiday' }).click();
     await expect(holidayButton(companyName)).toBeVisible();
+    await expect(holidayCount).toHaveText(String(initialCount + 1));
 
     const edit = page.getByRole('dialog', { name: 'Edit holiday' });
     await holidayButton(override.name).click();
@@ -642,6 +659,7 @@ test('Holidays preserve company records, manual overrides and suppressions throu
       .getByRole('button', { name: 'Confirm removal', exact: true })
       .click();
     await expect(holidayButton(suppress.name)).toHaveCount(0);
+    await expect(holidayCount).toHaveText(String(initialCount));
     await page
       .getByRole('button', {
         name: 'Refresh from public calendars',
