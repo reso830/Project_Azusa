@@ -447,4 +447,16 @@ The PR #10 recheck on 2026-12-06 built 0.6.0 from `ebae3c1` plus the holiday-yea
 - **T042 / US6 — passed.** Backup and data rendered the healthy and problem states, snapshot list and CLI commands. Browser and integration checks covered sibling restore, startup decisions, same-day deduplication, pre-migration backups, sorting, and retention.
 - **T043 / US7 — verification recorded.** Lint, formatting, typecheck, all 231 Vitest tests, and the production build passed. Of the 46 Playwright tests, 44 passed against production. The two simulated-startup-failure tests passed on the development server, where fault injection is enabled.
 
-F020 is ready for operator UAT. The roadmap checkbox awaits explicit operator acceptance.
+#### PR #10 production recheck, 2026-12-07
+
+Chrome tested the 0.6.0 production build from `3e39d1e`, which includes the v3.1 UI changes in `3720f80` and the review fixes. The production recheck passed all 44 applicable Playwright tests, including visual and accessibility coverage at 1440, 1024, and 768px.
+
+- **US1 / T037:** Profile, About, Settings navigation, scope selectors, and 47-icon sizing.
+- **US2 / T038:** Organization and Calendar redirects, ART/Team/Member and cadence flows, Sprint archive/reactivate, and holiday refresh, overrides, suppression, and Locations refresh.
+- **US3 / T039:** Work categories, custom colour persistence, rejected single-category saves that would take the ART total off 100%, and bulk allocation rebalancing.
+- **US4 / T040:** Team defaults, editable PI allocations, overhead modes and bulk prefill, velocity, the General Work review notice, and Calendar/Capacity reconciliation.
+- **US5 / T041:** Shared Day Entry, atomic multi-day leave, public notes, and separate planned and actual overtime.
+- **US6 / T042:** Database health, automatic backup display, CLI commands, and sibling snapshot restore. A separate production smoke upgraded an isolated synthetic 0.5.1 database through `0005_settings_m0_alignment` and `0006_sprint_archive`. It confirmed the automatic pre-migration snapshot, Training recolour, and archive/reactivate of the preserved Sprint.
+- **US7 / T043:** Lint, format, typecheck, and the production build passed. All 232 Vitest checks passed across the main run, the documentation suite against tracked files, and a retry of four tests that needed Windows directory rename or junction permissions. The two startup fault-injection Playwright tests passed on the development server.
+
+Operator UAT remains pending. Tick the F020 roadmap entry after explicit operator acceptance.
