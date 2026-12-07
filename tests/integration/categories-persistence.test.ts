@@ -402,7 +402,10 @@ it('saves complete splits atomically and flags only eligible drifting pairs', as
   const allocationsBeforeEdit = await db.select().from(teamCategoryAllocations);
   await expect(
     service.updateCategory(db, debt.id, { defaultPct: 8 }, options),
-  ).resolves.toMatchObject({ defaultPct: 8 });
+  ).rejects.toMatchObject({
+    status: 400,
+    details: [{ currentTotal: 101, requiredTotal: 100 }],
+  });
   const afterCategoryEdit = await service.getTeamPiAllocation(
     db,
     pair,
@@ -410,7 +413,7 @@ it('saves complete splits atomically and flags only eligible drifting pairs', as
   );
   expect(
     afterCategoryEdit.items.find(({ categoryId }) => categoryId === debt.id),
-  ).toMatchObject({ artDefaultPct: 8, effectivePct: 7 });
+  ).toMatchObject({ artDefaultPct: 7, effectivePct: 7 });
   expect(await db.select().from(teamCategoryAllocations)).toEqual(
     allocationsBeforeEdit,
   );

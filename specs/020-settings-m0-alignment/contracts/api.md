@@ -216,7 +216,7 @@ Reused directly by `/capacity`'s now-editable `TeamAllocationMatrix`.
 - `PUT /api/categories/allocations`: Updates explicit `team_category_allocations` rows for `(teamId, piId)`. Passing `overridePct: null` for a category resolves to the Team's current default (or ART default if no Team default exists) and stores that resolved integer explicitly (no live inheritance). Total across all active development categories must equal `100%`.
 - `DELETE /api/categories/allocations?teamId=<uuid>&piId=<uuid>`: Resets the PI's explicit `team_category_allocations` rows to the Team's current defaults (falling back to ART defaults) rather than leaving zero rows for live inheritance.
 
-The Work categories editor sends optional `defaultPct` (an integer from 0 to 100) on `POST /api/categories` or `PATCH /api/categories/:id` for Development categories. This edits a single ART default without changing PI allocations. The bulk ART defaults save still requires a total of 100%.
+The Work categories editor sends optional `defaultPct` (an integer from 0 to 100) on `POST /api/categories` or `PATCH /api/categories/:id` for Development categories. A nonzero new default or a change to an active default must leave the active ART total at 100%, or the API returns `400` with the proposed and required totals. New Development categories can still start at 0%, and F003 D-2 lifecycle exceptions still apply. The bulk editor rebalances multiple percentages in one save. Existing PI allocations are unchanged.
 
 ---
 

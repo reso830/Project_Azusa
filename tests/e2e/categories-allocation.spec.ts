@@ -167,16 +167,30 @@ test('work categories, ART default validation, lifecycle and accessibility', asy
   await expect(region(page, 'Overhead').locator('[role="group"]')).toHaveCount(
     2,
   );
-  await expect(await add('Extra development', 'Standard', '3')).toHaveCount(0);
-  await expect(artDefault('Extra development')).toHaveValue('3');
+  const invalidCreation = await add('Extra development', 'Standard', '3');
+  await expect(invalidCreation.getByRole('alert')).toContainText(
+    'Use the ART defaults table to rebalance them together.',
+  );
+  await invalidCreation.getByLabel('Capacity allocation').fill('0');
+  await invalidCreation
+    .getByRole('button', { name: 'Create category' })
+    .click();
+  await expect(invalidCreation).toBeHidden();
+  await expect(artDefault('Extra development')).toHaveValue('0');
   await recordAction('Extra development', 'Edit');
   const extraEditor = page.getByRole('form', {
     name: 'Edit Extra development',
   });
   const extraAllocation = extraEditor.getByLabel('Capacity allocation');
-  await expect(extraAllocation).toHaveValue('3');
-  await extraAllocation.fill('0');
+  await expect(extraAllocation).toHaveValue('0');
+  await extraAllocation.fill('3');
   await extraEditor.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(extraEditor.getByRole('alert')).toContainText(
+    'Use the ART defaults table to rebalance them together.',
+  );
+  await extraEditor
+    .getByRole('button', { name: 'Cancel', exact: true })
+    .click();
   await expect(artDefault('Extra development')).toHaveValue('0');
 
   await recordAction('SW maintenance (bugs)', 'Edit');

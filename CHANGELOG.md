@@ -8,6 +8,7 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 
 - Consolidated Settings, a live About dialog, the 47-icon Kumiko set, and a Backup and data page with recovery commands.
 - Shared Day Entry for multi-day leave and planned or actual overtime, plus editable per-PI allocations in Capacity Planner.
+- Migration `0006_sprint_archive.sql` adds Sprint archiving and reactivation. Archived Sprints retain their history and are excluded from active pickers and PI capacity.
 
 ### Changed
 
@@ -16,6 +17,8 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 - Migration `0005` adds Team defaults, snapshots PI allocations, and preserves stored overhead hours and existing records. New overtime records distinguish planned and actual entries.
 - F020 R4 accepts capacity recalculation on upgrade. The engine applies FTE before subtracting unscaled overhead, clamps each Member before summing, and adds planned overtime after the clamp. Ceremonies, meetings, and actual overtime stay visible. Forecasts may change for part-time Members and for PIs with ceremonies or meetings. Affected pre-upgrade Team/PI pairs show a General Work review notice.
 - Verified clusters receive daily and pre-migration `-auto` backups. Retention includes legacy `-startup` snapshots and keeps manual snapshots separately.
+- Aligned Settings and Team Calendar with the v3.1 handoff. Calendar Dev hours shows **Dev**, **vs PI**, and **vs Sprint**, with overhead in the Dev tooltip. Development category dialogs show the ART capacity allocation and enforce the existing 100% total when it changes.
+- Database status is available in **Settings → Backup and data**. Placeholder pages omit the Foundation Status Card, and recording diagnostic checks remains available through the health API.
 
 ## [0.5.1] - 2026-12-01
 

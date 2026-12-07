@@ -220,6 +220,25 @@ function getDevelopment(tx: Tx, trainId: string) {
     .then(activeDevelopment);
 }
 
+async function requireCategoryDefaultTotal(
+  tx: Tx,
+  trainId: string,
+  defaultPct: number,
+  categoryId?: string,
+) {
+  const current = await getDevelopment(tx, trainId);
+  const { activeDevelopmentTotalPct: proposed } = validateArtDefaultTotals([
+    ...current.filter(({ id }) => id !== categoryId),
+    { defaultPct, kind: 'development', recordStatus: 'active' },
+  ]);
+  if (proposed !== 100) {
+    throw new ValidationError(
+      'ART default percentages must total 100%. Use the ART defaults table to rebalance them together.',
+      [{ currentTotal: proposed, requiredTotal: 100 }],
+    );
+  }
+}
+
 function resolvePair(
   team: Team,
   pi: Pi,
@@ -419,6 +438,9 @@ export function createCategory(
         defaultPct: data.kind === 'development' ? (data.defaultPct ?? 0) : null,
       };
       await requireUniqueCategory(tx, category);
+      if (data.kind === 'development' && data.defaultPct) {
+        await requireCategoryDefaultTotal(tx, data.trainId, data.defaultPct);
+      }
       const rows = await tx
         .insert(categories)
         .values({
@@ -488,6 +510,18 @@ export function updateCategory(
       if (kind === 'overhead' && data.defaultPct !== undefined) {
         throw new ValidationError(
           'Overhead categories do not have a capacity allocation percentage.',
+        );
+      }
+      if (
+        data.defaultPct !== undefined &&
+        data.defaultPct !== (current.defaultPct ?? 0) &&
+        result.recordStatus === 'active'
+      ) {
+        await requireCategoryDefaultTotal(
+          tx,
+          current.trainId,
+          data.defaultPct,
+          id,
         );
       }
       const rows = await tx

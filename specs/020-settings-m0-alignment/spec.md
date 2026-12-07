@@ -13,6 +13,9 @@
 
 ### Handoff v3.1 UI follow-up
 
+- A nonzero allocation for a new Development category or a change to an active default must leave the active ART total at 100%. New Development categories can start at 0%. Use the bulk ART defaults editor to rebalance several categories together. F003 D-2 lifecycle exceptions and existing PI snapshots still apply.
+- Defer the v3.1 Calendar event-dialog expansion, including note fields and ceremony attendees. F020 retains the event capabilities in its feature brief.
+
 - Use [Handoff v3.1](../../docs/handoffs/azusa-handoff-v3.1.zip) for the Settings menus, dialogs, and Team Calendar styling. The Dev hours summary uses `Dev`, `vs PI`, and `vs Sprint`. This supersedes the separate Overhead column in D9. An unavailable commitment comparison displays an em dash.
 - Show the annual Holidays grid across active Locations. Restore suppressed days from their original month and Location, without counting them as effective holidays.
 - Store Sprint archive status in migration `0006_sprint_archive.sql`. Archived Sprints remain available for historical inspection, and the active Settings list hides them until Show archived is enabled.
@@ -177,6 +180,7 @@ Approved targets in `docs/handoffs/azusa-handoff-v3.zip`: `Settings.dc.html` (`2
 | **D7 — "Overhead deduction defaults" wording** | `Settings.dc.html:122` uses `"Overhead reserve defaults"` / `"reserve"`. | Uses `"Overhead deduction defaults"` / `"deduction"` at `1440px`. | Aligns with F004 operator decision & Brief §4.3 that overhead is a guaranteed deduction, not a discretionary reserve. |
 | **D8 — Pre-0005 General Work review notice on `/capacity`** | `Capacity.dc.html` has no upgrade review banner. | Displays a dismissible amber advisory banner (`"Reviewed"` action) on `/capacity` **only** for pre-0005 Team × PI pairs that had any ceremony (including Daily stand-ups) or meeting in their Team-shifted PI window before migration `0005`. | Operator decision (`[OP 2026-12-03]`, `R4`) to flag upgraded PIs needing General Work review without affecting new PIs or calculations. |
 | **D9 — Sprint summary on `/calendar`** | Handoff v3.1 uses `Dev`, `vs PI`, and `vs Sprint`. | Uses all three prototype columns. The `Dev` tooltip retains the unscaled Sprint overhead and the Member/Team reconciliation. | The v3.1 follow-up supersedes the separate Overhead column. |
+| **D10 — Database status in Settings** | F001 CF2/D4 placed the Foundation Status Card and its diagnostic action on placeholder routes. | Placeholder routes omit the card and diagnostic button. Settings → Backup and data shows database status. `POST /api/health/check` remains available as an API-only operation. | Operator feedback moved status out of placeholders after Settings introduced a dedicated database page. |
 
 ---
 
@@ -307,7 +311,7 @@ As an operator, I want F020's schema changes to migrate cleanly from `0004_team_
 - **SC-001**: 100% of unit, updated golden capacity-engine (with before/after documentation), velocity rolling-window/seed, multi-day absence expansion, overtime `kind`/date-rule, startup backup (daily, midnight legacy `-startup`, pending-migration, `skipped_unverified`, `createdAt` sort, 10-auto retention), and API route contract tests pass in Vitest.
 - **SC-002**: Upgrade migration `0004 → 0005` preserves 100% of seeded M0 records and CLI `db:backup` → `db:restore` round-trips 100% of F020 records.
 - **SC-003**: Playwright E2E workflows covering `/settings`, redirects, editable `/capacity` allocations, velocity override, `+ Day off`, `/calendar` unified `DayEntryModal`, and Backup & data pass with reload persistence.
-- **SC-004**: Updated screens match Prototype v3 at `1440px` (with deviations `D1`–`D9`) and pass visual geometry + `@axe-core/playwright` zero-violation checks at `1440px`, `1024px`, and `768px`.
+- **SC-004**: Updated screens match the scoped v3 and v3.1 prototypes at `1440px` (with deviations `D1`–`D10`) and pass visual geometry + `@axe-core/playwright` zero-violation checks at `1440px`, `1024px`, and `768px`.
 - **SC-005**: All quality gates (`lint`, `format:check`, `typecheck`, `test:run`, `build`, `test:visual`, `test:e2e`) exit `0`, and all living docs + ADRs `0004` & `0005` are updated.
 
 ---

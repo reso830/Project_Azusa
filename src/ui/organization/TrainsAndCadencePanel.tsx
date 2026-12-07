@@ -507,7 +507,7 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
                           icon
                           className={styles.cadenceRecordMenu}
                           dialogClassName={styles.settingsDialog}
-                          archiveDescription={`${iteration.name} will be hidden from pickers and boards. Its history is kept, and you can find it with Show archived.`}
+                          archiveDescription={`${iteration.name} will be hidden from pickers and boards, and its hours will be removed from PI capacity. Its history is kept, and you can find it with Show archived.`}
                           deleteDisabled={
                             iteration.hasPlannedWork
                               ? 'Has planned work; archive instead'

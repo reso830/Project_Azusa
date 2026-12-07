@@ -78,8 +78,11 @@ Request flow: `app adapter → application service → domain validation + persi
 | --- | --- |
 | [Settings routes](../src/app/settings/) and [Settings UI](../src/ui/settings/) | Shared layout and six active sections for Organization, ART, Team, and App settings. |
 | [Profile and About](../src/ui/shell/) and [Kumiko icons](../src/ui/icons/) | Settings entry point, live About metadata via `/api/about`, and 47 local icons. |
+| [Settings ART picker](../src/ui/settings/SettingsArtPicker.tsx), [Settings detail styles](../src/ui/settings/settings-detail.module.css), and [Work categories styles](../src/ui/organization/work-categories.module.css) | Shared ART selector and v3.1 Settings presentation. |
+| [Placeholder screens](../src/ui/shell/PlaceholderScreen.tsx) and [Backup and data](../src/ui/settings/BackupAndDataSection.tsx) | Roadmap placeholders and the Settings home for database status. |
 | [Settings API](../src/app/api/settings/) and [Settings services](../src/application/settings/) | Team defaults and database recovery summaries for **Backup and data**. |
 | [Migration `0005`](../src/persistence/migrations/0005_settings_m0_alignment.sql) and [backup orchestration](../src/persistence/backup.ts) | Team defaults, PI snapshots, review flags, overtime kind, and daily/pre-migration automatic snapshots. |
+| [Migration `0006`](../src/persistence/migrations/0006_sprint_archive.sql) and [cadence service](../src/application/organization/cadence-service.ts) | Additive Sprint archive status, filtered active cadence, and reactivation. |
 | [F020 spec package](../specs/020-settings-m0-alignment/) | Current calculation, release, and verification contracts. |
 
 ## Common modification paths
