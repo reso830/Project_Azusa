@@ -5,7 +5,7 @@
 **Status:** Approved by the operator — 2026-11-21  
 **Supersedes:** Previous six-milestone / 21-feature proposal
 
-**Implementation update (2026-12-05)** — Added F020 and F021 as prerequisites for M1. Both await operator acceptance.
+**Implementation update (2026-12-07)** — Added F020 and F021 as prerequisites for M1. The operator accepted F020 on 2026-12-07. F021 remains planned.
 
 ## Purpose
 
@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 21 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 5 / 21 features implemented and accepted (F001–F005), completing M0 — Foundations. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, and F005 on 2026-12-01. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), and [F005](../specs/005-team-calendar-availability/tasks.md) verification records. F020 is pending operator UAT. F021 and F006–F019 remain planned.
+**Progress:** 6 / 21 features implemented and accepted (F001–F005 and F020). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, and F020 on 2026-12-07. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), and [F020](../specs/020-settings-m0-alignment/tasks.md) verification records. F021 and F006–F019 remain planned.
 
 ---
 
@@ -64,7 +64,7 @@ The roadmap contains **5 milestones and 21 features**. Feature checkboxes should
 
 **Milestone exit criteria:** The operator can prepare a Team PI plan with Projects, Features, Stories and Bugs; allocate committed and Stretch work across Sprints; reserve Buffers and Overhead; inspect capacity and dependencies; produce the Team PI Brief; save plan versions; and Start PI to record official PI Commitments.
 
-- [ ] **F020 — Settings Consolidation & M0 Alignment**
+- [x] **F020 — Settings Consolidation & M0 Alignment**
   - Consolidates M0 Settings, updates the shell and recovery experience, and aligns Calendar and Capacity with Handoff v3.
   - Dependencies: F001–F005. Complete before F006.
   - Brief: [020-settings-m0-alignment.md](features/020-settings-m0-alignment.md).

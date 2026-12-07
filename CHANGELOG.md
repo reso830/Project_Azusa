@@ -4,6 +4,8 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 
 ## [0.6.0] - 2026-12-05
 
+The operator accepted F020 on 2026-12-07 at PR #10 head `feb65b2`. See the [Phase 08 verification record](specs/020-settings-m0-alignment/tasks.md).
+
 ### Added
 
 - Consolidated Settings, a live About dialog, the 47-icon Kumiko set, and a Backup and data page with recovery commands.

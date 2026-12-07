@@ -459,4 +459,7 @@ Chrome tested the 0.6.0 production build from `3e39d1e`, which includes the v3.1
 - **US6 / T042:** Database health, automatic backup display, CLI commands, and sibling snapshot restore. A separate production smoke upgraded an isolated synthetic 0.5.1 database through `0005_settings_m0_alignment` and `0006_sprint_archive`. It confirmed the automatic pre-migration snapshot, Training recolour, and archive/reactivate of the preserved Sprint.
 - **US7 / T043:** Lint, format, typecheck, and the production build passed. All 232 Vitest checks passed across the main run, the documentation suite against tracked files, and a retry of four tests that needed Windows directory rename or junction permissions. The two startup fault-injection Playwright tests passed on the development server.
 
-Operator UAT remains pending. Tick the F020 roadmap entry after explicit operator acceptance.
+### Final PR #10 review and acceptance (2026-12-07)
+
+- **Final-gate review** — The PR #10 re-check at head `feb65b2` passed with no blocking findings. Both CI checks passed, and the PR was mergeable with no review threads.
+- **T043** — The operator completed UAT and explicitly accepted F020 on `feb65b2` on 2026-12-07. The roadmap (`6 / 21`) and the 0.6.0 changelog record that acceptance.
