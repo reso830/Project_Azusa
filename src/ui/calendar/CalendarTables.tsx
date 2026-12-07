@@ -1,12 +1,18 @@
 import Link from 'next/link';
 import {
+  useId,
   useState,
   type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from 'react';
 import { isWeekday } from '../../domain/organization/cadence';
-import { CalendarDialog, useCalendarAction } from './CellEntryPopover';
+import {
+  CalendarDateSelect,
+  CalendarDialog,
+  CalendarHoursInput,
+  useCalendarAction,
+} from './CellEntryPopover';
 import {
   markerInk,
   type CalendarMutation,
@@ -127,16 +133,21 @@ function EventEditor({
   close: () => void;
 }) {
   const { kind, row } = editor;
+  const durationId = useId();
   const [daily, setDaily] = useState(
     editor.kind === 'ceremony' && Boolean(editor.row?.isRecurringDaily),
   );
   const [whole, setWhole] = useState(
     editor.kind === 'meeting' ? (editor.row?.wholeTeam ?? true) : false,
   );
+  const [duration, setDuration] = useState(() =>
+    ((row?.durationMinutes ?? 15) / 60).toFixed(2),
+  );
   const [date, setDate] = useState(
     row?.date ?? view.days.find((item) => !item.isWeekend)?.date ?? '',
   );
   const { busy, message, run } = useCalendarAction(mutate);
+  const path = kind === 'ceremony' ? 'ceremonies' : 'meetings';
   const weekdays = view.days.filter((item) => !item.isWeekend);
   const attendees = view.members.filter(({ dailyCells }) =>
     dailyCells.some((cell) => cell.date === date && cell.assigned),
@@ -145,14 +156,18 @@ function EventEditor({
     editor.kind === 'meeting'
       ? (editor.row?.attendees.map(({ memberId }) => memberId) ?? [])
       : [];
+  const [picked, setPicked] = useState(currentAttendees);
+  const attendeeMemberIds = attendees
+    .filter(({ memberId }) => picked.includes(memberId))
+    .map(({ memberId }) => memberId);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (kind === 'meeting' && !whole && attendeeMemberIds.length === 0) return;
     const fields = new FormData(event.currentTarget);
     const common = {
       name: String(fields.get('name') ?? ''),
-      durationMinutes: Number(fields.get('duration')),
+      durationMinutes: Number(fields.get('duration')) * 60,
     };
-    const path = kind === 'ceremony' ? 'ceremonies' : 'meetings';
     const values =
       kind === 'ceremony'
         ? row
@@ -168,7 +183,7 @@ function EventEditor({
             ...common,
             date,
             wholeTeam: whole,
-            attendeeMemberIds: whole ? [] : fields.getAll('attendees'),
+            attendeeMemberIds: whole ? [] : attendeeMemberIds,
             ...(!row && { teamId: view.team.id }),
           };
     if (
@@ -181,7 +196,11 @@ function EventEditor({
       close();
   }
   return (
-    <CalendarDialog title={`${row ? 'Edit' : 'Add'} ${kind}`} close={close}>
+    <CalendarDialog
+      title={`${row ? 'Edit' : 'Add'} ${kind}`}
+      sprint={view}
+      close={close}
+    >
       {message && (
         <p className={styles.banner} role="alert">
           {message}
@@ -189,7 +208,7 @@ function EventEditor({
       )}
       <form className={styles.form} onSubmit={submit}>
         <label>
-          Name
+          {kind === 'meeting' ? 'Title' : 'Name'}
           <input name="name" defaultValue={row?.name} required />
         </label>
         {kind === 'ceremony' && (
@@ -198,79 +217,118 @@ function EventEditor({
               type="checkbox"
               checked={daily}
               disabled={Boolean(row)}
-              onChange={(event) => setDaily(event.target.checked)}
+              onChange={(event) => {
+                const recurring = event.target.checked;
+                setDaily(recurring);
+                const minutes = recurring
+                  ? view.team.dailyStandupMinutes || 15
+                  : 15;
+                setDuration((minutes / 60).toFixed(2));
+              }}
             />
             Daily stand-up
           </label>
         )}
         {!daily && (
-          <label>
-            Date
-            <select
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              required
-            >
-              {weekdays.map((day) => (
-                <option key={day.date} value={day.date}>
-                  {day.date}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          Duration (minutes)
-          <input
-            name="duration"
-            type="number"
-            min="15"
-            max="1440"
-            step="15"
-            key={String(daily)}
-            defaultValue={
-              row?.durationMinutes ??
-              (daily ? view.team.dailyStandupMinutes || 15 : 15)
-            }
-            required
+          <CalendarDateSelect
+            date={date}
+            days={weekdays}
+            onChange={(value) => {
+              setDate(value);
+              setPicked(currentAttendees);
+            }}
           />
-        </label>
+        )}
+        <div className={styles.entryOptions}>
+          <label htmlFor={durationId}>Duration</label>
+          <CalendarHoursInput
+            id={durationId}
+            name="duration"
+            value={duration}
+            change={setDuration}
+            minimum={0.25}
+          />
+        </div>
         {kind === 'meeting' && (
-          <>
-            <label className={styles.check}>
-              <input
-                type="checkbox"
-                checked={whole}
-                onChange={(event) => setWhole(event.target.checked)}
-              />
-              Whole team
-            </label>
+          <fieldset className={styles.entryOptions}>
+            <legend>Attendees</legend>
+            <div className={styles.dayEntrySwitch}>
+              {(
+                [
+                  ['Whole team', true],
+                  ['Pick people', false],
+                ] as const
+              ).map(([label, option]) => (
+                <label key={label}>
+                  <input
+                    type="radio"
+                    name="attendeeMode"
+                    checked={whole === option}
+                    onChange={() => {
+                      setWhole(option);
+                      setPicked(currentAttendees);
+                    }}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
             {!whole && (
-              <label>
-                Attendees
-                <select
-                  key={date}
-                  name="attendees"
-                  multiple
-                  defaultValue={currentAttendees}
-                  required
-                >
-                  {attendees.map((member) => (
-                    <option key={member.memberId} value={member.memberId}>
-                      {member.fullName}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className={details.attendeeChoices}>
+                {attendees.map(
+                  ({ memberId, fullName, initials, avatarColor }) => (
+                    <button
+                      type="button"
+                      key={memberId}
+                      aria-label={fullName}
+                      aria-pressed={picked.includes(memberId)}
+                      onClick={() =>
+                        setPicked((previous) =>
+                          previous.includes(memberId)
+                            ? previous.filter((id) => id !== memberId)
+                            : [...previous, memberId],
+                        )
+                      }
+                    >
+                      <span
+                        className={styles.dayEntryAvatar}
+                        style={{ backgroundColor: avatarColor ?? '#5F6F86' }}
+                        aria-hidden="true"
+                      >
+                        {initials}
+                      </span>
+                      {fullName.split(/\s+/)[0]}
+                    </button>
+                  ),
+                )}
+              </div>
             )}
-          </>
+          </fieldset>
         )}
         <div className={styles.formActions}>
+          {row && (
+            <button
+              type="button"
+              className={styles.dialogDelete}
+              disabled={busy}
+              onClick={async () => {
+                if (await run(`${path}/${row.id}`, 'DELETE')) close();
+              }}
+            >
+              Delete
+            </button>
+          )}
           <button type="button" onClick={close}>
             Cancel
           </button>
-          <button className={styles.primary} disabled={busy}>
-            {row ? 'Save changes' : `Add ${kind}`}
+          <button
+            className={styles.primary}
+            disabled={
+              busy ||
+              (kind === 'meeting' && !whole && attendeeMemberIds.length === 0)
+            }
+          >
+            {row ? 'Save' : `Add ${kind}`}
           </button>
         </div>
       </form>

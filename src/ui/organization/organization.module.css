@@ -73,8 +73,12 @@
   color: #1a1b22;
   font-weight: 700;
 }
-.treeChoice span {
+.treeChoice svg {
+  flex: none;
   color: #67635c;
+}
+.treeChoice[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
 }
 .treeScope,
 .treeControls {
@@ -85,11 +89,6 @@
 }
 .treeScope :is(label, div) {
   min-width: 0;
-}
-.treeScope select {
-  min-width: min(145px, 100%);
-  min-height: 40px;
-  font-weight: 700;
 }
 .treeControls {
   margin-left: auto;
@@ -141,13 +140,13 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.treeScope .field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.treeScope .picker {
-  gap: 6px;
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .treeSummary {
   grid-column: 2 / 5;
@@ -162,7 +161,7 @@
   border-top-color: #d9d1c5;
 }
 .piCurrentRow {
-  background: #fdf6ef;
+  background: #fff8f1;
 }
 .treeChoice {
   justify-self: start;
@@ -188,35 +187,77 @@
   font-size: 11px;
   font-weight: 600;
 }
-.memberName small,
-.treeDateNote {
+.memberLocation,
+.memberRole {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.memberLocation {
+  color: #fff;
+  background: #1a1b22;
+}
+.memberRole {
+  padding-inline: 9px;
+  border-radius: 999px;
+  color: #8a4505;
+  background: #fcefe2;
+}
+.memberName small {
   display: block;
   color: #67635c;
   font-size: 11.5px;
 }
-.treeUpcoming {
+.badge:is(.treeUpcoming, .treeDone, .piCurrentPill) {
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.treeUpcoming {
   background: #e4eefc;
   color: #244fa3;
 }
-.treeCurrent {
+.badge.treeCurrent {
   background: #fcefe2;
   color: #8a4505;
 }
-.treeDone {
-  background: #e3f2e7;
+.badge.treeDone {
+  background: #e7f3ea;
   color: #256b3b;
 }
-.treeEmpty,
-.treePreview {
-  padding: 8px 22px;
-  margin: 0;
+.badge.piCurrentPill {
+  background: #fde7d1;
+  color: #8f4706;
 }
-.treeEmpty {
+.settingsDialog .sprintWarning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #b41b12;
+  font-size: 13px;
+}
+.sprintType summary {
+  margin-bottom: 6px;
+  cursor: pointer;
   color: #67635c;
   font-size: 13px;
 }
-.treePreview .field {
-  max-width: 285px;
+.sprintTreeEmpty {
+  padding: 8px 22px 8px 50px;
+  margin: 0;
+  color: #67635c;
+  font-size: 13px;
+}
+.memberTreeEmpty {
+  display: block;
+  padding-left: 32px;
 }
 @media (max-width: 1024px) {
   .peopleRow,
@@ -231,8 +272,11 @@
   .treeControls {
     margin-left: 0;
   }
-  .treeDateNote {
-    overflow-wrap: anywhere;
+  .sprintTreeEmpty {
+    padding-left: 24px;
+  }
+  .memberTreeEmpty {
+    padding-left: 6px;
   }
 }
 .toolbar button,
@@ -298,6 +342,148 @@
 .dialog .actions {
   justify-content: flex-end;
 }
+.settingsDialog {
+  width: min(460px, calc(100% - 32px));
+  padding: 22px 24px;
+}
+.settingsDialog h3 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+.dialogSubtitle {
+  margin: -12px 0 16px;
+  color: #67635c;
+  font-size: 13px;
+}
+.settingsDialog p:not(.dialogSubtitle) {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.settingsDialog .fields {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.settingsDialog .field {
+  gap: 6px;
+  color: #3f3c37;
+}
+.settingsDialog .field input,
+.settingsDialog .picker select,
+.lockedField {
+  min-height: 40px;
+  padding: 0 12px;
+  border-color: #e6e2dc;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.settingsDialog .picker select {
+  padding-right: 32px;
+}
+.lockedField {
+  display: flex;
+  align-items: center;
+  background: #f4f1ec;
+}
+.settingsDialog .actions {
+  margin-top: 20px;
+  gap: 10px;
+}
+.settingsDialog .actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.settingsDialog .actions button:not(.primary, .danger) {
+  background: #f4f1ec;
+  color: #1a1b22;
+}
+.settingsDialog .actions button.danger {
+  background: #b41b12;
+  color: #fff;
+}
+.dialogFieldPair,
+.memberNames,
+.memberCapacityFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.memberNames {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+.memberCapacityFields {
+  grid-template-columns: minmax(72px, 110px) minmax(0, 1fr);
+}
+.settingsDialog .segmentedField legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: #3f3c37;
+  font-size: 13px;
+  font-weight: 600;
+}
+.segmentedOptions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f4f1ec;
+}
+.segmentedOptions label {
+  position: relative;
+  cursor: pointer;
+}
+.segmentedOptions input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.segmentedOptions span {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding-inline: 12px;
+  border-radius: 7px;
+  color: #3f3c37;
+  font-size: 13px;
+  font-weight: 500;
+}
+.segmentedOptions input:checked + span {
+  color: #fff;
+  background: #1a1b22;
+  font-weight: 600;
+}
+.segmentedOptions input:focus-visible + span {
+  outline: 2px solid #a65307;
+  outline-offset: 1px;
+}
+.settingsDialog .dialogNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: #3f3c37;
+  font-size: 13px;
+}
+.dialogNote svg {
+  flex: none;
+  color: #67635c;
+}
+.actionReason {
+  display: block;
+  margin-top: 3px;
+  color: #67635c;
+  font-size: 11.5px;
+  font-weight: 400;
+}
 .recordMenu {
   position: relative;
 }
@@ -314,6 +500,12 @@
 }
 .recordMenu summary::-webkit-details-marker {
   display: none;
+}
+.artRecordMenu summary {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #e6e2dc;
+  border-radius: 10px;
 }
 .recordMenu[open] summary,
 .recordMenu summary:hover {
@@ -337,8 +529,16 @@
   border-color: transparent;
   background: #fff;
 }
-.recordMenuItems button:hover {
+.recordMenuItems button:enabled:hover {
   background: #fcefe2;
+}
+.recordMenu .recordMenuItems button:disabled {
+  color: #77757b;
+  cursor: not-allowed;
+  opacity: 1;
+}
+.cadenceRecordMenu .recordMenuItems {
+  width: min(244px, calc(100vw - 32px));
 }
 .confirmImpact {
   padding: 10px 12px;
@@ -538,8 +738,67 @@
 .registryTable th {
   white-space: nowrap;
 }
+.registryTable {
+  min-width: 0;
+}
+@media (min-width: 700px) {
+  .registryScroll {
+    overflow: visible;
+  }
+}
+.registryTable :is(th, td) {
+  padding-inline: 6px;
+}
+.registryTable :is(th, td):first-child {
+  width: 102px;
+  padding-left: 18px;
+}
+.registryTable :is(th, td):nth-child(3) {
+  width: 152px;
+}
+.registryTable :is(th, td):nth-child(4) {
+  width: 132px;
+}
+.registryTable :is(th, td):last-child {
+  width: 58px;
+  padding-right: 18px;
+}
+.registryTable :is(th, td):nth-child(n + 3) {
+  white-space: nowrap;
+}
+.registryTable td:last-child > div {
+  justify-content: flex-end;
+}
+.registryTable td {
+  height: 45px;
+  padding-block: 6px;
+}
+.registryLocationName {
+  font-weight: 500;
+}
 .locationHeading {
   margin-right: auto;
+}
+.locationHeading h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.locationHeading ~ button {
+  min-height: 34px;
+}
+.locationSource summary {
+  padding-block: 5px;
+  cursor: pointer;
+  color: #67635c;
+  font-size: 13px;
+}
+.locationSource[open] .field {
+  margin-top: 8px;
+}
+@media (max-width: 1024px) {
+  .registryTable :is(th, td):nth-child(n + 3) {
+    width: auto;
+  }
 }
 .subtitle {
   margin: 2px 0 0;
@@ -691,11 +950,5 @@
   .record,
   .filters {
     padding-inline: 12px;
-  }
-  .registryTable {
-    min-width: 820px;
-  }
-  .registryTable .actions {
-    min-width: 160px;
   }
 }

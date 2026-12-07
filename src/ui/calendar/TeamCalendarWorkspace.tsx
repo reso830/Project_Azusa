@@ -251,7 +251,8 @@ export function TeamCalendarWorkspace() {
       )}
       {view?.readOnly && (
         <p className={styles.banner} role="status">
-          Viewing archived {view.team.name} · {view.pi.name} (read-only){' '}
+          Viewing archived {view.team.name} · {view.pi.name}
+          {view.archivedSprint && ` · ${view.iteration.name}`} (read-only){' '}
           <button
             onClick={() => {
               setDismissed(raw);

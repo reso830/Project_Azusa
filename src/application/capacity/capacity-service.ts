@@ -111,11 +111,19 @@ async function getWritablePair(
   return { team: context.team, pi };
 }
 
-function getIterations(tx: Tx, piId: string) {
+function getIterations(tx: Tx, piId: string, historicalIterationId?: string) {
+  const active = eq(iterations.recordStatus, 'active');
   return tx
     .select()
     .from(iterations)
-    .where(eq(iterations.piId, piId))
+    .where(
+      and(
+        eq(iterations.piId, piId),
+        historicalIterationId
+          ? or(active, eq(iterations.id, historicalIterationId))
+          : active,
+      ),
+    )
     .orderBy(asc(iterations.startDate), asc(iterations.id));
 }
 
@@ -385,11 +393,12 @@ export async function readTeamPiCapacityInput(
   tx: Tx,
   { teamId, piId }: { teamId: string; piId: string },
   today: string,
+  historicalIterationId?: string,
 ) {
   const { team, train } = await getTeamContext(tx, teamId);
   const pi = await getPi(tx, piId);
   requireSameArt(team, pi);
-  const sprints = await getIterations(tx, piId);
+  const sprints = await getIterations(tx, piId, historicalIterationId);
   const availability = await getAvailabilityInputs(tx, team, sprints, today);
   const overheadDeductions = sprints.length
     ? await tx
@@ -735,6 +744,7 @@ export function upsertOverheadDeduction(
         .where(eq(iterations.id, data.iterationId)),
       'Iteration',
     );
+    requireActive(iteration, 'Iteration');
     const { team } = await getWritablePair(tx, {
       teamId,
       piId: iteration.piId,

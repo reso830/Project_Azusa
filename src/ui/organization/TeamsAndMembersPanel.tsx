@@ -1,7 +1,8 @@
 'use client';
 
 import { Fragment, useRef, useState } from 'react';
-import { MEMBER_ROLES } from '../../domain/organization/roles';
+import { KumikoIcon } from '@/ui/icons/KumikoIcon';
+import { SettingsArtPicker } from '@/ui/settings/SettingsArtPicker';
 import {
   ArchiveToggle,
   Editor,
@@ -10,6 +11,7 @@ import {
   RecordActions,
   RowsState,
   optionsFor,
+  useDismissActionDisclosure,
   useRows,
   useWrites,
   type PanelProps,
@@ -46,6 +48,48 @@ type Editing =
   | { type: 'member'; teamId: string; record?: Member }
   | { type: 'move'; record: Member };
 
+const sprintStartOptions = [
+  { value: '-1', label: '1 day earlier' },
+  { value: '0', label: 'Same as ART' },
+  { value: '1', label: '1 day later' },
+];
+const teamRoles = ['Team member', 'PO', 'SM'];
+const fteLabel = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 3,
+});
+
+function SegmentedField({
+  label,
+  name,
+  value,
+  options,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+}) {
+  return (
+    <fieldset className={styles.segmentedField}>
+      <legend>{label}</legend>
+      <div className={styles.segmentedOptions}>
+        {options.map((option) => (
+          <label key={option.value}>
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              defaultChecked={option.value === value}
+            />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
   const writes = useWrites(onMutated);
   const [trainId, setTrain] = useState('');
@@ -68,6 +112,7 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
   const firstTeam = teams.rows[0]?.id;
   const openTeams = expanded ?? (firstTeam ? [firstTeam] : []);
   const newMenu = useRef<HTMLDetailsElement>(null);
+  useDismissActionDisclosure(newMenu);
 
   function toggle(id: string) {
     setExpanded(
@@ -110,7 +155,7 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
       return writes.write(
         id ? `teams/${id}` : 'teams',
         id ? 'PATCH' : 'POST',
-        id ? fields : { ...fields, trainId: art?.id },
+        id ? fields : { ...fields, trainId: values.trainId },
       );
     }
     if (editing.type === 'move') {
@@ -120,6 +165,14 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
       });
     }
     const { locationId, ...fields } = values;
+    const initials = String(values.fullName)
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => Array.from(part)[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 4);
     return writes.write(
       id ? `members/${id}` : 'members',
       id ? 'PATCH' : 'POST',
@@ -127,19 +180,52 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
         ...fields,
         fteFactor: Number(values.fteFactor),
         ...(locationId && { locationId }),
-        ...(!id && { teamId: editing.teamId }),
+        ...(!id && { teamId: editing.teamId, initials }),
       },
     );
   }
 
+  const memberTeam =
+    editing?.type === 'member'
+      ? teams.rows.find(({ id }) => id === editing.teamId)
+      : editing?.type === 'move'
+        ? teams.rows.find(({ id }) => id === editing.record.teamId)
+        : undefined;
   const editor = editing && (
     <Editor
       key={`${editing.type}-${editing.record?.id ?? 'new'}`}
       title={
         editing.type === 'move'
-          ? 'Move Member'
-          : `${editing.record ? 'Edit' : 'Add'} ${editing.type === 'art' ? 'ART' : editing.type === 'team' ? 'Team' : 'Member'}`
+          ? `Move ${editing.record.fullName}`
+          : editing.type === 'art'
+            ? editing.record
+              ? 'Rename ART'
+              : 'New ART'
+            : editing.type === 'team'
+              ? editing.record
+                ? `Edit ${editing.record.name}`
+                : 'New Team'
+              : editing.record
+                ? `Edit ${editing.record.fullName}`
+                : 'Add member'
       }
+      subtitle={
+        editing.type === 'move' && memberTeam
+          ? `Currently in ${memberTeam.name}`
+          : memberTeam?.name
+      }
+      submitLabel={
+        editing.type === 'move'
+          ? 'Move'
+          : editing.record
+            ? 'Save'
+            : editing.type === 'art'
+              ? 'Create ART'
+              : editing.type === 'team'
+                ? 'Create Team'
+                : 'Add member'
+      }
+      dialogClassName={styles.settingsDialog}
       busy={writes.busy}
       error={writes.errorFor()}
       submit={submit}
@@ -156,107 +242,139 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
             value={editing.record?.name}
             required
           />
-          <Picker
-            label="Sprint offset"
+          {editing.record ? (
+            <label className={styles.field}>
+              ART
+              <span className={styles.lockedField}>
+                {
+                  arts.rows.find(({ id }) => id === editing.record?.trainId)
+                    ?.name
+                }
+              </span>
+            </label>
+          ) : (
+            <Picker
+              label="ART"
+              name="trainId"
+              required
+              defaultValue={art?.id}
+              options={optionsFor(
+                arts.rows.filter(
+                  ({ recordStatus }) => recordStatus === 'active',
+                ),
+              )}
+            />
+          )}
+          <SegmentedField
+            label="Sprint start"
             name="sprintOffsetWorkdays"
-            defaultValue={String(editing.record?.sprintOffsetWorkdays ?? 0)}
-            options={[
-              { value: '-1', label: '−1 working day · lead' },
-              { value: '0', label: '0 · aligned' },
-              { value: '1', label: '+1 working day · lag' },
-            ]}
+            value={String(editing.record?.sprintOffsetWorkdays ?? 0)}
+            options={sprintStartOptions}
           />
-          <p className={styles.muted}>
-            Offsets count Monday–Friday and preserve the ART’s Iteration dates.
-          </p>
         </>
       )}
       {editing.type === 'member' && (
         <>
-          <Field
-            label="Full name"
-            name="fullName"
-            value={editing.record?.fullName}
-            required
-          />
-          <Field
-            label="Nickname"
-            name="nickname"
-            value={editing.record?.nickname}
-          />
-          <Field
-            label="Initials"
-            name="initials"
-            value={editing.record?.initials}
-            required
-          />
-          <Picker
+          <div className={styles.memberNames}>
+            <Field
+              label="Name"
+              name="fullName"
+              value={editing.record?.fullName}
+              required
+            />
+            <Field
+              label="Nickname"
+              name="nickname"
+              value={editing.record?.nickname}
+            />
+          </div>
+          <SegmentedField
             label="Role"
             name="role"
-            defaultValue={editing.record?.role ?? 'Team member'}
-            options={MEMBER_ROLES.map((role) => ({ value: role, label: role }))}
+            value={editing.record?.role ?? 'Team member'}
+            options={[
+              ...new Set([...teamRoles, editing.record?.role ?? 'Team member']),
+            ].map((role) => ({ value: role, label: role }))}
           />
-          <Field
-            label="FTE factor"
-            name="fteFactor"
-            type="number"
-            value={editing.record?.fteFactor ?? 1}
-            step="any"
-            min="0"
-            max="1"
-            required
-          />
-          {locations.loading || locations.error ? (
-            <RowsState data={locations} />
-          ) : (
-            <Picker
-              label="Location"
-              name="locationId"
-              required={!editing.record}
-              defaultValue={editing.record?.locationId ?? ''}
-              placeholder={
-                editing.record ? 'Keep existing Location' : 'Select a Location'
-              }
-              options={locations.rows.map((location) => ({
-                value: location.id,
-                label: `${location.code} · ${location.name}`,
-              }))}
+          <div className={styles.memberCapacityFields}>
+            <Field
+              label="FTE"
+              name="fteFactor"
+              type="number"
+              value={editing.record ? String(editing.record.fteFactor) : '1.0'}
+              step="any"
+              min="0"
+              max="1"
+              required
             />
-          )}
-          <Field
-            label="Avatar color"
-            name="avatarColor"
-            type="color"
-            value={editing.record?.avatarColor ?? '#2f62c8'}
-          />
+            {locations.loading || locations.error ? (
+              <RowsState data={locations} />
+            ) : (
+              <Picker
+                label="Location"
+                name="locationId"
+                required
+                defaultValue={
+                  editing.record?.locationId ??
+                  locations.rows.find(({ code }) => code === 'PH')?.id ??
+                  locations.rows[0]?.id ??
+                  ''
+                }
+                options={[
+                  ...locations.rows,
+                  ...(editing.record?.location &&
+                  !locations.rows.some(
+                    ({ id }) => id === editing.record?.locationId,
+                  )
+                    ? [editing.record.location]
+                    : []),
+                ].map((location) => ({
+                  value: location.id,
+                  label: `${location.code} · ${location.name}`,
+                }))}
+                placeholder={
+                  locations.rows.length || editing.record
+                    ? undefined
+                    : 'No Locations available'
+                }
+              />
+            )}
+          </div>
         </>
       )}
       {editing.type === 'move' && (
         <>
-          {allTeams.loading || allTeams.error ? (
-            <RowsState data={allTeams} />
-          ) : (
-            <Picker
-              label="Destination Team"
-              name="teamId"
-              required
-              placeholder="Select a Team"
-              defaultValue={editing.record.pendingMove?.teamId ?? ''}
-              options={allTeams.rows.map((team) => ({
-                value: team.id,
-                label: `${team.name} · ${arts.rows.find((art) => art.id === team.trainId)?.name ?? ''}`,
-              }))}
+          <div className={styles.dialogFieldPair}>
+            {allTeams.loading || allTeams.error ? (
+              <RowsState data={allTeams} />
+            ) : (
+              <Picker
+                label="Move to"
+                name="teamId"
+                required
+                placeholder="Select a Team"
+                defaultValue={editing.record.pendingMove?.teamId ?? ''}
+                options={allTeams.rows
+                  .filter(({ id }) => id !== editing.record.teamId)
+                  .map((team) => ({
+                    value: team.id,
+                    label: `${team.name} · ${arts.rows.find((art) => art.id === team.trainId)?.name ?? ''}`,
+                  }))}
+              />
+            )}
+            <Field
+              label="Effective from"
+              name="effectiveDate"
+              type="date"
+              value={editing.record.pendingMove?.effectiveDate}
             />
-          )}
-          <Field
-            label="Effective date"
-            name="effectiveDate"
-            type="date"
-            value={editing.record.pendingMove?.effectiveDate}
-          />
-          <p className={styles.muted}>
-            Leave the date blank to move today. Cancel a pending move before
-            choosing a different date.
+          </div>
+          <p className={styles.dialogNote}>
+            <KumikoIcon name="info" size={16} />
+            <span>
+              Role, FTE and Location move with them. Capacity changes from that
+              date. Leave the date blank to move today.
+            </span>
           </p>
         </>
       )}
@@ -267,26 +385,47 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
     <section className={styles.card} aria-label="ARTs and teams">
       <div className={styles.toolbar}>
         <div className={styles.treeScope}>
-          <Picker
-            label="ART"
-            value={art?.id ?? ''}
-            change={(id) => {
-              open();
-              setTrain(id);
-              setExpanded(null);
-            }}
-            options={optionsFor(arts.rows)}
-            placeholder="Select ART"
-          />
           {art && (
-            <div role="group" aria-label={art.name}>
-              <RecordActions
-                record={art}
-                resource="trains"
-                writes={writes}
-                edit={() => open({ type: 'art', record: art })}
+            <>
+              <SettingsArtPicker
+                arts={arts.rows}
+                value={art.id}
+                onChange={(id) => {
+                  open();
+                  setTrain(id);
+                  setExpanded(null);
+                }}
               />
-            </div>
+              <div role="group" aria-label={art.name}>
+                <RecordActions
+                  record={art}
+                  resource="trains"
+                  writes={writes}
+                  edit={() => open({ type: 'art', record: art })}
+                  editLabel="Rename"
+                  allowDelete={art.recordStatus === 'archived'}
+                  icon
+                  className={styles.artRecordMenu}
+                  dialogClassName={styles.settingsDialog}
+                  archiveDescription={
+                    <>
+                      <p>
+                        {art.name} will be hidden from pickers and boards. Its
+                        PIs, plans and history are kept, and you can find it
+                        with Show archived.
+                      </p>
+                      {teams.rows.length > 0 && (
+                        <p>
+                          {teams.rows.length === 1
+                            ? 'Its Team will be hidden with it.'
+                            : `Its ${teams.rows.length} Teams will be hidden with it.`}
+                        </p>
+                      )}
+                    </>
+                  }
+                />
+              </div>
+            </>
           )}
         </div>
         <div className={styles.treeControls}>
@@ -323,7 +462,7 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
                   open({ type: 'art' });
                 }}
               >
-                ART
+                New ART
               </button>
               <button
                 type="button"
@@ -333,7 +472,7 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
                   open({ type: 'team' });
                 }}
               >
-                Team
+                New Team
               </button>
             </div>
           </details>
@@ -357,7 +496,7 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
           className={`${styles.peopleRow} ${styles.treeHead}`}
           aria-hidden="true"
         >
-          <span>Team / Member</span>
+          <span>Teams ({teams.rows.length})</span>
           <span>Role</span>
           <span>FTE</span>
           <span>Location</span>
@@ -382,7 +521,7 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
                 aria-controls={`roster-${team.id}`}
                 onClick={() => toggle(team.id)}
               >
-                <span aria-hidden="true">{visible ? '⌄' : '›'}</span>
+                <KumikoIcon name="chevron" size={13} />
                 {team.name}
                 {!members.loading && ` (${roster.length})`}
               </button>
@@ -404,9 +543,27 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
                 resource="teams"
                 writes={writes}
                 edit={() => open({ type: 'team', record: team })}
-                extraActions={[
+                allowDelete={false}
+                icon
+                dialogClassName={styles.settingsDialog}
+                archiveDescription={
+                  <>
+                    <p>
+                      {team.name} will be hidden from pickers and boards. Its
+                      plans and history are kept, and you can find it with Show
+                      archived.
+                    </p>
+                    {roster.length > 0 && (
+                      <p>
+                        To keep someone in active Team planning, move them to
+                        another Team first.
+                      </p>
+                    )}
+                  </>
+                }
+                actionsAfterEdit={[
                   {
-                    label: 'Add Member',
+                    label: 'Add member',
                     disabled:
                       team.recordStatus === 'archived' ||
                       art?.recordStatus === 'archived',
@@ -429,9 +586,11 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
                   <RowsState
                     data={members}
                     empty={
-                      !roster.length
-                        ? 'No Members assigned to this Team.'
-                        : undefined
+                      !roster.length ? (
+                        <span className={styles.memberTreeEmpty}>
+                          No Members assigned to this Team.
+                        </span>
+                      ) : undefined
                     }
                   />
                   {roster.map((member) => (
@@ -467,15 +626,32 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
                           )}
                         </span>
                       </span>
-                      <span>{member.role}</span>
-                      <span>{member.fteFactor.toFixed(2)}</span>
-                      <span title={member.location.name}>
-                        {member.location.code}
+                      <span>
+                        {member.role === 'PO' || member.role === 'SM' ? (
+                          <span className={styles.memberRole}>
+                            {member.role}
+                          </span>
+                        ) : (
+                          member.role
+                        )}
+                      </span>
+                      <span>{fteLabel.format(member.fteFactor)}</span>
+                      <span>
+                        <span
+                          className={styles.memberLocation}
+                          title={member.location.name}
+                        >
+                          {member.location.code}
+                        </span>
                       </span>
                       <RecordActions
                         record={{ ...member, name: member.fullName }}
                         resource="members"
                         writes={writes}
+                        allowDelete={false}
+                        icon
+                        dialogClassName={styles.settingsDialog}
+                        archiveDescription={`${member.fullName} will be removed from ${team.name}’s capacity and hidden from pickers. Their history is kept, and you can find them with Show archived.`}
                         edit={() =>
                           open({
                             type: 'member',
@@ -483,9 +659,9 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
                             record: member,
                           })
                         }
-                        extraActions={[
+                        actionsAfterEdit={[
                           {
-                            label: 'Move',
+                            label: 'Move to another Team',
                             onClick: () =>
                               open({ type: 'move', record: member }),
                           },

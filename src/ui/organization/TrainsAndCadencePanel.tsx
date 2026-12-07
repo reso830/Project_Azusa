@@ -3,9 +3,12 @@
 import { Fragment, useState } from 'react';
 import { getServerTodayIsoDate } from '@/domain/calendar/iso-week';
 import {
-  computeTeamIterationSchedule,
   suggestYywwName,
+  validateIterationInPi,
 } from '@/domain/organization/cadence';
+import type { computeTeamIterationSchedule } from '@/domain/organization/cadence';
+import { KumikoIcon } from '@/ui/icons/KumikoIcon';
+import { SettingsArtPicker } from '@/ui/settings/SettingsArtPicker';
 import {
   AddButton,
   ArchiveToggle,
@@ -14,7 +17,6 @@ import {
   Picker,
   RecordActions,
   RowsState,
-  optionsFor,
   useRows,
   useWrites,
   type PanelProps,
@@ -22,17 +24,17 @@ import {
 } from './controls';
 import styles from './organization.module.css';
 
-type Iteration = Parameters<typeof computeTeamIterationSchedule>[0];
+type Iteration = Parameters<typeof computeTeamIterationSchedule>[0] &
+  Pick<RecordState, 'recordStatus'> & { hasPlannedWork: boolean };
 type Pi = RecordState & {
   startDate: string;
   endDate: string;
   lifecycleStatus: string;
   iterations: Iteration[];
 };
-type Team = RecordState & { sprintOffsetWorkdays: -1 | 0 | 1 };
 type Editing =
   | { type: 'pi'; record?: Pi }
-  | { type: 'iteration'; piId: string; record?: Iteration };
+  | { type: 'iteration'; pi: Pi; record?: Iteration };
 
 const formatDate = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
@@ -46,9 +48,39 @@ function durationWeeks(start: string, end: string) {
   return Math.ceil(((Date.parse(end) - Date.parse(start)) / 86400000 + 1) / 7);
 }
 
-function IterationFields({ record }: { record?: Iteration }) {
+function IterationFields({
+  record,
+  pi,
+  locked,
+}: {
+  record?: Iteration;
+  pi: Pi;
+  locked: boolean;
+}) {
   const [name, setName] = useState(record?.name ?? '');
+  const [namedManually, setNamedManually] = useState(Boolean(record));
+  const [start, setStart] = useState(record?.startDate ?? '');
   const [end, setEnd] = useState(record?.endDate ?? '');
+  const issue =
+    start && end && !locked
+      ? validateIterationInPi(
+          { id: record?.id, startDate: start, endDate: end },
+          pi,
+          pi.iterations,
+        )
+      : undefined;
+  let warning;
+  if (issue?.reason === 'outside-pi')
+    warning =
+      end > pi.endDate
+        ? `Ends after ${pi.name} ends (${dayLabel(pi.endDate)}).`
+        : `Starts before ${pi.name} starts (${dayLabel(pi.startDate)}).`;
+  else if (issue?.reason === 'overlap')
+    warning = `Overlaps ${issue.conflictingRecord.name}.`;
+  else if (issue?.reason === 'weekend-boundary')
+    warning = 'Iteration dates must fall Monday through Friday.';
+  else if (issue?.reason === 'date-order')
+    warning = 'End date must be on or after start date.';
   return (
     <>
       <label className={styles.field}>
@@ -57,42 +89,66 @@ function IterationFields({ record }: { record?: Iteration }) {
           name="name"
           required
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            setNamedManually(Boolean(event.target.value));
+          }}
         />
       </label>
-      <Picker
-        label="Iteration kind"
-        name="kind"
-        defaultValue={record?.kind ?? 'development'}
-        options={[
-          { value: 'development', label: 'Development' },
-          { value: 'ip', label: 'IP' },
-        ]}
-      />
-      <Field
-        label="Start date"
-        name="startDate"
-        type="date"
-        value={record?.startDate}
-        required
-      />
-      <label className={styles.field}>
-        End date
-        <input
-          type="date"
-          name="endDate"
-          required
-          value={end}
-          onChange={(event) => setEnd(event.target.value)}
+      <div className={styles.dialogFieldPair}>
+        <label className={styles.field}>
+          Start date
+          <input
+            type="date"
+            name="startDate"
+            required
+            readOnly={locked}
+            value={start}
+            onChange={(event) => setStart(event.target.value)}
+          />
+        </label>
+        <label className={styles.field}>
+          End date
+          <input
+            type="date"
+            name="endDate"
+            required
+            readOnly={locked}
+            value={end}
+            onChange={(event) => {
+              const next = event.target.value;
+              setEnd(next);
+              if (!namedManually) {
+                setName(next ? suggestYywwName(next) : '');
+              }
+            }}
+          />
+        </label>
+      </div>
+      {locked && (
+        <p className={styles.dialogNote}>
+          <KumikoIcon name="lock" size={16} />
+          Dates are locked since the PI has started.
+        </p>
+      )}
+      {warning && (
+        <p className={styles.sprintWarning} role="status">
+          <KumikoIcon name="warning" size={16} />
+          {warning}
+        </p>
+      )}
+      <details className={styles.sprintType}>
+        <summary>Sprint type</summary>
+        <Picker
+          label="Iteration kind"
+          name="kind"
+          defaultValue={record?.kind ?? 'development'}
+          options={[
+            { value: 'development', label: 'Development' },
+            { value: 'ip', label: 'IP' },
+          ]}
         />
-      </label>
-      <button
-        type="button"
-        onClick={() => setName(suggestYywwName(end))}
-        disabled={!/^\d{4}-\d{2}-\d{2}$/.test(end)}
-      >
-        Suggest YYWW
-      </button>
+      </details>
     </>
   );
 }
@@ -101,7 +157,6 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
   const writes = useWrites(onMutated);
   const [archived, setArchived] = useState(false);
   const [trainId, setTrain] = useState('');
-  const [previewId, setPreview] = useState('');
   const [expanded, setExpanded] = useState<string[] | null>(null);
   const [editing, setEditing] = useState<Editing>();
 
@@ -114,11 +169,10 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
     art ? `pis?trainId=${art.id}&includeArchived=${archived}` : null,
     writes.revision,
   );
-  const teams = useRows<Team>(
+  const teams = useRows<RecordState>(
     art ? `teams?trainId=${art.id}` : null,
     writes.revision,
   );
-  const preview = teams.rows.find(({ id }) => id === previewId);
   const today = getServerTodayIsoDate();
   const current =
     pis.rows.find(
@@ -145,7 +199,7 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
         id ? values : { ...values, trainId: art?.id },
       );
     return writes.write(
-      id ? `iterations/${id}` : `pis/${editing.piId}/iterations`,
+      id ? `iterations/${id}` : `pis/${editing.pi.id}/iterations`,
       id ? 'PATCH' : 'POST',
       values,
     );
@@ -155,18 +209,17 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
     <section className={styles.card} aria-label="Iterations">
       <div className={styles.toolbar}>
         <div className={styles.treeScope}>
-          <Picker
-            label="ART"
-            value={art?.id ?? ''}
-            change={(id) => {
-              open();
-              setTrain(id);
-              setPreview('');
-              setExpanded(null);
-            }}
-            options={optionsFor(arts.rows)}
-            placeholder="Select ART"
-          />
+          {art && (
+            <SettingsArtPicker
+              arts={arts.rows}
+              value={art.id}
+              onChange={(id) => {
+                open();
+                setTrain(id);
+                setExpanded(null);
+              }}
+            />
+          )}
           {art && !teams.loading && (
             <span className={styles.muted}>
               {teams.rows.length} {teams.rows.length === 1 ? 'Team' : 'Teams'}
@@ -204,28 +257,45 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
           />
         </div>
       </div>
-      {teams.rows.length > 0 && (
-        <div className={styles.treePreview}>
-          <Picker
-            label="Team schedule preview"
-            value={preview?.id ?? ''}
-            change={setPreview}
-            options={optionsFor(teams.rows)}
-            placeholder="Canonical ART dates only"
-          />
-        </div>
-      )}
       {editing && (
         <Editor
           key={`${editing.type}:${editing.record?.id ?? 'new'}`}
-          title={`${editing.record ? 'Edit' : 'Add'} ${editing.type === 'pi' ? 'PI' : 'Iteration'}`}
+          title={
+            editing.record
+              ? `Edit ${editing.record.name}`
+              : editing.type === 'pi'
+                ? 'New PI'
+                : 'New Sprint'
+          }
+          subtitle={
+            editing.type === 'iteration'
+              ? editing.record
+                ? `${editing.pi.name} · ${editing.record.kind === 'ip' ? 'Innovation and Planning' : 'Development'} Sprint`
+                : editing.pi.name
+              : undefined
+          }
+          dialogClassName={styles.settingsDialog}
+          submitLabel={
+            editing.record
+              ? 'Save'
+              : editing.type === 'pi'
+                ? 'Create PI'
+                : 'Add Sprint'
+          }
           busy={writes.busy}
           error={writes.errorFor()}
           submit={submit}
           close={() => open()}
         >
           {editing.type === 'iteration' ? (
-            <IterationFields record={editing.record} />
+            <IterationFields
+              record={editing.record}
+              pi={editing.pi}
+              locked={
+                editing.pi.startDate <= today ||
+                editing.pi.lifecycleStatus !== 'planning'
+              }
+            />
           ) : (
             <>
               <Field
@@ -234,20 +304,32 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
                 required
                 value={editing.record?.name}
               />
-              <Field
-                label="Start date"
-                name="startDate"
-                type="date"
-                required
-                value={editing.record?.startDate}
-              />
-              <Field
-                label="End date"
-                name="endDate"
-                type="date"
-                required
-                value={editing.record?.endDate}
-              />
+              <div className={styles.dialogFieldPair}>
+                <Field
+                  label="Start date"
+                  name="startDate"
+                  type="date"
+                  required
+                  value={editing.record?.startDate}
+                  readOnly={
+                    editing.record &&
+                    (editing.record.startDate <= today ||
+                      editing.record.lifecycleStatus !== 'planning')
+                  }
+                />
+                <Field
+                  label="End date"
+                  name="endDate"
+                  type="date"
+                  required
+                  value={editing.record?.endDate}
+                  readOnly={
+                    editing.record &&
+                    (editing.record.startDate <= today ||
+                      editing.record.lifecycleStatus !== 'planning')
+                  }
+                />
+              </div>
             </>
           )}
         </Editor>
@@ -273,7 +355,7 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
           className={`${styles.cadenceRow} ${styles.treeHead}`}
           aria-hidden="true"
         >
-          <span>Iteration</span>
+          <span>Name</span>
           <span>Start</span>
           <span>End</span>
           <span>Length</span>
@@ -283,6 +365,10 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
       )}
       {pis.rows.toReversed().map((pi) => {
         const visible = openPis.includes(pi.id);
+        const started =
+          pi.startDate <= today || pi.lifecycleStatus !== 'planning';
+        const piArchived = pi.recordStatus === 'archived';
+        const deleteBlocked = pi.iterations.length > 0;
         const status =
           pi.recordStatus === 'archived'
             ? 'Archived'
@@ -311,7 +397,7 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
                   )
                 }
               >
-                <span aria-hidden="true">{visible ? '⌄' : '›'}</span>
+                <KumikoIcon name="chevron" size={13} />
                 {pi.name}
               </button>
               <time dateTime={pi.startDate}>{dayLabel(pi.startDate)}</time>
@@ -322,7 +408,7 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
               </span>
               <span>
                 <span
-                  className={`${styles.badge} ${status === 'Current' ? styles.treeCurrent : status === 'Upcoming' ? styles.treeUpcoming : status === 'Done' ? styles.treeDone : ''}`}
+                  className={`${styles.badge} ${status === 'Current' ? styles.piCurrentPill : status === 'Upcoming' ? styles.treeUpcoming : status === 'Done' ? styles.treeDone : ''}`}
                 >
                   {status}
                 </span>
@@ -331,17 +417,32 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
                 record={pi}
                 resource="pis"
                 writes={writes}
+                icon
+                className={styles.cadenceRecordMenu}
+                allowDelete={piArchived}
+                deleteDisabled={
+                  deleteBlocked ? 'Remove its Sprints first' : undefined
+                }
+                dialogClassName={styles.settingsDialog}
+                archiveDescription={`${pi.name} will be hidden from pickers and boards. Its Sprints, commitments and history are kept, and you can find it with Show archived.`}
                 edit={() => open({ type: 'pi', record: pi })}
-                extraActions={[
-                  {
-                    label: 'New Sprint',
-                    disabled: pi.recordStatus === 'archived',
-                    onClick: () => {
-                      if (!visible) setExpanded([...openPis, pi.id]);
-                      open({ type: 'iteration', piId: pi.id });
-                    },
-                  },
-                ]}
+                extraActions={
+                  piArchived
+                    ? []
+                    : [
+                        {
+                          label: 'New Sprint',
+                          disabled: started,
+                          reason: started
+                            ? 'PI has started: its Sprints are locked'
+                            : undefined,
+                          onClick: () => {
+                            if (!visible) setExpanded([...openPis, pi.id]);
+                            open({ type: 'iteration', pi });
+                          },
+                        },
+                      ]
+                }
               />
             </div>
             <section
@@ -351,22 +452,16 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
             >
               {visible &&
                 (!pi.iterations.length ? (
-                  <p className={styles.treeEmpty}>
+                  <p className={styles.sprintTreeEmpty}>
                     No Sprints configured for this PI.
                   </p>
                 ) : (
                   pi.iterations.map((iteration) => {
-                    const schedule = preview
-                      ? computeTeamIterationSchedule(
-                          iteration,
-                          preview.id,
-                          preview.sprintOffsetWorkdays,
-                        )
-                      : null;
-                    const start =
-                      schedule?.scheduledStartDate ?? iteration.startDate;
-                    const end = schedule?.scheduledEndDate ?? iteration.endDate;
-                    const now = start <= today && today <= end;
+                    const { startDate: start, endDate: end } = iteration;
+                    const archivedSprint =
+                      iteration.recordStatus === 'archived';
+                    const now =
+                      !archivedSprint && start <= today && today <= end;
                     const weeks = durationWeeks(
                       iteration.startDate,
                       iteration.endDate,
@@ -394,30 +489,49 @@ export function TrainsAndCadencePanel({ onMutated }: PanelProps) {
                               IP
                             </span>
                           )}
-                          {schedule && (
-                            <small className={styles.treeDateNote}>
-                              ART: {iteration.startDate} – {iteration.endDate}
-                              <br />
-                              Team: {start} – {end}
-                            </small>
-                          )}
                         </span>
                         <time dateTime={start}>{dayLabel(start)}</time>
                         <time dateTime={end}>{dayLabel(end)}</time>
                         <span>
                           {weeks} {weeks === 1 ? 'week' : 'weeks'}
                         </span>
-                        <span />
+                        <span>
+                          {archivedSprint && (
+                            <span className={styles.badge}>Archived</span>
+                          )}
+                        </span>
                         <RecordActions
                           record={iteration}
                           resource="iterations"
                           writes={writes}
-                          edit={() =>
-                            open({
-                              type: 'iteration',
-                              piId: pi.id,
-                              record: iteration,
-                            })
+                          icon
+                          className={styles.cadenceRecordMenu}
+                          dialogClassName={styles.settingsDialog}
+                          archiveDescription={`${iteration.name} will be hidden from pickers and boards. Its history is kept, and you can find it with Show archived.`}
+                          deleteDisabled={
+                            iteration.hasPlannedWork
+                              ? 'Has planned work; archive instead'
+                              : started
+                                ? 'PI has started: archive instead'
+                                : undefined
+                          }
+                          deleteLabel="Delete Sprint"
+                          deleteActionLabel="Delete Sprint"
+                          deleteDescription={
+                            <p>
+                              This permanently removes {iteration.name} from{' '}
+                              {pi.name}. It can’t be undone.
+                            </p>
+                          }
+                          edit={
+                            archivedSprint || piArchived
+                              ? undefined
+                              : () =>
+                                  open({
+                                    type: 'iteration',
+                                    pi,
+                                    record: iteration,
+                                  })
                           }
                         />
                       </div>

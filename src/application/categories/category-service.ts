@@ -416,7 +416,7 @@ export function createCategory(
         ...data,
         recordStatus: 'active' as const,
         semanticRole: data.semanticRole ?? null,
-        defaultPct: data.kind === 'development' ? 0 : null,
+        defaultPct: data.kind === 'development' ? (data.defaultPct ?? 0) : null,
       };
       await requireUniqueCategory(tx, category);
       const rows = await tx
@@ -470,7 +470,9 @@ export function updateCategory(
         name: data.name ?? current.name,
         semanticRole: kind === 'overhead' ? null : role,
         defaultPct:
-          kind === 'overhead' ? null : changingKind ? 0 : current.defaultPct,
+          kind === 'overhead'
+            ? null
+            : (data.defaultPct ?? current.defaultPct ?? 0),
       };
       await requireUniqueCategory(tx, result, id);
       if (kind === 'development' && role === null) {
@@ -481,6 +483,11 @@ export function updateCategory(
       if (kind === 'overhead' && data.semanticRole != null) {
         throw new ValidationError(
           'Overhead categories do not have a semantic role.',
+        );
+      }
+      if (kind === 'overhead' && data.defaultPct !== undefined) {
+        throw new ValidationError(
+          'Overhead categories do not have a capacity allocation percentage.',
         );
       }
       const rows = await tx

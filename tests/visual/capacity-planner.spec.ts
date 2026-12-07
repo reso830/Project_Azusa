@@ -125,7 +125,7 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
         ).toHaveCSS('font-size', '20px');
         await expect(
           page.getByRole('link', { name: 'Planning and capacity settings' }),
-        ).toHaveAttribute('href', '/settings/team/planning-and-capacity');
+        ).toHaveCount(0);
         const planLabel = summary.getByRole('heading', { name: 'Planned SP' });
         await expect(planLabel).toHaveCSS('letter-spacing', '0.96px');
         await expect(planLabel).toHaveCSS('color', 'rgb(216, 211, 203)');
@@ -168,7 +168,7 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
       ).toHaveText('Category');
       await expect(
         page.getByRole('link', { name: 'Team calendar', exact: true }),
-      ).toHaveCount(1);
+      ).toHaveCount(0);
       const cards = await Promise.all(
         (await summary.getByRole('article').all()).map(bounds),
       );

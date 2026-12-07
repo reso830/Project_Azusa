@@ -1,5 +1,10 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { CalendarDialog, useCalendarAction } from './CellEntryPopover';
+import { KumikoIcon } from '../icons/KumikoIcon';
+import {
+  CalendarDateSelect,
+  CalendarDialog,
+  useCalendarAction,
+} from './CellEntryPopover';
 import type { CalendarMutation, CalendarView } from './CalendarGrid';
 import { formatCalendarDate } from './calendar-date';
 import details from './calendar-details.module.css';
@@ -80,39 +85,32 @@ export function MilestoneModal({
     )
       setName('');
   }
+  const dateField = date ? (
+    <div className={styles.field}>
+      <span className={styles.fieldLabel}>Date</span>
+      <div className={styles.fixedDate}>
+        <span>{formatCalendarDate(date, true)}</span>
+        <KumikoIcon name="calendar" size={16} color="#67635C" />
+      </div>
+    </div>
+  ) : (
+    <CalendarDateSelect date={selected} days={days} onChange={setSelected} />
+  );
+
   return (
     <CalendarDialog
       title={hasItems ? 'Milestones' : 'Add milestone'}
-      mark
+      sprint={view}
       close={() => void closeDialog()}
     >
-      {date ? (
-        <div className={styles.form}>
-          <span className={styles.fieldLabel}>Date</span>
-          <strong>{formatCalendarDate(date, true)}</strong>
-        </div>
-      ) : (
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Date</span>
-          <select
-            value={selected}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            {days.map((day) => (
-              <option value={day.date} key={day.date}>
-                {formatCalendarDate(day.date, true)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {hasItems && dateField}
       {message && (
         <p role="alert" className={styles.banner}>
           {message}
         </p>
       )}
       {hasItems && (
-        <div className={styles.form}>
+        <div className={details.milestoneList}>
           <span className={styles.fieldLabel}>On this date</span>
           {items.map((item) => (
             <form
@@ -143,40 +141,39 @@ export function MilestoneModal({
                   void runAfterRename(`milestones/${item.id}`, 'DELETE')
                 }
               >
-                ×
+                <KumikoIcon name="close" size={14} />
               </button>
             </form>
           ))}
         </div>
       )}
       <form className={styles.form} onSubmit={add}>
-        <label htmlFor={nameId}>
-          <span className={styles.fieldLabel}>
-            {hasItems ? 'Add another' : 'Name'}
-          </span>
-        </label>
-        <div
-          className={
-            hasItems ? `${styles.inlineEdit} ${details.inlineRow}` : styles.form
-          }
-        >
-          <input
-            id={nameId}
-            aria-label={hasItems ? 'New milestone name' : undefined}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Release 27.3 code freeze"
-            required
-          />
-          {hasItems && (
-            <button
-              className={`${styles.primary} ${details.inlineAdd}`}
-              disabled={!canAdd}
-            >
-              Add
-            </button>
-          )}
+        <div className={styles.field}>
+          <label htmlFor={nameId}>{hasItems ? 'Add another' : 'Name'}</label>
+          <div
+            className={
+              hasItems ? `${styles.inlineEdit} ${details.inlineRow}` : undefined
+            }
+          >
+            <input
+              id={nameId}
+              aria-label={hasItems ? 'New milestone name' : undefined}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="e.g. Release 27.3 code freeze"
+              required
+            />
+            {hasItems && (
+              <button
+                className={`${styles.primary} ${details.inlineAdd}`}
+                disabled={!canAdd}
+              >
+                Add
+              </button>
+            )}
+          </div>
         </div>
+        {!hasItems && dateField}
         <div className={styles.formActions}>
           <button
             type="button"

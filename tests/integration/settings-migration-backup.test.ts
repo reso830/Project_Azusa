@@ -32,7 +32,7 @@ it('orders same-minute automatic backups and classifies legacy startups by local
   const healthyMarker = {
     verifiedAt: '2026-12-04T00:00:00.000Z',
     appVersion: '0.5.1',
-    latestMigrationTag: '0005_settings_m0_alignment',
+    latestMigrationTag: '0006_sprint_archive',
   };
   try {
     await mkdir(dbDir);
@@ -185,7 +185,7 @@ it('upgrades 0004, resumes the review seed after SQL, and restores the checkpoin
       const marker = JSON.parse(
         await readFile(path.join(dbDir, '.azusa-last-healthy.json'), 'utf8'),
       );
-      expect(marker.latestMigrationTag).toBe('0005_settings_m0_alignment');
+      expect(marker.latestMigrationTag).toBe('0006_sprint_archive');
       const checkpoint = await client.query(
         'SELECT * FROM app_metadata ORDER BY key',
       );

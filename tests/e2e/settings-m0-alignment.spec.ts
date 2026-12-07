@@ -68,6 +68,10 @@ test('F020 multi-day leave is atomic and the Calendar preserves history and publ
       ['2037-03-04', 'am'],
     ]);
     await page.reload();
+    await expect(cell(page, dates.trip)).toHaveCSS(
+      'background-color',
+      'rgb(255, 230, 153)',
+    );
     await expect(cell(page, dates.trip)).toHaveAttribute(
       'title',
       /Public handover note/,
@@ -122,7 +126,7 @@ test('F020 multi-day leave is atomic and the Calendar preserves history and publ
       .getByRole('button', { name: '+ Add', exact: true })
       .click();
     await ceremony.getByRole('checkbox', { name: 'Daily stand-up' }).check();
-    await expect(ceremony.getByLabel('Duration (minutes)')).toHaveValue('30');
+    await expect(ceremony.getByLabel('Duration')).toHaveValue('0.50');
     await page.keyboard.press('Escape');
     await page.getByRole('link', { name: /Manage holidays/ }).click();
     await expect(page).toHaveURL(
@@ -314,7 +318,7 @@ test('F020 Team defaults preserve existing allocations and Capacity saves or res
     .getByRole('combobox', { name: 'ART', exact: true })
     .selectOption(team.trainId);
   await page.getByRole('button', { name: 'PI', exact: true }).click();
-  const piForm = page.getByRole('dialog', { name: 'Add PI' });
+  const piForm = page.getByRole('dialog', { name: 'New PI' });
   await piForm.getByLabel('Name', { exact: true }).fill('F020 copied PI');
   await piForm.getByLabel('Start date').fill('2037-05-25');
   await piForm.getByLabel('End date').fill('2037-06-05');
@@ -323,7 +327,7 @@ test('F020 Team defaults preserve existing allocations and Capacity saves or res
       response.url().endsWith('/api/organization/pis') &&
       response.request().method() === 'POST',
   );
-  await piForm.getByRole('button', { name: 'Save', exact: true }).click();
+  await piForm.getByRole('button', { name: 'Create PI', exact: true }).click();
   const createdPi = await created;
   expect(createdPi.ok(), await createdPi.text()).toBe(true);
   const { id: nextPi } = await createdPi.json();
@@ -336,7 +340,12 @@ test('F020 Team defaults preserve existing allocations and Capacity saves or res
   const capacity = (piId = currentPi) =>
     page.goto('/capacity?' + new URLSearchParams({ teamId: team.id, piId }));
   const open = () =>
-    page.getByRole('button', { name: 'Edit PI allocation' }).click();
+    page
+      .getByRole('button', {
+        name: `Adjust ${feature} allocation`,
+        exact: false,
+      })
+      .click();
   const matrix = page.getByRole('form', { name: 'Edit PI allocation' });
   await capacity();
   await open();
@@ -363,6 +372,17 @@ test('F020 Team defaults preserve existing allocations and Capacity saves or res
   await page.goto('/settings/art/work-categories');
   await page.getByLabel('ART', { exact: true }).selectOption(team.trainId);
   const category = page.getByRole('group', { name: debt, exact: true });
+  await category.getByRole('button', { name: `Actions for ${debt}` }).click();
+  await category
+    .getByRole('menuitem', { name: 'Archive', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: `Archive ${debt}?` })
+    .getByRole('button', { name: 'Archive', exact: true })
+    .click();
+  await expect(category).toHaveCount(0);
+  await page.getByLabel('Show archived', { exact: true }).check();
+  await expect(category).toContainText('Archived');
   await category.locator('summary').click();
   await category.getByRole('button', { name: 'Delete', exact: true }).click();
   const deletion = page.getByRole('dialog', { name: 'Delete ' + debt });
@@ -404,16 +424,39 @@ test('F020 Team defaults preserve existing allocations and Capacity saves or res
   await page
     .getByRole('combobox', { name: 'ART', exact: true })
     .selectOption(team.trainId);
-  await deleteConfiguration('F020 copied PI', 'Affected PI allocations');
-  await calendar.send('organization/teams', {
-    trainId: team.trainId,
-    name: 'F020 disposable Team',
+  const copiedPi = page.getByRole('group', {
+    name: 'F020 copied PI',
+    exact: true,
   });
-  await page.goto('/settings/organization/arts-and-teams');
+  await copiedPi.locator('summary').click();
+  await copiedPi.getByRole('button', { name: 'Archive', exact: true }).click();
   await page
-    .getByRole('combobox', { name: 'ART', exact: true })
-    .selectOption(team.trainId);
-  await deleteConfiguration('F020 disposable Team', 'Affected PI allocations');
+    .getByRole('dialog', { name: 'Archive F020 copied PI?' })
+    .getByRole('button', { name: 'Archive', exact: true })
+    .click();
+  await expect(copiedPi).toHaveCount(0);
+  await page
+    .getByRole('checkbox', { name: 'Show archived', exact: true })
+    .check();
+  await deleteConfiguration('F020 copied PI', 'Affected PI allocations');
+  const disposableTeam = await calendar.send<{ id: string }>(
+    'organization/teams',
+    {
+      trainId: team.trainId,
+      name: 'F020 disposable Team',
+    },
+  );
+  const teamRoute = `/api/organization/teams/${disposableTeam.id}`;
+  const deletionConflict = await request.delete(teamRoute);
+  expect(deletionConflict.status()).toBe(409);
+  expect(await deletionConflict.json()).toMatchObject({
+    error: {
+      code: 'CONFIRMATION_REQUIRED',
+      details: [{ affectedPiAllocations: expect.any(Array) }],
+    },
+  });
+  const deletedTeam = await request.delete(teamRoute + '?confirm=true');
+  expect(deletedTeam.ok(), await deletedTeam.text()).toBe(true);
 
   await capacity(calendar.piId);
   await page
@@ -468,7 +511,7 @@ test('F020 Settings shell, About, Backup and accessible profiles at three widths
       page.getByRole('group', { name: 'Training', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Add Category' }).click();
-    const editor = page.getByRole('dialog', { name: 'Add Category' });
+    const editor = page.getByRole('dialog', { name: 'New category' });
     const palette = editor.getByRole('group', { name: /Colour/ });
     await expect(palette.getByRole('button')).toHaveCount(10);
     await expect(palette.getByRole('button').last()).toHaveCSS(

@@ -109,7 +109,12 @@ function markersFor(
         : {
             code,
             kind: absence.planned ? 'planned' : 'unplanned',
-            ...absenceAppearance(type?.color ?? '#5F6F86', absence.planned),
+            ...absenceAppearance(
+              absence.portion === 'full'
+                ? (type?.color ?? '#5F6F86')
+                : '#BF9000',
+              absence.planned,
+            ),
           },
     );
   }
@@ -141,6 +146,14 @@ const dayHours = (value: number | null) =>
 const totalHours = (value: number | null) =>
   value === null ? '—' : value.toFixed(1);
 
+function comparisonHours(value: number | null) {
+  if (value === null || Math.abs(value) < 0.05)
+    return { text: '—', direction: undefined };
+  return value < 0
+    ? { text: `−${Math.abs(value).toFixed(1)}`, direction: 'down' }
+    : { text: `+${value.toFixed(1)}`, direction: 'up' };
+}
+
 const monthName = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   timeZone: 'UTC',
@@ -158,16 +171,19 @@ export function CalendarGrid({
   openMilestone: (date: string) => void;
 }) {
   const { days, isoWeeks, members, iteration, commitments, readOnly } = view;
-  const compares = (['pi', 'sprint'] as const).filter(
-    (kind) => hours && commitments[kind].committed,
-  );
-  const totals = hours ? 2 + compares.length : 0;
+  const compares = hours ? (['pi', 'sprint'] as const) : [];
   const compact = iteration.compact;
   const nameWidth = compact ? 118 : 190;
   const totalWidth = compact ? 48 : 56;
+  const comparisonWidths = compares.map((kind) =>
+    kind === 'pi' ? (compact ? 48 : 64) : compact ? 52 : 72,
+  );
+  const summaryWidths = hours ? [totalWidth, ...comparisonWidths] : [];
+  const totals = summaryWidths.length;
+  const summaryWidth = summaryWidths.reduce((sum, width) => sum + width, 0);
   const minWidth = Math.max(
     760,
-    nameWidth + days.length * (compact ? 23 : 29) + totals * totalWidth,
+    nameWidth + days.length * (compact ? 23 : 29) + summaryWidth,
   );
   const workdays = days.filter((day) => !day.isWeekend).length;
   const units = workdays + (days.length - workdays) * 0.55;
@@ -183,7 +199,7 @@ export function CalendarGrid({
   const tableWidth = Math.max(minWidth, width);
   const columns = days.length + totals + 1;
   const availableWidth =
-    tableWidth - nameWidth - totals * totalWidth - (columns + 1) * 4;
+    tableWidth - nameWidth - summaryWidth - (columns + 1) * 4;
   const weight = (isWeekend: boolean) =>
     (availableWidth * (isWeekend ? 0.55 : 1)) / units;
   const todayIndex = days.findIndex(({ isToday }) => isToday);
@@ -217,8 +233,8 @@ export function CalendarGrid({
           {days.map((day) => (
             <col key={day.date} style={{ width: weight(day.isWeekend) }} />
           ))}
-          {Array.from({ length: totals }, (_, index) => (
-            <col key={index} style={{ width: totalWidth }} />
+          {summaryWidths.map((width, index) => (
+            <col key={index} style={{ width }} />
           ))}
         </colgroup>
         <thead>
@@ -264,7 +280,7 @@ export function CalendarGrid({
                 ? 'milestone'
                 : day.isToday
                   ? 'today'
-                  : day.hasCeremony || day.hasMeeting
+                  : day.hasCeremony
                     ? 'event'
                     : day.isWeekend
                       ? 'weekend'
@@ -301,18 +317,19 @@ export function CalendarGrid({
               );
             })}
             {hours && (
-              <>
-                <th scope="col" className={styles.totalHead}>
-                  Overhead
-                </th>
-                <th scope="col" className={styles.totalHead}>
-                  Dev h
-                </th>
-              </>
+              <th scope="col" className={styles.totalHead}>
+                Dev
+              </th>
             )}
             {compares.map((kind) => (
-              <th key={kind} scope="col" className={styles.totalHead}>
-                vs {kind === 'pi' ? 'PI' : 'Sprint'}
+              <th
+                key={kind}
+                scope="col"
+                className={styles.totalHead}
+                title={`Difference from the ${kind === 'pi' ? 'PI' : 'Sprint'} commitment`}
+              >
+                vs{compact ? <br /> : ' '}
+                {kind === 'pi' ? 'PI' : 'Sprint'}
               </th>
             ))}
           </tr>
@@ -467,61 +484,55 @@ export function CalendarGrid({
                 );
               })}
               {hours && (
-                <>
-                  <td
-                    className={styles.total}
-                    title={overheadTitle(
+                <td
+                  className={styles.total}
+                  title={[
+                    member.sprintDevHours !== null &&
+                      member.sprintDevHours + ' hours',
+                    overheadTitle(
                       member.sprintOverheadHours,
                       member.warnings.includes('over_deducted'),
-                    )}
-                    data-value={member.sprintOverheadHours}
-                  >
-                    {totalHours(member.sprintOverheadHours)}
-                  </td>
-                  <td
-                    className={styles.total}
-                    title={[
-                      member.sprintDevHours !== null &&
-                        member.sprintDevHours + ' hours',
-                      ...member.warnings.map((warning) => warningText[warning]),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    data-value={member.sprintDevHours ?? undefined}
-                  >
-                    {totalHours(member.sprintDevHours)}
-                    {member.warnings.map((warning) => (
-                      <sup
-                        key={warning}
-                        title={warningText[warning]}
-                        aria-label={warningText[warning]}
-                      >
-                        !
-                      </sup>
-                    ))}
-                  </td>
-                </>
+                    ),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  data-value={member.sprintDevHours ?? undefined}
+                >
+                  {totalHours(member.sprintDevHours)}
+                  {member.warnings.map((warning) => (
+                    <sup
+                      key={warning}
+                      title={warningText[warning]}
+                      aria-label={warningText[warning]}
+                    >
+                      !
+                    </sup>
+                  ))}
+                </td>
               )}
               {compares.map((kind) => {
                 const isNew =
-                  kind === 'pi'
+                  commitments[kind].committed &&
+                  (kind === 'pi'
                     ? member.isNewSincePiCommitment
-                    : member.isNewSinceSprintCommitment;
+                    : member.isNewSinceSprintCommitment);
                 const difference =
                   kind === 'pi' ? member.vsPiHours : member.vsSprintHours;
+                const comparison = comparisonHours(difference);
                 return (
                   <td
                     className={styles.comparison}
+                    data-direction={comparison.direction}
                     key={kind}
                     title={
                       difference === null && !isNew
-                        ? `Sprint not in ${kind === 'pi' ? 'PI' : 'Sprint'} commitment`
+                        ? `No ${kind === 'pi' ? 'PI' : 'Sprint'} commitment for this Sprint`
                         : difference === null
                           ? undefined
                           : difference + ' hours'
                     }
                   >
-                    {isNew ? 'New' : totalHours(difference)}
+                    {isNew ? 'New' : comparison.text}
                   </td>
                 );
               })}
@@ -557,29 +568,31 @@ export function CalendarGrid({
               })}
               <td
                 className={styles.total}
-                data-value={view.teamSprintOverheadHours}
-              >
-                {totalHours(view.teamSprintOverheadHours)}
-              </td>
-              <td
-                className={styles.total}
                 data-value={view.teamSprintDevHours}
-                title="Team Dev h = Σ Member Dev h (clamped per Member before summing)"
+                title={`Team Dev h = Σ Member Dev h (clamped per Member before summing). Sprint overhead · ${view.teamSprintOverheadHours} h.${
+                  members.some((member) =>
+                    member.warnings.includes('over_deducted'),
+                  )
+                    ? ' Capacity was clamped to zero before overtime for at least one Member.'
+                    : ''
+                }`}
               >
                 {totalHours(view.teamSprintDevHours)}
               </td>
               {compares.map((kind) => {
                 const difference =
                   kind === 'pi' ? view.teamVsPiHours : view.teamVsSprintHours;
+                const comparison = comparisonHours(difference);
                 return (
                   <td
                     className={styles.comparison}
+                    data-direction={comparison.direction}
                     key={kind}
                     title={
                       difference === null ? undefined : difference + ' hours'
                     }
                   >
-                    {totalHours(difference)}
+                    {comparison.text}
                   </td>
                 );
               })}

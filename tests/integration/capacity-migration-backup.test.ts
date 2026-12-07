@@ -181,6 +181,10 @@ it('upgrades all F003 rows and normalizes only stale workday settings', async ()
         ...category,
         color: category.id === 'training' ? '#00B0F0' : category.color,
       })),
+      iterations: before.iterations!.map((iteration) => ({
+        ...iteration,
+        record_status: 'active',
+      })),
       holidays: before.holidays!.map((holiday) => ({
         ...holiday,
         overrides_library_key: null,

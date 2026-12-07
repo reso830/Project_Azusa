@@ -107,7 +107,8 @@ Start with the repository map to find relevant modules before making changes.
 | [F004 feature brief](docs/features/004-capacity-engine-planner.md)                       | Capacity engine and planner scope and acceptance criteria             |
 | [F005 feature brief](docs/features/005-team-calendar-availability.md)                    | Team calendar and availability scope and acceptance criteria          |
 | [F020 feature brief](docs/features/020-settings-m0-alignment.md)                         | Settings consolidation and M0 alignment scope and acceptance criteria |
-| [Design handoff v3](docs/handoffs/azusa-handoff-v3.zip)                                  | F020 Settings, calendar, and capacity design reference                |
+| [Design handoff v3.1](docs/handoffs/azusa-handoff-v3.1.zip)                              | Updated Settings and Calendar prototypes and design decisions         |
+| [Design handoff v3](docs/handoffs/azusa-handoff-v3.zip)                                  | Earlier F020 Settings, Calendar, and Capacity design reference        |
 | [Design handoff v2](docs/handoffs/azusa-handoff-v2.zip)                                  | Earlier prototype, icons, Data Model v0.6, cross-feature decisions    |
 | [Design handoff v1](docs/handoffs/azusa-handoff-v1.zip)                                  | Historical reference, superseded by v2 where they differ              |
 | [F001 specification](specs/001-application-foundations/spec.md)                          | Functionality and operator clarifications                             |

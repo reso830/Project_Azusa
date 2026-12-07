@@ -1,12 +1,17 @@
 'use client';
 import { useState } from 'react';
-import { HolidayManagementContext } from '@/app/calendar/holidays/HolidayManagementContext';
+import {
+  HolidayManagementView,
+  type HolidayRefreshTarget,
+} from '../calendar/HolidayManagementView';
 import { LocationsPanel } from '../organization/LocationsPanel';
 import { useOrganizationContext } from '../shell/OrganizationContext';
 import { SettingsHeading } from './SettingsShell';
 
 export function LocationsAndHolidaysSection({ today }: { today: string }) {
   const { refresh } = useOrganizationContext();
+  const [year, setYear] = useState(() => Number(today.slice(0, 4)));
+  const [refreshTarget, setRefreshTarget] = useState<HolidayRefreshTarget>();
   const [holidayRevision, setHolidayRevision] = useState(0);
   const [locationRevision, setLocationRevision] = useState(0);
   async function refreshLocations() {
@@ -16,18 +21,23 @@ export function LocationsAndHolidaysSection({ today }: { today: string }) {
   return (
     <>
       <SettingsHeading title="Locations and holidays">
-        A Member’s Location determines their public holidays. Add company
-        holidays and manage exceptions here.
+        Each Member has a Location, and that Location’s public holidays decide
+        their working days. Holidays are seeded from public calendars. Add
+        company holidays here.
       </SettingsHeading>
       <LocationsPanel
-        today={today}
+        year={year}
         onMutated={refreshLocations}
         revision={locationRevision}
+        refreshLocation={setRefreshTarget}
       />
-      <HolidayManagementContext
-        today={today}
-        revision={holidayRevision}
+      <HolidayManagementView
+        year={year}
+        onYearChange={setYear}
+        externalRevision={holidayRevision}
         onMutated={() => setLocationRevision((value) => value + 1)}
+        refreshTarget={refreshTarget}
+        onRefreshTargetChange={setRefreshTarget}
       />
     </>
   );

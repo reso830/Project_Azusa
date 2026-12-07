@@ -7,6 +7,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import styles from './organization.module.css';
@@ -312,13 +313,17 @@ export function Field({
   );
 }
 
-function MutationDialog({
+export function MutationDialog({
   title,
+  subtitle,
+  className,
   busy,
   close,
   children,
 }: {
   title: string;
+  subtitle?: string;
+  className?: string;
   busy: boolean;
   close: () => void;
   children: ReactNode;
@@ -333,7 +338,7 @@ function MutationDialog({
   return (
     <dialog
       ref={dialog}
-      className={styles.dialog}
+      className={className ? `${styles.dialog} ${className}` : styles.dialog}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -341,6 +346,7 @@ function MutationDialog({
       }}
     >
       <h3 id={titleId}>{title}</h3>
+      {subtitle && <p className={styles.dialogSubtitle}>{subtitle}</p>}
       {children}
     </dialog>
   );
@@ -348,6 +354,9 @@ function MutationDialog({
 
 export function Editor({
   title,
+  subtitle,
+  dialogClassName,
+  submitLabel = 'Save',
   busy,
   error,
   submit,
@@ -355,6 +364,9 @@ export function Editor({
   children,
 }: {
   title: string;
+  subtitle?: string;
+  dialogClassName?: string;
+  submitLabel?: string;
   busy: boolean;
   error?: string;
   submit: (data: FormData) => Promise<boolean>;
@@ -366,7 +378,13 @@ export function Editor({
     if (await submit(new FormData(event.currentTarget))) close();
   }
   return (
-    <MutationDialog title={title} busy={busy} close={close}>
+    <MutationDialog
+      title={title}
+      subtitle={subtitle}
+      className={dialogClassName}
+      busy={busy}
+      close={close}
+    >
       <form className={styles.editor} aria-label={title} onSubmit={save}>
         <fieldset disabled={busy}>
           <div className={styles.fields}>{children}</div>
@@ -376,7 +394,7 @@ export function Editor({
               Cancel
             </button>
             <button type="submit" className={styles.primary}>
-              {busy ? 'Saving…' : 'Save'}
+              {busy ? 'Saving…' : submitLabel}
             </button>
           </div>
         </fieldset>
@@ -385,31 +403,74 @@ export function Editor({
   );
 }
 
+export function useDismissActionDisclosure(
+  menu: RefObject<HTMLDetailsElement | null>,
+) {
+  useEffect(() => {
+    function dismissOutside(event: MouseEvent) {
+      const details = menu.current;
+      if (details?.open && !details.contains(event.target as Node))
+        details.open = false;
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      const details = menu.current;
+      if (event.key !== 'Escape' || !details?.open) return;
+      details.open = false;
+      if (details.contains(document.activeElement))
+        details.querySelector('summary')?.focus();
+    }
+    document.addEventListener('click', dismissOutside, true);
+    document.addEventListener('keydown', dismissOnEscape);
+    return () => {
+      document.removeEventListener('click', dismissOutside, true);
+      document.removeEventListener('keydown', dismissOnEscape);
+    };
+  }, [menu]);
+}
+
 export function RecordActions({
   record,
   resource,
   writes,
   edit,
+  editLabel = 'Edit',
   inspect,
   allowDelete = true,
+  deleteDisabled,
+  deleteLabel,
+  deleteActionLabel = 'Delete',
+  deleteDescription,
   extraActions = [],
+  actionsAfterEdit = [],
+  archiveDescription,
+  icon,
+  className,
+  dialogClassName,
 }: {
   record: RecordState | { id: string; name: string };
   resource: string;
   writes: Writes;
-  edit: () => void;
+  edit?: () => void;
+  editLabel?: string;
   inspect?: () => void;
   allowDelete?: boolean;
-  extraActions?: readonly {
-    label: string;
-    onClick: () => void;
-    disabled?: boolean;
-  }[];
+  deleteDisabled?: string;
+  deleteLabel?: string;
+  deleteActionLabel?: string;
+  deleteDescription?: ReactNode;
+  archiveDescription?: ReactNode;
+  icon?: boolean;
+  className?: string;
+  dialogClassName?: string;
+  extraActions?: readonly RecordAction[];
+  actionsAfterEdit?: readonly RecordAction[];
 }) {
   const archived =
     'recordStatus' in record && record.recordStatus === 'archived';
   const [action, setAction] = useState<'delete' | 'status'>();
   const menu = useRef<HTMLDetailsElement>(null);
+  useDismissActionDisclosure(menu);
+  const deleteReasonId = useId();
   const target = resource + '/' + record.id;
   const impact = writes.impactFor(target);
   const statusAction = archived ? 'Reactivate' : 'Archive';
@@ -442,33 +503,48 @@ export function RecordActions({
     if (ok) close();
   }
 
+  function showActions(actions: readonly RecordAction[]) {
+    return actions.map(({ label, onClick, disabled, reason }) => (
+      <button
+        key={label}
+        type="button"
+        disabled={disabled || writes.busy}
+        onClick={() => select(onClick)}
+      >
+        {label}
+        {reason && <small className={styles.actionReason}>{reason}</small>}
+      </button>
+    ));
+  }
+
   return (
     <div className={styles.actions}>
-      <details ref={menu} className={styles.recordMenu}>
-        <summary aria-label={`Actions for ${record.name}`}>⋯</summary>
+      <details
+        ref={menu}
+        className={
+          className ? `${styles.recordMenu} ${className}` : styles.recordMenu
+        }
+      >
+        <summary aria-label={`Actions for ${record.name}`}>
+          {icon ? <KumikoIcon name="more" size={16} /> : '⋯'}
+        </summary>
         <div className={styles.recordMenuItems}>
-          {extraActions.map(({ label, onClick, disabled }) => (
-            <button
-              key={label}
-              type="button"
-              disabled={disabled || writes.busy}
-              onClick={() => select(onClick)}
-            >
-              {label}
-            </button>
-          ))}
+          {showActions(extraActions)}
           {inspect && (
             <button type="button" onClick={() => select(inspect)}>
               View holidays
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => select(edit)}
-            disabled={writes.busy}
-          >
-            Edit
-          </button>
+          {edit && (
+            <button
+              type="button"
+              onClick={() => select(edit)}
+              disabled={writes.busy}
+            >
+              {editLabel}
+            </button>
+          )}
+          {showActions(actionsAfterEdit)}
           {'recordStatus' in record && (
             <button
               type="button"
@@ -481,20 +557,37 @@ export function RecordActions({
           {allowDelete && (
             <button
               type="button"
-              disabled={writes.busy}
+              disabled={writes.busy || Boolean(deleteDisabled)}
+              aria-label={deleteActionLabel}
+              aria-describedby={deleteDisabled ? deleteReasonId : undefined}
               onClick={() => select(() => setAction('delete'))}
             >
-              Delete
+              {deleteActionLabel}
+              {deleteDisabled && (
+                <small className={styles.actionReason} id={deleteReasonId}>
+                  {deleteDisabled}
+                </small>
+              )}
             </button>
           )}
         </div>
       </details>
       {action ? (
         <MutationDialog
-          title={`${action === 'delete' ? 'Delete' : statusAction} ${record.name}`}
+          title={`${action === 'delete' ? 'Delete' : statusAction} ${record.name}${dialogClassName ? '?' : ''}`}
+          className={dialogClassName}
           busy={writes.busy}
           close={close}
         >
+          {action === 'status' &&
+            !archived &&
+            archiveDescription &&
+            (typeof archiveDescription === 'string' ? (
+              <p>{archiveDescription}</p>
+            ) : (
+              archiveDescription
+            ))}
+          {action === 'delete' && deleteDescription}
           {impact ? (
             <div className={styles.confirmImpact}>
               <p>{writes.errorFor(target)}</p>
@@ -538,14 +631,18 @@ export function RecordActions({
             </button>
             <button
               type="button"
-              className={styles.primary}
+              className={
+                action === 'delete' && deleteLabel
+                  ? styles.danger
+                  : styles.primary
+              }
               onClick={() => void confirm()}
               disabled={writes.busy}
             >
               {action === 'delete'
                 ? impact
                   ? 'Delete and discard configuration'
-                  : 'Confirm delete'
+                  : (deleteLabel ?? 'Confirm delete')
                 : statusAction}
             </button>
           </div>
@@ -556,6 +653,13 @@ export function RecordActions({
     </div>
   );
 }
+
+type RecordAction = {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  reason?: string;
+};
 
 function WriteError({ error }: { error?: string }) {
   return error ? (

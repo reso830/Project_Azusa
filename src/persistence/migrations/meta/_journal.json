@@ -43,6 +43,13 @@
       "when": 1796322739018,
       "tag": "0005_settings_m0_alignment",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796630113263,
+      "tag": "0006_sprint_archive",
+      "breakpoints": true
     }
   ]
 }

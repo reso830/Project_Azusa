@@ -58,7 +58,14 @@ async function seedCapacityReviews(db: PgliteDatabase, actor: string) {
     if (meetingDays.length > 0) {
       const schedules = await tx
         .select({
-          iteration: iterations,
+          iteration: {
+            id: iterations.id,
+            piId: iterations.piId,
+            name: iterations.name,
+            kind: iterations.kind,
+            startDate: iterations.startDate,
+            endDate: iterations.endDate,
+          },
           teamId: teams.id,
           offset: teams.sprintOffsetWorkdays,
         })

@@ -138,8 +138,11 @@ test('keyboard-only shell navigation reaches all nine destinations', async ({
     await expect(page).toHaveTitle(`${destination.title} · Azusa`);
     if (destination.href === '/capacity') {
       await expect(
-        page.getByRole('link', { name: 'Team calendar', exact: true }).first(),
-      ).toBeVisible();
+        page.getByRole('main').getByRole('link', {
+          name: 'Team calendar',
+          exact: true,
+        }),
+      ).toHaveCount(0);
     } else if (destination.href === '/calendar') {
       await expect(
         page.getByRole('main').getByRole('link', { name: 'Sprint planning' }),
@@ -151,6 +154,9 @@ test('keyboard-only shell navigation reaches all nine destinations', async ({
       await expect(page.locator('main')).toContainText(
         'This feature is not yet implemented.',
       );
+      await expect(
+        page.getByRole('heading', { name: 'Foundation status', exact: true }),
+      ).toHaveCount(0);
     }
     await expect(menu).toHaveCount(0);
   }
@@ -273,13 +279,7 @@ test('diagnostic record persists across reload and each startup failure is surfa
   page,
 }) => {
   await ready(page);
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/health/check') &&
-      response.request().method() === 'POST',
-  );
-  await page.getByRole('button', { name: 'Record diagnostic check' }).click();
-  const response = await responsePromise;
+  const response = await page.request.post('/api/health/check', { data: {} });
   expect(response.status()).toBe(201);
   expect(response.headers()['cache-control']).toBe('no-store');
   const result = await response.json();
@@ -296,14 +296,8 @@ test('diagnostic record persists across reload and each startup failure is surfa
   expect(result.record.updatedAt).toMatch(/Z$/);
   const health = HealthResponseSchema.parse(result.health);
   expect(health.actor).toBe('local:sm');
-  await expect(page.getByRole('status')).toHaveText(
-    'Diagnostic check recorded.',
-  );
   await page.reload();
   await expect(page.getByRole('timer')).toContainText('No active PI');
-  const card = page.getByRole('region', { name: 'Foundation status' });
-  await expect(card).toContainText(result.record.id);
-  await expect(card.locator('time')).toHaveText(result.record.updatedAt);
   const persisted = HealthResponseSchema.parse(
     await (await page.request.get('/api/health')).json(),
   );
@@ -366,8 +360,10 @@ test('startup snapshot is visible and sibling restore preserves the running data
     lastBackupTrigger: 'auto',
     lastBackupId: expect.stringMatching(/-auto$/),
   });
-  const card = page.getByRole('region', { name: 'Foundation status' });
-  await expect(card).toContainText(initial.backup.lastBackupId!);
+  await page.goto('/settings/app/backup-and-data');
+  await expect(
+    page.getByRole('row').filter({ hasText: initial.backup.lastBackupId! }),
+  ).toBeVisible();
   const manifest = BackupManifestSchema.parse(
     JSON.parse(
       await readFile(

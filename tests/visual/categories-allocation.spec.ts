@@ -55,10 +55,6 @@ for (const width of [1440, 1024, 768]) {
         return route.fulfill({ json: catalogResponse() });
       },
     );
-    await page.route('**/api/categories/sample', (route) => {
-      categories = fixture;
-      return route.fulfill({ status: 201, json: catalogResponse() });
-    });
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/settings/art/work-categories');
     const nav = page.getByRole('navigation', { name: 'Settings sections' });
@@ -78,13 +74,13 @@ for (const width of [1440, 1024, 768]) {
       await expect(alert).toContainText('Category catalog unavailable.');
       await alert.getByRole('button', { name: 'Retry' }).click();
       await expect(
-        catalog.getByRole('button', { name: 'Apply sample catalog' }),
+        catalog.getByText('No work categories configured for this ART.'),
       ).toBeVisible();
       await catalog.getByLabel('Show archived', { exact: true }).uncheck();
     }
     await expect(
       page.getByRole('button', { name: 'Apply sample catalog' }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
       page.getByText('Not configured', { exact: true }).first(),
     ).toBeVisible();
@@ -92,9 +88,24 @@ for (const width of [1440, 1024, 768]) {
       path: info.outputPath('categories-empty.png'),
       fullPage: true,
     });
-    await page.getByRole('button', { name: 'Apply sample catalog' }).click();
-    await expect(catalog.getByText('100% ✓', { exact: true })).toBeVisible();
+    categories = fixture;
+    await page.reload();
+    await expect(catalog.getByText('100%', { exact: true })).toBeVisible();
     expect(overlaps(await bounds(nav), await bounds(catalog))).toBe(false);
+    for (const label of [
+      'Category',
+      'Short label',
+      'Kind',
+      'Used for',
+      'Allocation',
+    ]) {
+      await expect(
+        catalog.getByText(label, { exact: true }).first(),
+      ).toBeVisible();
+    }
+    await expect(
+      catalog.getByRole('heading', { name: 'ART Work Categories' }),
+    ).toHaveCount(0);
     await expect(
       catalog.getByRole('group', { name: 'Training' }),
     ).toBeVisible();
@@ -128,8 +139,44 @@ for (const width of [1440, 1024, 768]) {
       path: info.outputPath('categories-populated.png'),
       fullPage: true,
     });
+    const featureActions = catalog.getByRole('button', {
+      name: 'Actions for Feature development',
+    });
+    await featureActions.click();
+    const featureMenu = catalog.getByRole('menu', {
+      name: 'Actions for Feature development',
+    });
+    const options = featureMenu.getByRole('menuitem');
+    await expect(options).toHaveCount(2);
+    await expect(options.nth(0)).toHaveAccessibleName('Edit');
+    await expect(options.nth(1)).toHaveAccessibleName('Archive');
+    await expect(options.nth(1)).toBeDisabled();
+    await page.screenshot({
+      path: info.outputPath('category-feature-actions.png'),
+      fullPage: true,
+    });
+    await page.keyboard.press('Escape');
+    await expect(featureMenu).toBeHidden();
+    if (width === 1440) {
+      await catalog
+        .getByRole('button', { name: 'Actions for Enablers' })
+        .click();
+      await catalog.getByRole('menuitem', { name: 'Archive' }).click();
+      const archive = page.getByRole('dialog', { name: 'Archive Enablers?' });
+      expect((await bounds(archive)).width).toBe(440);
+      await expect(archive).toContainText('Development total drops to 86%');
+      await archive.screenshot({
+        path: info.outputPath('category-archive.png'),
+      });
+      await archive.getByRole('button', { name: 'Cancel' }).click();
+    }
     await catalog.getByRole('button', { name: 'Add Category' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add Category' });
+    const dialog = page.getByRole('dialog', { name: 'New category' });
+    expect((await bounds(dialog)).width).toBe(460);
+    await expect(
+      dialog.getByRole('group', { name: 'Planned in' }),
+    ).toBeVisible();
+    await expect(dialog.getByRole('group', { name: 'Used for' })).toBeVisible();
     const palette = dialog.getByRole('group', { name: 'Colour' });
     await expect(palette.getByRole('button')).toHaveCount(10);
     await palette.getByRole('button', { name: 'Sky blue' }).click();

@@ -399,6 +399,25 @@ it('saves complete splits atomically and flags only eligible drifting pairs', as
       isValid: !archived,
     });
   }
+  const allocationsBeforeEdit = await db.select().from(teamCategoryAllocations);
+  await expect(
+    service.updateCategory(db, debt.id, { defaultPct: 8 }, options),
+  ).resolves.toMatchObject({ defaultPct: 8 });
+  const afterCategoryEdit = await service.getTeamPiAllocation(
+    db,
+    pair,
+    options,
+  );
+  expect(
+    afterCategoryEdit.items.find(({ categoryId }) => categoryId === debt.id),
+  ).toMatchObject({ artDefaultPct: 8, effectivePct: 7 });
+  expect(await db.select().from(teamCategoryAllocations)).toEqual(
+    allocationsBeforeEdit,
+  );
+  const overhead = listed.categories.find(({ kind }) => kind === 'overhead')!;
+  await expect(
+    service.updateCategory(db, overhead.id, { defaultPct: 8 }, options),
+  ).rejects.toMatchObject({ status: 400 });
 }, 60000);
 
 it('preserves archived overrides, allows role edits, and rechecks totals after catalog changes', async () => {

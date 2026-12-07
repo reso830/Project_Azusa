@@ -225,12 +225,19 @@ export const iterations = pgTable(
     kind: text('kind', { enum: ['development', 'ip'] })
       .notNull()
       .default('development'),
+    recordStatus: text('record_status', { enum: ['active', 'archived'] })
+      .notNull()
+      .default('active'),
     startDate: text('start_date').notNull(),
     endDate: text('end_date').notNull(),
   },
   (t) => [
     check('iterations_name_nonempty', sql`length(trim(${t.name})) > 0`),
     check('iterations_kind_valid', sql`${t.kind} in ('development', 'ip')`),
+    check(
+      'iterations_record_status_valid',
+      sql`${t.recordStatus} in ('active', 'archived')`,
+    ),
     check(
       'iterations_start_date_valid',
       sql`${t.startDate} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`,

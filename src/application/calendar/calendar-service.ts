@@ -91,7 +91,12 @@ export function getTeamSprintCalendar(
   );
   const today = options.today ?? getServerTodayIsoDate();
   return db.transaction(async (tx) => {
-    const inputs = await readTeamPiCapacityInput(tx, { teamId, piId }, today);
+    const inputs = await readTeamPiCapacityInput(
+      tx,
+      { teamId, piId },
+      today,
+      iterationId,
+    );
     const iteration = requireRecord(
       await tx.select().from(iterations).where(eq(iterations.id, iterationId)),
       'Iteration',
@@ -99,6 +104,7 @@ export function getTeamSprintCalendar(
     if (iteration.piId !== piId)
       throw new ConflictError('The Iteration must belong to the selected PI.');
     const calendar = calculateTeamSprintCalendarCapacity(inputs, iterationId);
+    const archivedSprint = iteration.recordStatus === 'archived';
     const milestonesInWindow = await tx
       .select()
       .from(milestones)
@@ -127,6 +133,8 @@ export function getTeamSprintCalendar(
     );
     return {
       ...calendar,
+      readOnly: calendar.readOnly || archivedSprint,
+      archivedSprint,
       today,
       ceremonies: ceremonyRows,
       meetings: meetingRows,
@@ -415,6 +423,7 @@ async function inAssignedSprintWindow(tx: Tx, memberId: string, date: string) {
         eq(teams.recordStatus, 'active'),
         eq(trains.recordStatus, 'active'),
         eq(pis.recordStatus, 'active'),
+        eq(iterations.recordStatus, 'active'),
       ),
     )
     .orderBy(asc(teams.id), asc(iterations.startDate));
@@ -642,6 +651,7 @@ async function validateCeremony(
     'Iteration',
   );
   requireActive(pi, 'PI');
+  requireActive(iteration, 'Iteration');
   if (team.trainId !== pi.trainId)
     throw new ConflictError(
       'The Team and Iteration must belong to the same ART.',

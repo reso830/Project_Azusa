@@ -40,7 +40,10 @@ import {
   updateTeam,
 } from '@/application/organization/organization-service';
 import {
+  createIteration,
   deleteIteration,
+  listIterations,
+  listPis,
   updateIteration,
 } from '@/application/organization/cadence-service';
 import {
@@ -183,6 +186,72 @@ function holiday(
 ) {
   return { locationId, date, name, source, portion, confirmed: false };
 }
+
+it('archives a Sprint without losing its calendar, preserving the reserved dates and keeping historical reads read-only', async () => {
+  const ceremonyInput = {
+    teamId,
+    iterationId,
+    name: 'Archive test planning',
+    date: start,
+    durationMinutes: 60,
+    isRecurringDaily: false,
+  };
+  const { ceremony } = await createCeremony(db, ceremonyInput, today);
+  const original = await getTeamSprintCalendar(db, context, today);
+  expect(original.readOnly).toBe(false);
+  await updateIteration(db, iterationId, { recordStatus: 'archived' });
+  expect((await listIterations(db, piId)).map(({ id }) => id)).toEqual([
+    second,
+  ]);
+  expect(await listPis(db, { trainId, includeArchived: true })).toEqual([
+    expect.objectContaining({
+      iterations: expect.arrayContaining([
+        expect.objectContaining({
+          id: iterationId,
+          recordStatus: 'archived',
+          hasPlannedWork: true,
+        }),
+      ]),
+    }),
+  ]);
+  await expect(
+    createIteration(db, piId, {
+      name: 'Conflicting Sprint',
+      kind: 'development',
+      startDate: start,
+      endDate: '2027-01-08',
+    }),
+  ).rejects.toMatchObject({
+    status: 409,
+    message: expect.stringMatching(/overlap/i),
+  });
+
+  const historical = await getTeamSprintCalendar(db, context, today);
+  expect(historical).toEqual({
+    ...original,
+    archivedSprint: true,
+    readOnly: true,
+  });
+  expect(
+    (await getTeamPiCapacity(db, { teamId, piId }, today)).iterations.map(
+      ({ iterationId }) => iterationId,
+    ),
+  ).toEqual([second]);
+  await expect(
+    createCeremony(db, { ...ceremonyInput, name: 'Another planning' }, today),
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(
+    updateCeremony(db, ceremony.id, { durationMinutes: 90 }, today),
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(deleteCeremony(db, ceremony.id)).rejects.toMatchObject({
+    status: 409,
+  });
+  await expect(deleteIteration(db, iterationId)).rejects.toMatchObject({
+    status: 409,
+  });
+  await updateIteration(db, iterationId, { recordStatus: 'active' });
+  expect(await getTeamSprintCalendar(db, context, today)).toEqual(original);
+});
 
 async function views() {
   const [first, last, pi] = await Promise.all([

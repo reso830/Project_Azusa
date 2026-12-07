@@ -382,7 +382,7 @@ it('rejects malformed inputs before opening the database and exposes the recover
         ...makeCategory(id),
         kind: 'development',
         semanticRole: 'standard',
-        defaultPct: 0,
+        defaultPct: 101,
       }),
     ),
     await category.PATCH(

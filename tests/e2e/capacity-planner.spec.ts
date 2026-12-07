@@ -280,12 +280,7 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await expect(page.getByText(saveError, { exact: true })).toHaveCount(1);
     await page.keyboard.press('Escape');
     const openSettings = () =>
-      page
-        .getByRole('link', {
-          name: 'Planning and capacity settings',
-          exact: true,
-        })
-        .click();
+      page.goto('/settings/team/planning-and-capacity');
     const saveTeam = () =>
       page.getByRole('button', { name: 'Save Team defaults' }).click();
     await openSettings();
@@ -533,12 +528,11 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
       page.getByText(/Drift warning|Invalid allocation/),
     ).toBeVisible();
     await expect(allocation.getByText('Total 100% ✓')).toHaveCount(0);
-    await page
-      .getByRole('link', { name: 'Team calendar', exact: true })
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/calendar$/);
-    await openCapacity(page);
+    await expect(
+      page
+        .getByRole('main')
+        .getByRole('link', { name: 'Team calendar', exact: true }),
+    ).toHaveCount(0);
     await page
       .getByRole('link', { name: /Manage Work categories/ })
       .first()
@@ -574,7 +568,7 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     ).toBeVisible();
     await expect(context).toContainText('PI-2027.2');
     await expect(
-      page.getByRole('button', { name: 'Edit PI allocation' }),
+      page.getByRole('button', { name: /^Adjust .* allocation,/ }),
     ).toHaveCount(0);
     await expect(
       summary.getByRole('button', { name: 'Edit PI velocity override' }),

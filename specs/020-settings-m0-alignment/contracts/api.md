@@ -44,7 +44,7 @@ Returns database health, completed snapshots list (sorted by `createdAt` descend
   "database": {
     "status": "healthy",
     "location": "D:/Alvin/_CodeProjects/Project_Azusa/.azusa/data/db",
-    "schemaVersion": "0005_settings_m0_alignment",
+    "schemaVersion": "0006_sprint_archive",
     "lastCheckedAt": "2026-12-03T09:15:00.000Z",
     "issue": null,
     "nextSteps": null
@@ -215,6 +215,8 @@ Reused directly by `/capacity`'s now-editable `TeamAllocationMatrix`.
 - `GET /api/categories/allocations?teamId=<uuid>&piId=<uuid>`: Performs zero writes. Returns explicit `team_category_allocations` rows; any active development category added/reactivated/kind-changed after PI creation with no stored row is returned as **`overridePct: 0, effectivePct: 0, source: 'unallocated_in_pi'`** (so submitting the editable matrix unchanged to `PUT` preserves `0%` and keeps the 100% total valid).
 - `PUT /api/categories/allocations`: Updates explicit `team_category_allocations` rows for `(teamId, piId)`. Passing `overridePct: null` for a category resolves to the Team's current default (or ART default if no Team default exists) and stores that resolved integer explicitly (no live inheritance). Total across all active development categories must equal `100%`.
 - `DELETE /api/categories/allocations?teamId=<uuid>&piId=<uuid>`: Resets the PI's explicit `team_category_allocations` rows to the Team's current defaults (falling back to ART defaults) rather than leaving zero rows for live inheritance.
+
+The Work categories editor sends optional `defaultPct` (an integer from 0 to 100) on `POST /api/categories` or `PATCH /api/categories/:id` for Development categories. This edits a single ART default without changing PI allocations. The bulk ART defaults save still requires a total of 100%.
 
 ---
 

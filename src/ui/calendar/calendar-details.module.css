@@ -60,7 +60,38 @@
 }
 
 .inlineRow .modalRemove.modalRemove {
+  display: grid;
+  place-items: center;
   width: 38px;
   height: 38px;
   color: #70737b;
+}
+
+.milestoneList {
+  display: grid;
+  gap: 8px;
+}
+
+.attendeeChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.attendeeChoices.attendeeChoices button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px 0 4px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: #f4f1ec;
+  color: #67635c;
+  font-size: 13px;
+}
+.attendeeChoices.attendeeChoices button[aria-pressed='true'] {
+  border-color: #1a1b22;
+  background: #fff;
+  color: #1a1b22;
 }

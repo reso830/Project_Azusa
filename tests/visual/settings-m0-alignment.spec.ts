@@ -113,7 +113,10 @@ for (const width of [1440, 1024, 768]) {
       await expect(reset).toBeEnabled();
       await expect(tile).toHaveCSS('background-color', 'rgb(252, 239, 226)');
       expect(overlaps(await bounds(edit), await bounds(reset))).toBe(false);
-      await page.getByRole('button', { name: 'Edit PI allocation' }).click();
+      await page
+        .getByRole('button', { name: /^Adjust .* allocation,/ })
+        .first()
+        .click();
       const matrix = page.getByRole('form', { name: 'Edit PI allocation' });
       await expect(
         matrix.getByRole('button', { name: 'Reset to Team defaults' }),

@@ -34,6 +34,12 @@ for (const width of [1440, 1024, 768]) {
       totalBytes: 4096,
       fileCount: 11,
     };
+    const manual = {
+      ...backup,
+      backupId: 'backup-20270203-0900-manual',
+      createdAt: '2027-02-03T01:00:00.000Z',
+      kind: 'manual',
+    };
     let health: 'healthy' | 'problem_found' = 'healthy';
     let empty = false;
     let team = {
@@ -111,7 +117,7 @@ for (const width of [1440, 1024, 768]) {
           database: {
             status: health,
             location: databasePath,
-            schemaVersion: '0005_settings_m0_alignment',
+            schemaVersion: '0006_sprint_archive',
             lastCheckedAt: checkedAt,
             issue:
               health === 'problem_found'
@@ -121,11 +127,12 @@ for (const width of [1440, 1024, 768]) {
               health === 'problem_found' ? 'Restore a verified backup.' : null,
           },
           backupDirectory: '/local/azusa/data/backups',
-          backups: empty ? [] : [backup],
+          startupBackupTrigger: 'skipped_daily_exists',
+          backups: empty ? [] : [backup, manual],
           retention: {
             maxAutomatic: 10,
             automaticCount: empty ? 0 : 1,
-            manualCount: 0,
+            manualCount: empty ? 0 : 1,
           },
           cliCommands: {
             backup: 'npm run db:backup',
@@ -140,6 +147,29 @@ for (const width of [1440, 1024, 768]) {
     await expect(
       nav.getByRole('link', { name: 'Planning and capacity' }),
     ).toHaveAttribute('aria-current', 'page');
+    const teamPicker = page.getByRole('button', {
+      name: 'Team: Palawan. Switch Team',
+    });
+    await expect(teamPicker).toHaveCSS('min-height', '40px');
+    await teamPicker.press('ArrowDown');
+    const teamMenu = page.getByRole('menu', { name: 'Switch Team' });
+    await expect(
+      teamMenu
+        .getByRole('group', { name: 'Payments ART' })
+        .getByRole('menuitemradio', { name: 'Palawan' }),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(teamPicker).toBeFocused();
+    const workday = page.getByRole('spinbutton', { name: 'Workday hours' });
+    await expect(workday).toHaveCSS('width', '72px');
+    if (width === 1440) {
+      const seed = page.getByRole('spinbutton', { name: 'Seed velocity' });
+      expect((await bounds(seed)).y).toBeCloseTo((await bounds(workday)).y, 0);
+    }
+    await expect(page.getByText('Sprint override', { exact: true })).toHaveCSS(
+      'background-color',
+      'rgb(252, 239, 226)',
+    );
     await expect(
       page.getByRole('spinbutton', { name: 'Training' }),
     ).toHaveValue('4');
@@ -194,6 +224,35 @@ for (const width of [1440, 1024, 768]) {
     await expect(page).toHaveURL('/settings/app/backup-and-data');
     await expect(page.getByText('Healthy', { exact: true })).toBeVisible();
     await expect(page.getByText(backup.backupId)).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Healthy' }),
+    ).toHaveCSS('background-color', 'rgb(231, 243, 234)');
+    const backups = page.getByRole('region', { name: 'Backups' });
+    await expect(backups.getByRole('columnheader')).toHaveText([
+      'Snapshot',
+      'Kind',
+      'Taken',
+    ]);
+    await expect(backups.getByText('Manual', { exact: true })).toHaveCSS(
+      'background-color',
+      'rgb(252, 239, 226)',
+    );
+    await expect(
+      backups.getByText(/an automatic snapshot already exists for today/i),
+    ).toBeVisible();
+    const commands = page.getByRole('region', { name: 'Back up or restore' });
+    const backupCommand = commands.getByText('npm run db:backup', {
+      exact: true,
+    });
+    const restoreCommand = commands.getByText(/--force-overwrite-active/);
+    await expect(backupCommand).toHaveCSS(
+      'background-color',
+      'rgb(26, 27, 34)',
+    );
+    expect((await bounds(backupCommand)).y).toBeCloseTo(
+      (await bounds(restoreCommand)).y,
+      0,
+    );
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
@@ -252,12 +311,6 @@ for (const width of [1440, 1024, 768]) {
       await expect(card).toHaveCSS('border-top-width', '0px');
       await expect(card).toHaveCSS('box-shadow', 'none');
     }
-    const diagnostic = page.getByRole('button', {
-      name: 'Record diagnostic check',
-    });
-    await expect(diagnostic).toHaveCSS('background-color', 'rgb(26, 27, 34)');
-    await expect(diagnostic).toHaveCSS('color', 'rgb(255, 255, 255)');
-
     const timeBox = await bounds(today);
     await expect(today).toHaveCSS('position', 'static');
     expect(timeBox.x + timeBox.width).toBeCloseTo(
@@ -427,7 +480,6 @@ for (const width of [1440, 1024, 768]) {
       profileMenu.getByRole('menuitem', { name: 'About' }),
     ).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(diagnostic).toBeFocused();
     await expect(page.locator('#azusa-profile-menu')).toHaveCount(0);
 
     expect(
@@ -521,7 +573,28 @@ for (const width of [1440, 1024, 768]) {
         (route) => route.fulfill({ json: rows }),
       );
     await page.goto('/settings/organization/arts-and-teams');
+    const intro = (title: string) =>
+      page.getByRole('heading', { name: title, exact: true }).locator('..');
+    const expectFullIntro = async (title: string) => {
+      const header = intro(title);
+      expect((await bounds(header.locator('p'))).width).toBeCloseTo(
+        (await bounds(header)).width,
+      );
+    };
+    await expectFullIntro('ARTs and teams');
+    const artPicker = page.getByRole('combobox', { name: 'ART', exact: true });
+    const emptyArtOption = artPicker.locator('option').filter({
+      hasText: /^Select ART$/,
+    });
+    await expect(artPicker).toBeVisible();
+    await expect(artPicker).toHaveCSS('font-family', /IBM Plex Sans/);
+    await expect(artPicker).toHaveCSS('font-size', '14px');
+    await expect(artPicker).toHaveCSS('font-weight', '700');
+    await expect(emptyArtOption).toHaveCount(0);
     await page.getByRole('button', { name: 'Expand all' }).click();
+    await expect(
+      page.getByRole('button', { name: /^Palawan \(/ }).locator('svg'),
+    ).toBeVisible();
     await expect(
       page.getByRole('region', { name: 'Members of Palawan' }),
     ).toContainText('Sam Morales');
@@ -541,9 +614,30 @@ for (const width of [1440, 1024, 768]) {
       page.getByRole('region', { name: 'Members of Palawan' }),
     ).toHaveCount(0);
 
+    await page.clock.setFixedTime(new Date('2027-02-04T01:00:00Z'));
     await page.goto('/settings/organization/iterations');
+    await expectFullIntro('Iterations');
+    await expect(artPicker).toBeVisible();
+    await expect(artPicker).toHaveCSS('font-family', /IBM Plex Sans/);
+    await expect(artPicker).toHaveCSS('font-size', '14px');
+    await expect(artPicker).toHaveCSS('font-weight', '700');
+    await expect(emptyArtOption).toHaveCount(0);
+    await expect(page.getByText('Team schedule preview')).toHaveCount(0);
     await page.getByRole('button', { name: 'Expand all' }).click();
+    await expect(
+      page
+        .getByRole('button', { name: 'PI-2027.1', exact: true })
+        .locator('svg'),
+    ).toBeVisible();
     await expect(page.getByText('2 Teams', { exact: true })).toBeVisible();
+    await expect(page.getByText('Current', { exact: true })).toHaveCSS(
+      'background-color',
+      'rgb(253, 231, 209)',
+    );
+    await expect(page.getByText('Upcoming', { exact: true })).toHaveCSS(
+      'background-color',
+      'rgb(228, 238, 252)',
+    );
     await expect(
       page.getByRole('region', { name: 'Sprints in PI-2027.1' }),
     ).toContainText('2706');
@@ -577,8 +671,11 @@ test('all nine destinations render with their intended screen', async ({
     );
     if (destination.href === '/capacity') {
       await expect(
-        page.getByRole('link', { name: 'Team calendar', exact: true }).first(),
-      ).toBeVisible();
+        page.getByRole('main').getByRole('link', {
+          name: 'Team calendar',
+          exact: true,
+        }),
+      ).toHaveCount(0);
       continue;
     }
     if (destination.href === '/calendar') {
@@ -595,7 +692,7 @@ test('all nine destinations render with their intended screen', async ({
     );
     await expect(
       page.getByRole('heading', { name: 'Foundation status' }),
-    ).toBeVisible();
+    ).toHaveCount(0);
   }
   await page.goto('/settings');
   await expect(page).toHaveURL('/settings/organization/arts-and-teams');

@@ -3,18 +3,28 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import type { getTeamDefaults } from '@/application/settings/team-defaults-service';
+import { KumikoIcon } from '../icons/KumikoIcon';
 import { useRows, RowsState, type RecordState } from '../organization/controls';
+import { ContextPicker } from '../shell/HeaderContextSelector';
 import { useOrganizationContext } from '../shell/OrganizationContext';
 import { SettingsHeading } from './SettingsShell';
 import styles from './settings.module.css';
+import detail from './settings-detail.module.css';
 
 type Defaults = Awaited<ReturnType<typeof getTeamDefaults>>;
 type Team = RecordState & { trainId: string };
 const numberOrNull = (value: string) => (value === '' ? null : Number(value));
 
+function decimalValue(value: number | null, digits: number) {
+  if (value === null) return '';
+  const formatted = value.toFixed(digits);
+  return Number(formatted) === value ? formatted : String(value);
+}
+
 export function PlanningAndCapacitySection() {
   const { selected } = useOrganizationContext();
   const [teamId, selectTeam] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const arts = useRows<RecordState>('trains?includeArchived=true', 0);
   const teams = useRows<Team>('teams?includeArchived=true', 0);
   const current =
@@ -23,37 +33,41 @@ export function PlanningAndCapacitySection() {
   const art = arts.rows.find(({ id }) => id === current?.trainId);
   return (
     <>
-      <div className={styles.toolbar}>
-        <SettingsHeading title="Planning and capacity">
-          How the Team plans, turns hours into capacity and velocity, and
-          deducts time for overhead. Capacity comes from the{' '}
-          <Link href="/calendar">Team calendar</Link>.
-        </SettingsHeading>
-        {current && (
-          <div className={styles.breadcrumb}>
-            <strong>{art?.name}</strong>
-            <span aria-hidden="true">›</span>
-            <select
-              aria-label="Team"
-              value={current.id}
-              onChange={(event) => selectTeam(event.target.value)}
-            >
-              {arts.rows.map(({ id, name }) => (
-                <optgroup key={id} label={name}>
-                  {teams.rows
-                    .filter(({ trainId }) => trainId === id)
-                    .map((team) => (
-                      <option key={team.id} value={team.id}>
-                        {team.name}
-                        {team.recordStatus === 'archived' ? ' (archived)' : ''}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+      <SettingsHeading title="Planning and capacity">
+        How the Team plans, turns hours into capacity and velocity, and deducts
+        time for overhead.
+        <br />
+        Capacity comes from the <Link href="/calendar">Team calendar</Link>.
+      </SettingsHeading>
+      {current && art && (
+        <div className={detail.teamScope}>
+          <strong>{art.name}</strong>
+          <KumikoIcon
+            name="chevron"
+            size={12}
+            className={detail.breadcrumbChevron}
+          />
+          <ContextPicker
+            className={detail.teamPicker}
+            kind="team"
+            name={current.name}
+            selectedId={current.id}
+            groups={arts.rows.flatMap(({ id, name }) => {
+              const choices = teams.rows
+                .filter(({ trainId }) => trainId === id)
+                .map(({ id, name, recordStatus }) => ({
+                  id,
+                  name:
+                    recordStatus === 'archived' ? `${name} (archived)` : name,
+                }));
+              return choices.length ? [{ label: name, choices }] : [];
+            })}
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            select={selectTeam}
+          />
+        </div>
+      )}
       <RowsState data={arts} />
       <RowsState
         data={teams}
@@ -160,6 +174,10 @@ function DefaultsForm({
       sum + (numberOrNull(allocation[index]!) ?? row.artDefaultPct),
     0,
   );
+  const artTotal = allocationDefaults.rows.reduce(
+    (sum, row) => sum + row.artDefaultPct,
+    0,
+  );
   const overheadField =
     mode === 'fixed_hours' ? 'fixedHoursValue' : 'percentValue';
 
@@ -233,60 +251,72 @@ function DefaultsForm({
       {readOnly && <p className={styles.warning}>Archived — read-only</p>}
       <fieldset
         disabled={busy || readOnly}
-        className={styles.card}
+        className={`${styles.card} ${detail.responsiveCard}`}
         aria-label="Planning style"
       >
-        <h3>Planning style</h3>
-        <p className={styles.description}>
-          Decides what each person’s load ring measures on Sprint planning. SP
-          stays team-level in both.
-        </p>
-        <div className={styles.tiles}>
+        <div className={detail.cardHeading}>
+          <h3>Planning style</h3>
+          <p className={styles.description}>
+            Decides what each person’s load ring measures on Sprint planning. SP
+            stays team-level in both.
+          </p>
+        </div>
+        <div
+          className={detail.modelGrid}
+          role="radiogroup"
+          aria-label="Planning style"
+        >
           {[
             [
               'owner',
               'Owner model',
               'Each item’s SP counts toward its owner.',
-              'Person load = owned SP + held buffers vs. forecast SP (dev days × velocity).',
+              'Person load = owned SP + held buffers vs their forecast SP (dev days × velocity).',
             ],
             [
               'distributed',
               'Distributed model',
               'Work is split into tasks across people.',
-              'Person load = assigned task hours + buffers as hours vs. development hours. The owner is still required.',
+              'Person load = assigned task hours + buffers as hours vs their dev hours. The owner is still required, and Sprint backlog items must be tasked.',
             ],
           ].map(([value, label, description, rule]) => (
-            <label className={styles.model} key={value}>
-              <span>
+            <label className={detail.model} key={value}>
+              <span className={detail.modelTitle}>
                 <input
+                  aria-label={label}
                   type="radio"
                   name="planningStyle"
                   value={value}
                   defaultChecked={team.planningStyle === value}
-                />{' '}
+                />
                 <strong>{label}</strong>
               </span>
               <span>{description}</span>
-              <small className={styles.description}>{rule}</small>
+              <small>{rule}</small>
             </label>
           ))}
         </div>
-        <p className={styles.status}>
-          Each Sprint keeps the model it started with. A change applies from the
-          next Sprint.
+        <p className={detail.modelNotice}>
+          <KumikoIcon name="info" size={16} color="#67635C" />
+          <span>
+            Each Sprint keeps the model it started with. A change applies from
+            the next Sprint.
+          </span>
         </p>
       </fieldset>
       <fieldset
         disabled={busy || readOnly}
-        className={styles.card}
+        className={`${styles.card} ${detail.responsiveCard}`}
         aria-label="Capacity and velocity"
       >
-        <h3>Capacity and velocity</h3>
-        <p className={styles.description}>
-          Turns each person’s day into dev hours, and dev hours into story
-          points.
-        </p>
-        <div className={styles.tiles}>
+        <div className={detail.cardHeading}>
+          <h3>Capacity and velocity</h3>
+          <p className={styles.description}>
+            Turns each person’s day into dev hours, and dev hours into story
+            points.
+          </p>
+        </div>
+        <div className={detail.capacityGrid}>
           {(
             [
               [
@@ -327,9 +357,9 @@ function DefaultsForm({
               ],
             ] as const
           ).map(([name, label, min, max, step, unit, help]) => (
-            <label key={name} className={styles.tile}>
-              {label}
-              <span className={styles.unitField}>
+            <label key={name} className={detail.capacityTile}>
+              <strong>{label}</strong>
+              <span className={detail.unitField}>
                 <input
                   aria-label={label}
                   type="number"
@@ -337,39 +367,71 @@ function DefaultsForm({
                   min={min}
                   max={max}
                   step={step}
-                  defaultValue={team[name] ?? ''}
+                  defaultValue={
+                    name === 'hoursPerDay'
+                      ? decimalValue(team.hoursPerDay, 1)
+                      : name === 'seedNormalizedVelocity'
+                        ? decimalValue(team.seedNormalizedVelocity, 2)
+                        : team[name]
+                  }
                   required={name !== 'seedNormalizedVelocity'}
                 />
                 <span>{unit}</span>
               </span>
-              <small className={styles.description}>{help}</small>
+              <small>{help}</small>
             </label>
           ))}
         </div>
-        <div className={styles.status}>
-          <p>A Sprint uses the first velocity it finds, in this order:</p>
-          <strong>Sprint override › PI override › Rolling velocity</strong>
-          <p>
-            The PI override is set on the Capacity planner, the Sprint override
-            on Sprint planning. Each Sprint keeps the value it started with.
-          </p>
+        <div className={detail.velocityNotice}>
+          <KumikoIcon name="info" size={16} color="#67635C" />
+          <div>
+            <div className={detail.velocityOrder}>
+              <span className={detail.velocityLead}>
+                A Sprint uses the first velocity it finds, in this order:
+              </span>
+              <strong>Sprint override</strong>
+              <KumikoIcon
+                name="chevron"
+                size={12}
+                className={detail.breadcrumbChevron}
+              />
+              <strong>PI override</strong>
+              <KumikoIcon
+                name="chevron"
+                size={12}
+                className={detail.breadcrumbChevron}
+              />
+              <strong>Rolling velocity</strong>
+            </div>
+            <p>
+              The PI override is set on the Capacity planner, the Sprint
+              override on Sprint planning. Each Sprint keeps the value it
+              started with.
+            </p>
+          </div>
         </div>
       </fieldset>
       <fieldset
         disabled={busy || readOnly}
-        className={styles.card}
+        className={`${styles.card} ${detail.responsiveCard}`}
         aria-label="Overhead deduction defaults"
       >
-        <div className={styles.toolbar}>
-          <div>
+        <div className={detail.overheadHeading}>
+          <div className={detail.cardHeading}>
             <h3>Overhead deduction defaults</h3>
             <p className={styles.description}>
               Prefill per-person, per-Sprint overhead deductions when bulk
-              applying on the Capacity planner. Overhead is always hours, never
-              SP. Members with the PO or SM role are never counted in capacity.
+              applying on the Capacity planner.
+              <br />
+              Overhead is always hours, never SP. Members with the PO or SM role
+              are never counted in capacity.
             </p>
           </div>
-          <div className={styles.mode}>
+          <div
+            className={detail.mode}
+            role="radiogroup"
+            aria-label="Deduction mode"
+          >
             {(
               [
                 ['fixed_hours', 'Fixed hours'],
@@ -382,23 +444,30 @@ function DefaultsForm({
                   name="deductionMode"
                   checked={mode === value}
                   onChange={() => setMode(value)}
-                />{' '}
-                {label}
+                />
+                <span>{label}</span>
               </label>
             ))}
           </div>
         </div>
-        <div className={styles.tiles}>
+        <div className={detail.overheadGrid}>
           {saved.overheadDefaults.map((row, index) => (
-            <label key={row.categoryId} className={styles.tile}>
-              <span>
-                <span
-                  className={styles.swatch}
-                  style={{ background: row.color }}
-                />
-                {row.categoryName}
+            <label key={row.categoryId} className={detail.overheadTile}>
+              <span
+                className={detail.swatch}
+                style={{ background: row.color }}
+              />
+              <span className={detail.overheadLabel}>
+                <strong>{row.categoryName}</strong>
+                <small>
+                  {row.categoryName.toLowerCase() === 'training'
+                    ? 'Courses, improvement, retro experiments. Ticketed.'
+                    : row.categoryName.toLowerCase() === 'general work'
+                      ? 'Support rota, admin, ad-hoc. Tickets optional.'
+                      : 'Default deduction per person, per Sprint.'}
+                </small>
               </span>
-              <span className={styles.unitField}>
+              <span className={detail.unitField}>
                 <input
                   aria-label={row.categoryName}
                   type="number"
@@ -418,13 +487,6 @@ function DefaultsForm({
                 />
                 <span>{mode === 'fixed_hours' ? 'h' : '%'}</span>
               </span>
-              <small className={styles.description}>
-                {row.categoryName.toLowerCase() === 'training'
-                  ? 'Time set aside for learning and training.'
-                  : row.categoryName.toLowerCase() === 'general work'
-                    ? 'Time for ceremonies, meetings, and general work.'
-                    : 'Default deduction per person, per Sprint.'}
-              </small>
             </label>
           ))}
         </div>
@@ -432,43 +494,53 @@ function DefaultsForm({
       </fieldset>
       <fieldset
         disabled={busy || readOnly}
-        className={styles.card}
+        className={`${styles.card} ${detail.allocationCard}`}
         aria-label="Team allocation defaults"
       >
-        <h3>Team allocation defaults</h3>
-        <p className={styles.description}>
-          Prefills the Team’s development split when a PI is created. Adjust
-          per-PI allocations on the Capacity planner.
-        </p>
+        <div className={detail.cardHeading}>
+          <h3>Team allocation defaults</h3>
+          <p className={styles.description}>
+            Prefills the Team’s development split when a PI is created. Adjust
+            per-PI allocations on the Capacity planner.
+          </p>
+        </div>
         <div className={styles.tableWrap}>
-          <table className={styles.table}>
+          <table className={detail.allocationTable}>
+            <colgroup>
+              <col />
+              <col className={detail.artColumn} />
+              <col className={detail.overrideColumn} />
+              <col className={detail.effectiveColumn} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Category</th>
                 <th>ART default</th>
                 <th>Team override</th>
-                <th>Effective %</th>
+                <th>Effective</th>
               </tr>
             </thead>
             <tbody>
               {allocationDefaults.rows.map((row, index) => (
                 <tr key={row.categoryId}>
                   <th scope="row">
-                    <span
-                      className={styles.swatch}
-                      style={{ background: row.color }}
-                    />
-                    {row.categoryName}
+                    <span className={detail.categoryName}>
+                      <span
+                        className={detail.swatch}
+                        style={{ background: row.color }}
+                      />
+                      {row.categoryName}
+                    </span>
                   </th>
                   <td>{row.artDefaultPct}%</td>
                   <td>
-                    <span className={styles.unitField}>
+                    <span className={detail.unitField}>
                       <input
                         type="number"
                         min="0"
                         max="100"
                         step="1"
-                        placeholder="Inherit"
+                        placeholder="inherit"
                         aria-label={`Team override for ${row.categoryName}`}
                         value={allocation[index]}
                         onChange={(event) =>
@@ -490,10 +562,17 @@ function DefaultsForm({
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row" colSpan={3}>
-                  Development total
-                </th>
-                <td>{total}%</td>
+                <th scope="row">Development total</th>
+                <td>{artTotal}%</td>
+                <td />
+                <td>
+                  <span
+                    className={total === 100 ? detail.validTotal : undefined}
+                  >
+                    {total}%
+                    {total === 100 && <KumikoIcon name="check" size={14} />}
+                  </span>
+                </td>
               </tr>
             </tfoot>
           </table>

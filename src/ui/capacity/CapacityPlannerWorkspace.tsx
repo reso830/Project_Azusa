@@ -263,15 +263,6 @@ export function CapacityPlannerWorkspace() {
       <div className={styles.titleRow}>
         <h1>Capacity planner</h1>
         <div className={styles.titleControls}>
-          <Link
-            className={styles.secondary}
-            href="/settings/team/planning-and-capacity"
-          >
-            Planning and capacity settings
-          </Link>
-          <Link className={styles.secondary} href="/calendar">
-            Team calendar
-          </Link>
           {view && !view.readOnly && targetSprint && (
             <button
               type="button"

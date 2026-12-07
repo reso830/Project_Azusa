@@ -3,7 +3,11 @@
 import { useId, useState, type FormEvent } from 'react';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import type { CalendarMutation, CalendarView } from './CalendarGrid';
-import { CalendarDialog, useCalendarAction } from './CellEntryPopover';
+import {
+  CalendarDialog,
+  CalendarHoursInput,
+  useCalendarAction,
+} from './CellEntryPopover';
 import styles from './calendar.module.css';
 
 type Member = CalendarView['members'][number];
@@ -320,60 +324,72 @@ export function DayEntryModal({
               {absence ? (
                 <label>
                   Date
-                  <input
-                    type="date"
-                    name="date"
-                    defaultValue={absence.date}
-                    disabled={absence.status === 'cancelled'}
-                    required
-                  />
+                  <span className={styles.dateControl}>
+                    <input
+                      type="date"
+                      name="date"
+                      defaultValue={absence.date}
+                      disabled={absence.status === 'cancelled'}
+                      required
+                    />
+                    <KumikoIcon name="calendar" size={16} color="#67635C" />
+                  </span>
                 </label>
               ) : (
                 <div className={styles.dayEntryFields}>
                   <label>
                     From
-                    <input
-                      type="date"
-                      name="from"
-                      value={date}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setDate(value);
-                        if (!toDate || value > toDate) setToDate(value);
-                      }}
-                      required
-                    />
+                    <span className={styles.dateControl}>
+                      <input
+                        type="date"
+                        name="from"
+                        value={date}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setDate(value);
+                          if (!toDate || value > toDate) setToDate(value);
+                        }}
+                        required
+                      />
+                      <KumikoIcon name="calendar" size={16} color="#67635C" />
+                    </span>
                   </label>
                   <label>
                     To
-                    <input
-                      type="date"
-                      name="to"
-                      value={toDate}
-                      onChange={(event) => setToDate(event.target.value)}
-                      min={date}
-                      required
-                    />
+                    <span className={styles.dateControl}>
+                      <input
+                        type="date"
+                        name="to"
+                        value={toDate}
+                        onChange={(event) => setToDate(event.target.value)}
+                        min={date}
+                        required
+                      />
+                      <KumikoIcon name="calendar" size={16} color="#67635C" />
+                    </span>
                   </label>
                 </div>
               )}
               <label>
                 Type
-                <select
-                  name="type"
-                  defaultValue={
-                    absence?.absenceTypeId ??
-                    absenceTypes.find(({ code }) => code === 'AL')?.id
-                  }
-                  disabled={absence?.status === 'cancelled'}
-                  required
-                >
-                  {absenceTypes.map(({ id, name, code }) => (
-                    <option key={id} value={id}>
-                      {name} ({code})
-                    </option>
-                  ))}
-                </select>
+                <span className={styles.dateControl}>
+                  <select
+                    name="type"
+                    defaultValue={
+                      absence?.absenceTypeId ??
+                      absenceTypes.find(({ code }) => code === 'AL')?.id
+                    }
+                    disabled={absence?.status === 'cancelled'}
+                    required
+                  >
+                    {absenceTypes.map(({ id, name, code }) => (
+                      <option key={id} value={id}>
+                        {name} ({code})
+                      </option>
+                    ))}
+                  </select>
+                  <KumikoIcon name="chevron" size={13} color="#67635C" />
+                </span>
               </label>
               <div className={styles.dayEntryFields}>
                 <fieldset
@@ -435,66 +451,40 @@ export function DayEntryModal({
             <>
               <label>
                 Date
-                <input
-                  type="date"
-                  name="date"
-                  value={date}
-                  onChange={(event) => setDate(event.target.value)}
-                  required
-                />
+                <span className={styles.dateControl}>
+                  <input
+                    type="date"
+                    name="date"
+                    value={date}
+                    onChange={(event) => setDate(event.target.value)}
+                    required
+                  />
+                  <KumikoIcon name="calendar" size={16} color="#67635C" />
+                </span>
               </label>
               <div className={styles.entryOptions}>
                 <label htmlFor={hoursId}>Hours</label>
-                <div className={styles.entryHours}>
-                  <button
-                    type="button"
-                    aria-label="Decrease hours"
-                    disabled={Number(hours) <= 1}
-                    onClick={() =>
-                      setHours(Math.max(1, Number(hours) - 0.25).toFixed(2))
-                    }
-                  >
-                    −
-                  </button>
-                  <input
-                    type="number"
-                    name="hours"
-                    id={hoursId}
-                    min={
-                      overtime && overtime.durationMinutes < 60 ? undefined : 1
-                    }
-                    max="24"
-                    step=".25"
-                    value={hours}
-                    onChange={(event) => setHours(event.target.value)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    aria-label="Increase hours"
-                    disabled={Number(hours) >= 24}
-                    onClick={() =>
-                      setHours(
-                        Math.min(24, Math.max(1, Number(hours) + 0.25)).toFixed(
-                          2,
-                        ),
-                      )
-                    }
-                  >
-                    +
-                  </button>
-                  <span aria-hidden="true">h</span>
-                </div>
+                <CalendarHoursInput
+                  id={hoursId}
+                  name="hours"
+                  value={hours}
+                  change={setHours}
+                  minimum={
+                    overtime && overtime.durationMinutes < 60 ? undefined : 1
+                  }
+                />
                 <small>Minimum 1 h, in 15-minute steps.</small>
               </div>
               <div className={styles.dayEntryHint} data-kind={overtimeKind}>
                 <KumikoIcon name="info" size={16} />
-                <strong data-kind={overtimeKind}>
-                  {overtimeKind === 'actual' ? 'Actual' : 'Planned'}
-                </strong>
-                {overtimeKind === 'actual'
-                  ? 'Recorded for reference. Committed capacity stays the same.'
-                  : 'Included in forecast development hours.'}
+                <span>
+                  <strong>
+                    {overtimeKind === 'actual' ? 'Actual' : 'Planned'}
+                  </strong>
+                  {overtimeKind === 'actual'
+                    ? ' · a record only. Committed capacity stays the same.'
+                    : ' · counts toward capacity.'}
+                </span>
               </div>
               {overtime && overtime.durationMinutes < 60 && (
                 <p className={styles.dayEntryHint}>
@@ -508,7 +498,11 @@ export function DayEntryModal({
             Note {mode === 'absence' && <small>Visible to everyone</small>}
             <textarea
               name="note"
-              placeholder="Optional"
+              placeholder={
+                editing || mode !== 'absence'
+                  ? 'Optional'
+                  : 'Optional, e.g. Back Wednesday afternoon'
+              }
               defaultValue={absence?.note ?? overtime?.note ?? ''}
             />
           </label>
@@ -525,33 +519,40 @@ export function DayEntryModal({
             </p>
           )}
           <div className={styles.formActions}>
-            {absence && (
-              <button
-                className={styles.entryHistory}
-                type="button"
-                disabled={busy}
-                onClick={(event) =>
-                  void changeAbsence(
-                    absence.status === 'active' ? 'cancelled' : 'active',
-                    event.currentTarget.form,
-                  )
-                }
-              >
-                {absence.status === 'active' ? 'Cancel leave' : 'Reactivate'}
-              </button>
-            )}
             {editing && (
-              <button
-                className={styles.entryHistory}
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  if (!confirmDelete) setConfirmDelete(true);
-                  else if (await run(removePath, 'DELETE')) saved();
-                }}
-              >
-                {confirmDelete ? 'Confirm delete' : 'Delete'}
-              </button>
+              <div className={styles.entryHistoryActions}>
+                {absence && (
+                  <>
+                    <button
+                      className={styles.dialogDelete}
+                      type="button"
+                      disabled={busy}
+                      onClick={(event) =>
+                        void changeAbsence(
+                          absence.status === 'active' ? 'cancelled' : 'active',
+                          event.currentTarget.form,
+                        )
+                      }
+                    >
+                      {absence.status === 'active'
+                        ? 'Cancel leave'
+                        : 'Reactivate'}
+                    </button>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
+                <button
+                  className={styles.entryHistory}
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (!confirmDelete) setConfirmDelete(true);
+                    else if (await run(removePath, 'DELETE')) saved();
+                  }}
+                >
+                  {confirmDelete ? 'Confirm delete' : 'Delete'}
+                </button>
+              </div>
             )}
             <button type="button" onClick={onClose}>
               Cancel

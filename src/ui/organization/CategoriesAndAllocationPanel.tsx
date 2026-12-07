@@ -1,18 +1,28 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { formatLocalDate } from '@/domain/calendar/iso-week';
 import {
   validateArtDefaultTotals,
   type TeamPiAllocationView,
 } from '@/domain/categories/rules';
 import { pickCurrentPi } from '@/domain/organization/context';
+import { KumikoIcon } from '../icons/KumikoIcon';
+import { SettingsArtPicker } from '../settings/SettingsArtPicker';
 import {
-  AddButton,
   api,
   ArchiveToggle,
   Editor,
   Field,
+  MutationDialog,
   Picker,
   RecordActions,
   RowsState,
@@ -23,6 +33,7 @@ import {
   type Writes,
 } from './controls';
 import styles from './organization.module.css';
+import categoryStyles from './work-categories.module.css';
 
 const resource = '/api/categories';
 const kinds = [
@@ -30,9 +41,9 @@ const kinds = [
   { value: 'overhead', label: 'Overhead' },
 ] as const;
 const roles = [
-  { value: 'feature', label: 'Feature' },
-  { value: 'maintenance_bugs', label: 'Bugs and Maintenance' },
   { value: 'standard', label: 'Standard' },
+  { value: 'feature', label: 'Feature work' },
+  { value: 'maintenance_bugs', label: 'Bugs' },
 ];
 const categoryColors = [
   ['#2E8B57', 'Sea green'],
@@ -57,7 +68,6 @@ type Category = RecordState & {
 };
 type Catalog = {
   categories: Category[];
-  totalCategoryCount: number;
   activeDevelopmentTotalPct: number;
   driftedAllocations: {
     teamId: string;
@@ -126,13 +136,17 @@ function Total({ count, total }: { count: number; total: number }) {
       className={`${styles.allocationTotal} ${valid ? styles.totalValid : ''}`}
       role="status"
     >
-      {count === 0
-        ? 'Not configured'
-        : !Number.isFinite(total)
-          ? 'Enter a whole number from 0 to 100'
-          : valid
-            ? '100% ✓'
-            : `${total}% — must total 100%`}
+      {count === 0 ? (
+        'Not configured'
+      ) : !Number.isFinite(total) ? (
+        'Enter a whole number from 0 to 100'
+      ) : valid ? (
+        <>
+          100% <KumikoIcon name="check" size={14} />
+        </>
+      ) : (
+        `${total}% — must total 100%`
+      )}
     </span>
   );
 }
@@ -189,109 +203,349 @@ function CategoryEditor({
   category,
   writes,
   close,
+  onSaved,
 }: {
   trainId: string;
   category?: Category;
   writes: Writes;
   close: () => void;
+  onSaved: () => void;
 }) {
-  const [kind, setKind] = useState<string>(category?.kind ?? 'development');
-  const [color, setColor] = useState(category?.color ?? '#2E8B57');
+  const [kind, setKind] = useState<Kind>(category?.kind ?? 'development');
+  const [role, setRole] = useState(category?.semanticRole ?? 'standard');
+  const [color, setColor] = useState(category?.color ?? '#2F62C8');
+  const [allocation, setAllocation] = useState(
+    String(category?.defaultPct ?? 0),
+  );
   const path = category ? `${resource}/${category.id}` : resource;
   return (
-    <Editor
-      title={category ? 'Edit Category' : 'Add Category'}
-      busy={writes.busy}
-      error={writes.errorFor(path)}
-      close={close}
-      submit={(data) =>
-        writes.write(
-          path,
-          category ? 'PATCH' : 'POST',
-          {
-            ...Object.fromEntries(data),
-            ...(!category && { trainId }),
-            ...(kind === 'overhead' && { semanticRole: null }),
-          },
-          path,
-        )
-      }
-    >
-      <Field
-        label="Category name"
-        name="name"
-        value={category?.name}
-        required
-      />
-      <Field
-        label="Short label"
-        name="shortLabel"
-        value={category?.shortLabel}
-        required
-      />
-      <fieldset className={styles.colorChoices}>
-        <legend>Colour</legend>
-        <input type="hidden" name="color" value={color} />
-        {categoryColors.map(([swatch, name]) => (
-          <button
-            key={swatch}
-            type="button"
-            aria-label={name}
-            title={name}
-            aria-pressed={swatch.toUpperCase() === color.toUpperCase()}
-            style={{ backgroundColor: swatch }}
-            onClick={() => setColor(swatch)}
+    <div className={categoryStyles.editor}>
+      <Editor
+        title={category ? `Edit ${category.name}` : 'New category'}
+        submitLabel={category ? 'Save' : 'Create category'}
+        busy={writes.busy}
+        error={writes.errorFor(path)}
+        close={close}
+        submit={async (data) => {
+          const defaultPct = Number(allocation);
+          const changedAllocation =
+            kind === 'development' && defaultPct !== category?.defaultPct;
+          const saved = await writes.write(
+            path,
+            category ? 'PATCH' : 'POST',
+            {
+              ...Object.fromEntries(data),
+              ...(!category && { trainId }),
+              ...(kind === 'overhead' && { semanticRole: null }),
+              ...(changedAllocation && { defaultPct }),
+            },
+            path,
+          );
+          if (saved && (changedAllocation || kind !== category?.kind))
+            onSaved();
+          return saved;
+        }}
+      >
+        <div className={categoryStyles.nameFields}>
+          <Field label="Name" name="name" value={category?.name} required />
+          <Field
+            label="Short label"
+            name="shortLabel"
+            value={category?.shortLabel}
+            required
           />
-        ))}
-        <label
-          className={styles.customColour}
-          data-selected={
-            !categoryColors.some(
-              ([swatch]) => swatch.toUpperCase() === color.toUpperCase(),
-            )
-          }
+        </div>
+        <fieldset
+          className={`${styles.colorChoices} ${categoryStyles.colours}`}
         >
-          <span aria-hidden="true">+</span>
-          <input
-            type="color"
-            aria-label="Custom colour"
-            value={color}
-            onChange={(event) => setColor(event.target.value)}
-          />
-        </label>
-      </fieldset>
-      <Picker
-        label="Kind"
-        name="kind"
-        value={kind}
-        change={setKind}
-        options={
-          category?.isReferenced
-            ? kinds.filter(({ value }) => value === category.kind)
-            : kinds
-        }
-      />
-      {kind === 'development' && (
-        <Picker
-          label="Semantic role"
-          name="semanticRole"
-          options={roles}
-          defaultValue={category?.semanticRole ?? 'standard'}
-          required
-        />
+          <legend>Colour</legend>
+          <input type="hidden" name="color" value={color} />
+          {categoryColors.map(([swatch, name]) => (
+            <button
+              key={swatch}
+              type="button"
+              aria-label={name}
+              title={name}
+              aria-pressed={swatch.toUpperCase() === color.toUpperCase()}
+              style={{ backgroundColor: swatch }}
+              onClick={() => setColor(swatch)}
+            />
+          ))}
+          <label
+            className={styles.customColour}
+            data-selected={
+              !categoryColors.some(
+                ([swatch]) => swatch.toUpperCase() === color.toUpperCase(),
+              )
+            }
+          >
+            <span aria-hidden="true">+</span>
+            <input
+              type="color"
+              aria-label="Custom colour"
+              value={color}
+              onChange={(event) => setColor(event.target.value)}
+            />
+          </label>
+        </fieldset>
+        <fieldset className={categoryStyles.choiceGroup}>
+          <legend>Planned in</legend>
+          <div className={categoryStyles.segments}>
+            {kinds.map(({ value }) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="kind"
+                  value={value}
+                  checked={kind === value}
+                  onChange={() => setKind(value)}
+                  disabled={category?.isReferenced && category.kind !== value}
+                />
+                <span>
+                  {value === 'development' ? 'Story points' : 'Hours'}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {kind === 'development' && (
+          <fieldset className={categoryStyles.choiceGroup}>
+            <legend>Used for</legend>
+            <div className={categoryStyles.segments}>
+              {roles.map(({ value, label }) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="semanticRole"
+                    value={value}
+                    aria-label={label}
+                    checked={role === value}
+                    onChange={() => setRole(value)}
+                  />
+                  <span>{value === 'standard' ? '—' : label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {kind === 'development' && (
+          <label
+            className={`${styles.field} ${categoryStyles.editorAllocation}`}
+          >
+            Capacity allocation
+            <span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                required
+                value={allocation}
+                onChange={(event) => setAllocation(event.target.value)}
+              />
+              <span aria-hidden="true">%</span>
+            </span>
+          </label>
+        )}
+      </Editor>
+    </div>
+  );
+}
+
+function ActiveCategoryActions({
+  category,
+  developmentTotal,
+  writes,
+  edit,
+}: {
+  category: Category;
+  developmentTotal: number;
+  writes: Writes;
+  edit: () => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const editItem = useRef<HTMLButtonElement>(null);
+  const archiveItem = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const noteId = useId();
+  const specialRole =
+    category.semanticRole === 'feature'
+      ? 'Feature work'
+      : category.semanticRole === 'maintenance_bugs'
+        ? 'Bugs'
+        : null;
+  const archiveNote = specialRole
+    ? `Used for ${specialRole}: give that to another category first`
+    : undefined;
+  const path = `${resource}/${category.id}`;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function dismissOutside(event: MouseEvent) {
+      if (!menu.current?.contains(event.target as Node)) setMenuOpen(false);
+    }
+    document.addEventListener('click', dismissOutside, true);
+    return () => document.removeEventListener('click', dismissOutside, true);
+  }, [menuOpen]);
+
+  function closeMenu() {
+    setMenuOpen(false);
+    trigger.current?.focus();
+  }
+
+  function openMenu(item = editItem) {
+    setMenuOpen(true);
+    requestAnimationFrame(() => item.current?.focus());
+  }
+
+  function keyboard(event: KeyboardEvent) {
+    if (event.key === 'Escape' && menuOpen) {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const selectLast =
+      event.key === 'End' ||
+      (event.key === 'ArrowUp'
+        ? document.activeElement !== archiveItem.current
+        : event.key === 'ArrowDown' &&
+          document.activeElement === editItem.current);
+    const item = selectLast ? archiveItem : editItem;
+    if (menuOpen) item.current?.focus();
+    else openMenu(item);
+  }
+
+  function closeArchive() {
+    writes.clearError();
+    setArchiving(false);
+  }
+
+  return (
+    <>
+      <div
+        ref={menu}
+        className={categoryStyles.activeMenu}
+        onKeyDown={keyboard}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget))
+            setMenuOpen(false);
+        }}
+      >
+        <button
+          ref={trigger}
+          type="button"
+          aria-label={`Actions for ${category.name}`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? menuId : undefined}
+          onClick={() => (menuOpen ? closeMenu() : openMenu())}
+        >
+          <KumikoIcon name="more" size={16} />
+        </button>
+        {menuOpen && (
+          <div
+            id={menuId}
+            className={categoryStyles.menuItems}
+            role="menu"
+            aria-label={`Actions for ${category.name}`}
+          >
+            <button
+              ref={editItem}
+              type="button"
+              role="menuitem"
+              aria-disabled={writes.busy}
+              onClick={() => {
+                if (writes.busy) return;
+                closeMenu();
+                edit();
+              }}
+            >
+              Edit
+            </button>
+            <hr role="separator" />
+            <button
+              ref={archiveItem}
+              type="button"
+              role="menuitem"
+              aria-label="Archive"
+              aria-disabled={Boolean(archiveNote || writes.busy)}
+              aria-describedby={archiveNote ? noteId : undefined}
+              onClick={() => {
+                if (archiveNote || writes.busy) return;
+                closeMenu();
+                writes.clearError();
+                setArchiving(true);
+              }}
+            >
+              Archive
+              {archiveNote && <small id={noteId}>{archiveNote}</small>}
+            </button>
+          </div>
+        )}
+      </div>
+      {archiving && (
+        <MutationDialog
+          title={`Archive ${category.name}?`}
+          className={categoryStyles.archiveConfirmation}
+          busy={writes.busy}
+          close={closeArchive}
+        >
+          <p>
+            {category.name} won’t be offered for new work items. Items that
+            already use it keep it.
+          </p>
+          {category.defaultPct !== null && category.defaultPct > 0 && (
+            <p>
+              Its {category.defaultPct}% default is freed up, so the Development
+              total drops to {developmentTotal - category.defaultPct}% until you
+              give it to other categories.
+            </p>
+          )}
+          <MutationError message={writes.errorFor(path)} />
+          <div className={styles.actions}>
+            <button type="button" onClick={closeArchive} disabled={writes.busy}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={styles.primary}
+              disabled={writes.busy}
+              onClick={async () => {
+                if (
+                  await writes.write(
+                    path,
+                    'PATCH',
+                    { recordStatus: 'archived' },
+                    path,
+                  )
+                )
+                  closeArchive();
+              }}
+            >
+              Archive
+            </button>
+          </div>
+        </MutationDialog>
       )}
-    </Editor>
+    </>
   );
 }
 
 function ArtWorkCategories({
   train,
+  picker,
   catalog,
   archived,
   setArchived,
   writes,
 }: {
   train: RecordState;
+  picker: ReactNode;
   catalog: ReturnType<typeof useResult<Catalog>>;
   archived: boolean;
   setArchived: (value: boolean) => void;
@@ -299,8 +553,10 @@ function ArtWorkCategories({
 }) {
   const [editing, setEditing] = useState<Category | 'new'>();
   const [draft, setDraft] = useState<Draft>({});
+  const [reordering, setReordering] = useState(false);
   const readOnly = train.recordStatus === 'archived';
-  const rows = catalog.value?.categories ?? [];
+  const catalogValue = catalog.value;
+  const rows = catalogValue?.categories ?? [];
   const development = rows.filter(
     ({ kind, recordStatus }) =>
       kind === 'development' && recordStatus === 'active',
@@ -312,8 +568,16 @@ function ArtWorkCategories({
   const totals = validateArtDefaultTotals(defaults);
   const defaultsPath = `${resource}/defaults`;
   const reorderPath = `${resource}/reorder`;
-  const samplePath = `${resource}/sample`;
   const busy = readOnly || writes.busy;
+  const canReorder =
+    !readOnly &&
+    kinds.some(
+      ({ value }) =>
+        rows.filter(
+          ({ kind, recordStatus }) =>
+            kind === value && recordStatus === 'active',
+        ).length > 1,
+    );
 
   function open(value?: Category | 'new') {
     writes.clearError();
@@ -360,23 +624,44 @@ function ArtWorkCategories({
   }
 
   return (
-    <section className={styles.card} aria-label="ART Work Categories">
-      <div className={styles.toolbar}>
-        <h2>ART Work Categories</h2>
-        <ArchiveToggle
-          checked={archived}
-          change={(value) => {
-            open();
-            setArchived(value);
-          }}
-        />
-        {!readOnly && (
-          <AddButton
-            label="Add Category"
-            onClick={() => open('new')}
-            disabled={writes.busy || !catalog.value}
+    <section
+      className={categoryStyles.catalog}
+      aria-label="ART Work Categories"
+    >
+      <div className={categoryStyles.toolbar}>
+        {picker}
+        <div className={categoryStyles.toolbarActions}>
+          {!readOnly && (canReorder || reordering) && (
+            <button
+              className={categoryStyles.reorder}
+              type="button"
+              aria-pressed={reordering}
+              disabled={writes.busy}
+              onClick={() => setReordering((value) => !value)}
+            >
+              Reorder
+            </button>
+          )}
+          <ArchiveToggle
+            checked={archived}
+            change={(value) => {
+              open();
+              setArchived(value);
+            }}
           />
-        )}
+          {!readOnly && (
+            <button
+              type="button"
+              className={categoryStyles.addCategory}
+              aria-label="Add Category"
+              onClick={() => open('new')}
+              disabled={writes.busy || !catalog.value}
+            >
+              <KumikoIcon name="add" size={12} />
+              Category
+            </button>
+          )}
+        </div>
       </div>
       {readOnly && <p className={styles.muted}>Archived ART — read-only</p>}
       {editing && (
@@ -386,53 +671,33 @@ function ArtWorkCategories({
           category={editing === 'new' ? undefined : editing}
           writes={writes}
           close={() => open()}
+          onSaved={() => {
+            if (editing === 'new') return;
+            setDraft((current) => {
+              const next = { ...current };
+              delete next[editing.id];
+              return next;
+            });
+          }}
         />
       )}
       <RowsState data={catalog} />
-      <MutationError
-        message={writes.errorFor(samplePath) ?? writes.errorFor(reorderPath)}
-      />
-      {catalog.value && (
-        <form onSubmit={saveDefaults}>
-          <div className={styles.allocationSummary}>
-            <span>ART development total</span>
-            <Total
-              count={development.length}
-              total={totals.activeDevelopmentTotalPct}
-            />
-            {catalog.value.totalCategoryCount === 0 && !readOnly && (
-              <span className={styles.actions}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void writes.write(
-                      samplePath,
-                      'POST',
-                      { trainId: train.id },
-                      samplePath,
-                    )
-                  }
-                >
-                  Apply sample catalog
-                </button>
-              </span>
-            )}
+      <MutationError message={writes.errorFor(reorderPath)} />
+      {catalogValue && (
+        <form onSubmit={saveDefaults} data-reordering={reordering}>
+          <div
+            className={`${categoryStyles.row} ${categoryStyles.columnHeadings}`}
+          >
+            <span className={categoryStyles.nameColumn}>Category</span>
+            <span>Short label</span>
+            <span>Kind</span>
+            <span>Used for</span>
+            <span>Allocation</span>
           </div>
-          {catalog.value.driftedAllocations.length > 0 && (
-            <div className={styles.driftNotice} role="status">
-              <strong>Drift warning</strong>
-              <ul>
-                {catalog.value.driftedAllocations.map(
-                  ({ teamId, teamName, piId, piName, effectiveTotalPct }) => (
-                    <li key={`${teamId}:${piId}`}>
-                      {teamName} · {piName}{' '}
-                      <span className={styles.mono}>{effectiveTotalPct}%</span>
-                    </li>
-                  ),
-                )}
-              </ul>
-            </div>
+          {rows.length === 0 && (
+            <p className={categoryStyles.empty}>
+              No work categories configured for this ART.
+            </p>
           )}
           {kinds.map(({ value: kind, label }) => {
             const active = rows.filter(
@@ -447,75 +712,93 @@ function ArtWorkCategories({
             return (
               <section
                 key={kind}
-                className={styles.categoryGroup}
+                className={categoryStyles.group}
                 aria-label={label}
+                data-kind={kind}
               >
-                <h3>{label}</h3>
-                {group.length === 0 && (
-                  <p className={styles.muted}>
-                    No {label.toLowerCase()} categories.
-                  </p>
-                )}
                 {group.map((row, index) => (
                   <div
                     key={row.id}
-                    className={styles.record}
+                    className={categoryStyles.row}
                     role="group"
                     aria-label={row.name}
                   >
-                    <div className={styles.categoryIdentity}>
-                      <Swatch color={row.color} />
-                      <div>
-                        <strong>{row.name}</strong>
-                        {row.recordStatus === 'archived' && (
-                          <span className={styles.badge}>Archived</span>
+                    <Swatch color={row.color} />
+                    <span className={categoryStyles.categoryName}>
+                      {row.name}
+                      {row.recordStatus === 'archived' && (
+                        <span className={styles.badge}>Archived</span>
+                      )}
+                    </span>
+                    <span>{row.shortLabel}</span>
+                    <span className={categoryStyles.kind}>{label}</span>
+                    <span>
+                      {row.semanticRole === 'feature'
+                        ? 'Feature work'
+                        : row.semanticRole === 'maintenance_bugs'
+                          ? 'Bugs'
+                          : '—'}
+                    </span>
+                    {kind === 'development' ? (
+                      <div className={categoryStyles.allocation}>
+                        {readOnly || row.recordStatus === 'archived' ? (
+                          <span>{row.defaultPct}%</span>
+                        ) : (
+                          <>
+                            <PercentInput
+                              label={`${row.name} ART default percentage`}
+                              value={draft[row.id] ?? String(row.defaultPct)}
+                              disabled={writes.busy}
+                              onChange={(value) =>
+                                setDraft({ ...draft, [row.id]: value })
+                              }
+                            />
+                            <span aria-hidden="true">%</span>
+                          </>
                         )}
-                        <div className={styles.categoryDetail}>
-                          {row.shortLabel}
-                          {row.semanticRole &&
-                            ` · ${roles.find(({ value }) => value === row.semanticRole)?.label}`}
-                        </div>
                       </div>
-                    </div>
-                    {kind === 'development' && (
-                      <div className={styles.percentField}>
-                        <PercentInput
-                          label={`${row.name} ART default percentage`}
-                          value={draft[row.id] ?? String(row.defaultPct)}
-                          disabled={busy || row.recordStatus === 'archived'}
-                          onChange={(value) =>
-                            setDraft({ ...draft, [row.id]: value })
-                          }
-                        />
-                        <span aria-hidden="true">%</span>
-                      </div>
+                    ) : (
+                      <span className={categoryStyles.allocation}>Hours</span>
                     )}
                     {!readOnly && (
-                      <div className={styles.actions}>
-                        {row.recordStatus === 'active' && (
-                          <>
+                      <div className={categoryStyles.rowActions}>
+                        {row.recordStatus === 'archived' ? (
+                          <RecordActions
+                            record={row}
+                            resource={resource}
+                            writes={writes}
+                            edit={() => open(row)}
+                            icon
+                          />
+                        ) : reordering ? (
+                          <div className={categoryStyles.reorderActions}>
                             <button
                               type="button"
+                              aria-label="Move up"
                               disabled={busy || index === 0}
                               onClick={() => move(kind, active, index, -1)}
                             >
-                              Move up
+                              <KumikoIcon name="chevron" size={13} />
                             </button>
                             <button
                               type="button"
+                              aria-label="Move down"
                               disabled={busy || index === active.length - 1}
                               onClick={() => move(kind, active, index, 1)}
                             >
-                              Move down
+                              <KumikoIcon name="chevron" size={13} />
                             </button>
-                          </>
+                          </div>
+                        ) : (
+                          <ActiveCategoryActions
+                            category={row}
+                            developmentTotal={
+                              catalogValue.activeDevelopmentTotalPct
+                            }
+                            writes={writes}
+                            edit={() => open(row)}
+                          />
                         )}
-                        <RecordActions
-                          record={row}
-                          resource={resource}
-                          writes={writes}
-                          edit={() => open(row)}
-                        />
                       </div>
                     )}
                   </div>
@@ -523,24 +806,57 @@ function ArtWorkCategories({
               </section>
             );
           })}
-          <MutationError message={writes.errorFor(defaultsPath)} />
-          <div className={`${styles.actions} ${styles.allocationFooter}`}>
-            <button
-              className={styles.primary}
-              type="submit"
-              disabled={
-                busy ||
-                !totals.artDefaultsValid ||
-                !defaults.some(
-                  ({ id, defaultPct }) =>
-                    rows.find((row) => row.id === id)?.defaultPct !==
-                    defaultPct,
-                )
-              }
-            >
-              Save ART defaults
-            </button>
+          <div className={`${categoryStyles.row} ${categoryStyles.totalRow}`}>
+            <strong className={categoryStyles.nameColumn}>
+              Development total
+            </strong>
+            <Total
+              count={development.length}
+              total={totals.activeDevelopmentTotalPct}
+            />
           </div>
+          {catalogValue.driftedAllocations.length > 0 && (
+            <div className={styles.driftNotice} role="status">
+              <strong>Drift warning</strong>
+              <ul>
+                {catalogValue.driftedAllocations.map(
+                  ({ teamId, teamName, piId, piName, effectiveTotalPct }) => (
+                    <li key={`${teamId}:${piId}`}>
+                      {teamName} · {piName}{' '}
+                      <span className={styles.mono}>{effectiveTotalPct}%</span>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </div>
+          )}
+          <MutationError message={writes.errorFor(defaultsPath)} />
+          {Object.keys(draft).length > 0 && (
+            <div className={`${styles.actions} ${categoryStyles.save}`}>
+              <button
+                type="button"
+                onClick={() => setDraft({})}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+              <button
+                className={styles.primary}
+                type="submit"
+                disabled={
+                  busy ||
+                  !totals.artDefaultsValid ||
+                  !defaults.some(
+                    ({ id, defaultPct }) =>
+                      rows.find((row) => row.id === id)?.defaultPct !==
+                      defaultPct,
+                  )
+                }
+              >
+                Save ART defaults
+              </button>
+            </div>
+          )}
         </form>
       )}
     </section>
@@ -798,10 +1114,12 @@ function TeamPiAllocation({
 
 function ArtAllocation({
   train,
+  picker,
   writes,
   catalogOnly,
 }: {
   train: RecordState;
+  picker: ReactNode;
   writes: Writes;
   catalogOnly: boolean;
 }) {
@@ -814,6 +1132,7 @@ function ArtAllocation({
     <>
       <ArtWorkCategories
         train={train}
+        picker={picker}
         catalog={catalog}
         archived={archived}
         setArchived={setArchived}
@@ -834,33 +1153,30 @@ export function CategoriesAndAllocationPanel({
   const train = pickRecord(trains.rows, trainId);
   return (
     <div className={styles.stack}>
-      <div className={styles.filters}>
-        <Picker
-          label="ART"
-          value={train?.id ?? ''}
-          change={(value) => {
-            writes.clearError();
-            setTrain(value);
-          }}
-          options={recordOptions(trains.rows)}
-          placeholder="Select ART"
-        />
-        <RowsState
-          data={trains}
-          empty={
-            !train
-              ? 'Create an ART in ARTs and teams to configure categories.'
-              : undefined
-          }
-        />
-      </div>
-      {train && (
+      {train ? (
         <ArtAllocation
           key={train.id}
           train={train}
+          picker={
+            <SettingsArtPicker
+              arts={trains.rows}
+              value={train.id}
+              onChange={(id) => {
+                writes.clearError();
+                setTrain(id);
+              }}
+            />
+          }
           writes={writes}
           catalogOnly={catalogOnly}
         />
+      ) : (
+        <div className={categoryStyles.catalog}>
+          <RowsState
+            data={trains}
+            empty="Create an ART in ARTs and teams to configure categories."
+          />
+        </div>
       )}
     </div>
   );

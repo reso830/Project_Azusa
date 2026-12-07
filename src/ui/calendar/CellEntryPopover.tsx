@@ -1,16 +1,18 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { type CalendarMutation } from './CalendarGrid';
+import { KumikoIcon } from '../icons/KumikoIcon';
+import { type CalendarMutation, type CalendarView } from './CalendarGrid';
+import { formatCalendarDate, formatCalendarDateRange } from './calendar-date';
 import styles from './calendar.module.css';
 
 export function CalendarDialog({
   title,
-  mark,
+  sprint,
   close,
   className,
   children,
 }: {
   title: string;
-  mark?: boolean;
+  sprint?: Pick<CalendarView, 'team' | 'iteration'>;
   close: () => void;
   className?: string;
   children: ReactNode;
@@ -40,19 +42,106 @@ export function CalendarDialog({
       }}
     >
       <header className={styles.dialogTitle}>
-        {mark && <span className={styles.milestoneSwatch} aria-hidden="true" />}
         <h2 id={id}>{title}</h2>
-        <button
-          type="button"
-          className={styles.close}
-          onClick={close}
-          aria-label="Close"
-        >
-          ×
-        </button>
+        {sprint && (
+          <div className={styles.dialogSprint}>
+            <strong>{sprint.team.name}</strong>
+            <span>
+              {sprint.iteration.name.startsWith('Sprint ')
+                ? sprint.iteration.name
+                : `Sprint ${sprint.iteration.name}`}
+              {' · '}
+              {formatCalendarDateRange(
+                sprint.iteration.scheduledStartDate,
+                sprint.iteration.scheduledEndDate,
+              )}
+            </span>
+          </div>
+        )}
       </header>
       {children}
     </dialog>
+  );
+}
+
+export function CalendarDateSelect({
+  date,
+  days,
+  onChange,
+}: {
+  date: string;
+  days: CalendarView['days'];
+  onChange: (date: string) => void;
+}) {
+  return (
+    <label className={styles.field}>
+      <span className={styles.fieldLabel}>Date</span>
+      <span className={styles.dateControl}>
+        <select
+          value={date}
+          onChange={(event) => onChange(event.target.value)}
+          required
+        >
+          {days.map(({ date }) => (
+            <option value={date} key={date}>
+              {formatCalendarDate(date, true)}
+            </option>
+          ))}
+        </select>
+        <KumikoIcon name="calendar" size={16} color="#67635C" />
+      </span>
+    </label>
+  );
+}
+
+export function CalendarHoursInput({
+  id,
+  name,
+  value,
+  change,
+  minimum,
+}: {
+  id: string;
+  name: string;
+  value: string;
+  change: (value: string) => void;
+  minimum?: number;
+}) {
+  const lower = minimum ?? 1;
+  function step(amount: number) {
+    change(Math.min(24, Math.max(lower, Number(value) + amount)).toFixed(2));
+  }
+  return (
+    <div className={styles.entryHours}>
+      <button
+        type="button"
+        aria-label="Decrease hours"
+        disabled={Number(value) <= lower}
+        onClick={() => step(-0.25)}
+      >
+        −
+      </button>
+      <input
+        type="number"
+        name={name}
+        id={id}
+        min={minimum}
+        max="24"
+        step=".25"
+        value={value}
+        onChange={(event) => change(event.target.value)}
+        required
+      />
+      <button
+        type="button"
+        aria-label="Increase hours"
+        disabled={Number(value) >= 24}
+        onClick={() => step(0.25)}
+      >
+        +
+      </button>
+      <span aria-hidden="true">h</span>
+    </div>
   );
 }
 

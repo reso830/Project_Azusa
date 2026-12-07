@@ -2,11 +2,37 @@
 
 import { useEffect, useState } from 'react';
 import type { getBackupAndDataView } from '@/application/settings/backup-data-service';
+import { KumikoIcon } from '../icons/KumikoIcon';
 import { SettingsHeading } from './SettingsShell';
 import styles from './settings.module.css';
+import detail from './settings-detail.module.css';
 
 type View = Awaited<ReturnType<typeof getBackupAndDataView>>;
-const dateLabel = (value: string) => new Date(value).toLocaleString();
+function dateLabel(value: string) {
+  const date = new Date(value);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const day = date.toDateString();
+  const relative =
+    day === today.toDateString()
+      ? 'Today'
+      : day === yesterday.toDateString()
+        ? 'Yesterday'
+        : date.toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year:
+              date.getFullYear() === today.getFullYear()
+                ? undefined
+                : 'numeric',
+          });
+  return `${relative}, ${date.toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })}`;
+}
 
 export function BackupAndDataSection() {
   const [view, setView] = useState<View>();
@@ -73,24 +99,45 @@ function BackupCards({ view }: { view: View }) {
     }[view.startupBackupTrigger];
   return (
     <>
-      <section className={styles.card} aria-label="Database">
+      <section
+        className={`${styles.card} ${detail.responsiveCard}`}
+        aria-label="Database"
+      >
         <h3>Database</h3>
-        <div className={styles.databaseBody}>
+        <div className={detail.databaseBody}>
           <div
-            className={`${styles.databaseState} ${healthy ? styles.healthy : styles.problem}`}
+            className={detail.databaseState}
+            data-healthy={healthy}
+            role="status"
           >
-            <span className={styles.databaseGlyph} aria-hidden="true">
-              {healthy ? '✓' : '!'}
+            <span className={detail.databaseIcon}>
+              {healthy ? (
+                <KumikoIcon name="check" size={20} />
+              ) : (
+                <svg
+                  aria-hidden="true"
+                  width={20}
+                  height={20}
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M10.5 5.5H13.5L13.05 13.5H10.95Z M10.5 15.5H13.5V18.3H10.5Z" />
+                </svg>
+              )}
             </span>
             <strong>{healthy ? 'Healthy' : 'Problem found'}</strong>
           </div>
-          <dl className={styles.metadata}>
+          <dl className={detail.metadata}>
             <dt>Location</dt>
             <dd>
               <code>{database.location}</code>
             </dd>
-            <dt>Schema version</dt>
-            <dd>{database.schemaVersion ?? 'Unavailable'}</dd>
+            <dt>Schema</dt>
+            <dd>
+              {database.schemaVersion
+                ? `Migration ${database.schemaVersion}`
+                : 'Unavailable'}
+            </dd>
             <dt>Last checked</dt>
             <dd>
               <time dateTime={database.lastCheckedAt}>
@@ -100,35 +147,37 @@ function BackupCards({ view }: { view: View }) {
             {!healthy && (
               <>
                 <dt>Issue</dt>
-                <dd className={styles.issue}>{database.issue}</dd>
+                <dd className={detail.issue}>{database.issue}</dd>
               </>
             )}
           </dl>
         </div>
-        {!healthy && (
-          <p role="alert" className={styles.problem}>
-            {database.nextSteps}
+        {!healthy && database.nextSteps && (
+          <p role="alert" className={detail.recoveryNotice}>
+            <KumikoIcon name="info" size={16} color="#B42318" />
+            <span>{database.nextSteps}</span>
           </p>
         )}
       </section>
       <section className={styles.card} aria-label="Backups">
-        <div className={styles.toolbar}>
+        <div className={detail.cardHeading}>
           <h3>Backups</h3>
-          <span>
-            {retention.automaticCount} automatic · {retention.manualCount}{' '}
-            manual
-          </span>
+          <p className={`${styles.description} ${detail.backupDescription}`}>
+            Stored in <code>{backupDirectory}</code>. Every snapshot is
+            verified. Azusa takes one automatically on the first start of each
+            day, and again before any database update. It keeps the last{' '}
+            {retention.maxAutomatic} automatic ones. Manual snapshots stay until
+            you delete them.
+          </p>
         </div>
-        <p className={styles.status}>
-          Stored in <code>{backupDirectory}</code>. Every snapshot is verified.
-          Azusa takes one automatically on the first start of each day and
-          before any database update. It keeps the last {retention.maxAutomatic}{' '}
-          automatic ones. Manual snapshots stay until you delete them.
-        </p>
-        {startupMessage && <p className={styles.status}>{startupMessage}</p>}
         {backups.length ? (
           <div className={styles.tableWrap}>
-            <table className={styles.table}>
+            <table className={detail.backupTable}>
+              <colgroup>
+                <col />
+                <col className={detail.kindColumn} />
+                <col className={detail.takenColumn} />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Snapshot</th>
@@ -143,7 +192,12 @@ function BackupCards({ view }: { view: View }) {
                       <code>{backup.backupId}</code>
                     </td>
                     <td>
-                      {backup.kind === 'automatic' ? 'Automatic' : 'Manual'}
+                      <span
+                        className={detail.backupKind}
+                        data-kind={backup.kind}
+                      >
+                        {backup.kind === 'automatic' ? 'Automatic' : 'Manual'}
+                      </span>
                     </td>
                     <td>
                       <time dateTime={backup.createdAt}>
@@ -156,20 +210,38 @@ function BackupCards({ view }: { view: View }) {
             </table>
           </div>
         ) : (
-          <p>No verified backups yet.</p>
+          <p className={styles.description}>No verified backups yet.</p>
+        )}
+        {startupMessage && (
+          <p className={detail.startupNotice}>
+            <KumikoIcon name="info" size={16} color="#67635C" />
+            <span>{startupMessage}</span>
+          </p>
         )}
       </section>
-      <section className={styles.card} aria-label="Back up or restore">
-        <h3>Back up or restore</h3>
-        <p>
-          Run these commands from the Azusa project directory. Stop Azusa before
-          creating a manual backup or replacing the active database.
-        </p>
-        <dl className={styles.commands}>
+      <section
+        className={`${styles.card} ${detail.responsiveCard}`}
+        aria-label="Back up or restore"
+      >
+        <div className={detail.cardHeading}>
+          <h3>Back up or restore</h3>
+          <p className={styles.description}>
+            Run these commands from a terminal in the Azusa project directory.
+            Stop Azusa before creating a manual backup or replacing the active
+            database.
+          </p>
+        </div>
+        <dl className={detail.commands}>
           <div>
-            <dt>Back up</dt>
+            <dt>Manual backup</dt>
             <dd>
               <code>{cliCommands.backup}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>Restore a snapshot</dt>
+            <dd>
+              <code>{cliCommands.activeRestore}</code>
             </dd>
           </div>
           <div>
@@ -178,18 +250,15 @@ function BackupCards({ view }: { view: View }) {
               <code>{cliCommands.verifyRestore}</code>
             </dd>
           </div>
-          <div>
-            <dt>Replace the active database</dt>
-            <dd>
-              <code>{cliCommands.activeRestore}</code>
-            </dd>
-          </div>
         </dl>
-        <p className={styles.warning}>
-          Pick a known-good snapshot. The newest startup snapshot may already
-          contain the problem. Azusa keeps the replaced database as{' '}
-          <code>db-replaced-…</code> next to it. See the recovery runbook in{' '}
-          <code>docs/operations/database-and-recovery.md</code> first.
+        <p className={detail.restoreNotice}>
+          <KumikoIcon name="info" size={16} color="#67635C" />
+          <span>
+            Pick a known-good snapshot. The newest startup snapshot may already
+            contain the problem. Azusa keeps the replaced database as{' '}
+            <code>db-replaced-…</code> next to it. See the recovery runbook in{' '}
+            <code>docs/operations/database-and-recovery.md</code> first.
+          </span>
         </p>
       </section>
     </>

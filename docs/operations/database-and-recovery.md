@@ -7,13 +7,15 @@ F020 / 0.6.0. Run commands from the repository root. Defaults are active `.azusa
 1. Install the supported runtime/dependencies from [README](../../README.md).
 2. Stop Azusa (Ctrl+C in its server terminal) and any other command using the active cluster.
 3. Run `npm run db:migrate`. A fresh cluster is created, explicit migrations applied, `foundation.init` inserted, and `.azusa-last-healthy.json` written. The command returns JSON `{ "ok": true, "dbDir": "..." }`; failures use stderr and exit 1.
-4. Run `npm run dev`, open `http://127.0.0.1:3000`, and inspect Foundation status or **Settings → Backup and data**. That page shows database health, snapshot history, and the CLI commands for recovery. Database initialization also occurs on the first database-backed request if not run explicitly.
+4. Run `npm run dev`, open `http://127.0.0.1:3000`, and open **Settings → Backup and data**. That page shows database health, snapshot history, and the CLI commands for recovery. Database initialization also occurs on the first database-backed request if not run explicitly.
 
 `0001_organization_cadence.sql` adds the organization and calendar tables. `0002_work_categories_allocation.sql` adds ART categories and Team/PI allocation overrides. `0003_capacity_engine_planner.sql` adds Team capacity settings, `overhead_deductions`, and `team_pi_velocity_overrides`. It defaults the deduction mode to `fixed_days`, leaves seed velocity unset, and snaps legacy workdays to half-hour increments within 1.0–24.0 hours, rounding ties up.
 
 `0004_team_calendar_availability.sql` adds holiday override links, suppressions, planned overtime, ceremonies, meetings, attendees, and milestones. It preserves `absences.extra_hours` and its legacy values. Backups and restores include operational calendar records along with organization, allocation, and capacity data.
 
 `0005_settings_m0_alignment.sql` adds Team defaults and capacity review flags, backfills explicit PI allocations, changes `fixed_days` to `fixed_hours` without rescaling stored hours, and preserves existing overtime as `planned`. Live capacity can recalculate on upgrade. Review flagged Team/PI pairs in Capacity Planner.
+
+`0006_sprint_archive.sql` adds Sprint archival status with an `active` default for existing records. Archived Sprints retain their dates and related records.
 
 After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.6.0`) in `.azusa-last-healthy.json`.
 

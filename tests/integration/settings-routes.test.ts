@@ -346,8 +346,8 @@ it('serves Backup and Data and About on a health problem and returns 503 for an 
     database: { initialized: true, dbDir, pgVersion: '17', metadataCount: 2 },
     migrations: {
       applied: true,
-      count: 6,
-      latestTag: '0005_settings_m0_alignment',
+      count: 7,
+      latestTag: '0006_sprint_archive',
     },
     backup: {
       backupDir,
