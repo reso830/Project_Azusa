@@ -56,7 +56,7 @@ export const SAMPLE_CATEGORY_CATALOG = [
   {
     name: 'Training',
     shortLabel: 'Training',
-    color: '#5C7A1F',
+    color: '#00B0F0',
     kind: 'overhead',
     semanticRole: null,
     defaultPct: null,

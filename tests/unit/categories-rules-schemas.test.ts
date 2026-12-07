@@ -305,11 +305,17 @@ describe('category request schemas', () => {
     ).toBe(false);
   });
 
-  it('rejects ART and default percentage changes in a category patch', () => {
+  it('accepts a valid default percentage without allowing ART changes', () => {
     expect(UpdateCategorySchema.safeParse({ trainId: id }).success).toBe(false);
-    expect(UpdateCategorySchema.safeParse({ defaultPct: 0 }).success).toBe(
+    expect(UpdateCategorySchema.parse({ defaultPct: 0 })).toEqual({
+      defaultPct: 0,
+    });
+    expect(UpdateCategorySchema.safeParse({ defaultPct: 12.5 }).success).toBe(
       false,
     );
+    expect(
+      CreateCategorySchema.parse({ ...category, defaultPct: 100 }),
+    ).toMatchObject({ defaultPct: 100 });
   });
 
   it('uses plain validation messages for labels, colors and percentages', () => {
@@ -341,7 +347,8 @@ describe('category request schemas', () => {
       { name: ' ' },
       { shortLabel: '' },
       { color: '#fff' },
-      { defaultPct: 0 },
+      { defaultPct: 101 },
+      { defaultPct: -1 },
       { kind: 'overhead' },
       { semanticRole: null },
     ]) {
@@ -356,6 +363,14 @@ describe('category request schemas', () => {
         semanticRole: null,
       }).success,
     ).toBe(true);
+    expect(
+      CreateCategorySchema.safeParse({
+        ...category,
+        kind: 'overhead',
+        semanticRole: null,
+        defaultPct: 0,
+      }).success,
+    ).toBe(false);
     for (const orderedIds of [[], [id, id]]) {
       expect(
         ReorderCategoriesSchema.safeParse({

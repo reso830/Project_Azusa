@@ -1,0 +1,2 @@
+ALTER TABLE "iterations" ADD COLUMN "record_status" text DEFAULT 'active' NOT NULL;--> statement-breakpoint
+ALTER TABLE "iterations" ADD CONSTRAINT "iterations_record_status_valid" CHECK ("iterations"."record_status" in ('active', 'archived'));

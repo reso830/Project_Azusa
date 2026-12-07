@@ -41,9 +41,16 @@ export const teams = pgTable(
       .references(() => trains.id, { onDelete: 'restrict' }),
     name: text('name').notNull(),
     hoursPerDay: doublePrecision('hours_per_day').notNull().default(8),
-    deductionMode: text('deduction_mode', { enum: ['fixed_days', 'percent'] })
+    deductionMode: text('deduction_mode', { enum: ['fixed_hours', 'percent'] })
       .notNull()
-      .default('fixed_days'),
+      .default('fixed_hours'),
+    planningStyle: text('planning_style', { enum: ['owner', 'distributed'] })
+      .notNull()
+      .default('distributed'),
+    dailyStandupMinutes: integer('daily_standup_minutes').notNull().default(15),
+    velocityRollingWindow: integer('velocity_rolling_window')
+      .notNull()
+      .default(4),
     seedNormalizedVelocity: doublePrecision('seed_normalized_velocity'),
     sprintOffsetWorkdays: integer('sprint_offset_workdays')
       .$type<-1 | 0 | 1>()
@@ -65,11 +72,23 @@ export const teams = pgTable(
     ),
     check(
       'teams_deduction_mode_valid',
-      sql`${t.deductionMode} in ('fixed_days', 'percent')`,
+      sql`${t.deductionMode} in ('fixed_hours', 'percent')`,
     ),
     check(
       'teams_seed_normalized_velocity_valid',
       sql`${t.seedNormalizedVelocity} is null or (${t.seedNormalizedVelocity} >= 0 and ${t.seedNormalizedVelocity} <= 1000)`,
+    ),
+    check(
+      'teams_planning_style_valid',
+      sql`${t.planningStyle} in ('owner', 'distributed')`,
+    ),
+    check(
+      'teams_daily_standup_minutes_valid',
+      sql`${t.dailyStandupMinutes} between 0 and 120 and ${t.dailyStandupMinutes} % 15 = 0`,
+    ),
+    check(
+      'teams_velocity_rolling_window_valid',
+      sql`${t.velocityRollingWindow} between 1 and 12`,
     ),
     check('teams_offset_valid', sql`${t.sprintOffsetWorkdays} in (-1, 0, 1)`),
     uniqueIndex('teams_train_name_ci_unique').on(
@@ -206,12 +225,19 @@ export const iterations = pgTable(
     kind: text('kind', { enum: ['development', 'ip'] })
       .notNull()
       .default('development'),
+    recordStatus: text('record_status', { enum: ['active', 'archived'] })
+      .notNull()
+      .default('active'),
     startDate: text('start_date').notNull(),
     endDate: text('end_date').notNull(),
   },
   (t) => [
     check('iterations_name_nonempty', sql`length(trim(${t.name})) > 0`),
     check('iterations_kind_valid', sql`${t.kind} in ('development', 'ip')`),
+    check(
+      'iterations_record_status_valid',
+      sql`${t.recordStatus} in ('active', 'archived')`,
+    ),
     check(
       'iterations_start_date_valid',
       sql`${t.startDate} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`,

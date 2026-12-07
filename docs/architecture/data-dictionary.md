@@ -1,6 +1,6 @@
 # Physical data dictionary
 
-F001–F005 / application 0.5.1. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
+F001–F005 and F020 / application 0.6.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
 
 ## `app_metadata` and `auditColumns()`
 
@@ -20,7 +20,7 @@ Timestamps represent UTC instants and serialize as ISO strings (`Z`) in generate
 
 | Key                     | `value` payload                                                                                                           | Write semantics                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.5.1` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
+| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.6.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
 | `diagnostic.last_check` | `note` nonempty string up to 280 characters, `checkCount` nonnegative integer, `checkedAt` ISO datetime                   | Strict request trims note, defaults to `Manual diagnostic check`; blank/unknown fields rejected. First count 1; SQL-side increment on subsequent writes preserves ID/creation audit. |
 
 `AppMetadataEntrySchema` ties key to payload. `app_metadata` can contain only foundation metadata in a fresh cluster; the diagnostic row appears after a manual check. Health is a derived response, not an extra persisted table.
@@ -36,7 +36,7 @@ All ten tables include the shared audit columns above. Date fields below are inc
 | `members` | `location_id`, `full_name`, `nickname` (default empty), `initials`, `role`, `fte_factor` (default 1), `avatar_color` (default `#2F62C8`), `record_status` | Nonblank name, 1–4 trimmed initials, six-digit hex color, and FTE greater than 0 up to 1. Roles are Admin, RTE, SM, PO, and Team member. |
 | `member_team_assignments` | `member_id`, `team_id`, `start_date`, nullable `end_date` | Partial unique index allows one open-ended row per Member. Services maintain date-resolved, non-overlapping history. |
 | `pis` | `train_id`, `name`, `start_date`, `end_date`, `lifecycle_status` (default `planning`), `record_status` | Nonblank name unique per ART. Lifecycle permits `planning`, `in_progress`, and `closed`. Services check cadence overlaps. |
-| `iterations` | `pi_id`, `name`, `kind` (default `development`), `start_date`, `end_date` | Nonblank name unique per PI. Kind is `development` or `ip`. Services check weekday boundaries, PI containment, and overlap. |
+| `iterations` | `pi_id`, `name`, `kind` (default `development`), `start_date`, `end_date`, `record_status` (default `active`) | Nonblank name unique per PI. Kind is `development` or `ip`. Services check weekday boundaries, PI containment, and overlap. Archiving preserves the Sprint and its references. |
 | `locations` | `code`, `name`, `country_code`, nullable `subdivision_code`, `time_zone`, `calendar_source`, nullable `last_refreshed_at`, `seeded_years` (JSON array, default empty), nullable `library_seed_cutoff_date`, `record_status` | Immutable unique nonblank code, nonblank name, two uppercase country letters, and optional one-to-three-character uppercase alphanumeric subdivision. The application normalizes IANA zones and validates subdivisions. Refresh time is an instant. |
 | `holidays` | `location_id`, `date`, `name`, `portion` (default `full`), `source` (default `library`), `confirmed` (default true) | Nonblank name. Portion is `full` or `half`. Source is `library`, `company`, or `manual`. `holidays_library_identity_unique` constrains `(location_id, date, name)` only for library rows. |
 | `absence_types` | `code`, `name`, `color`, `affects_capacity` | Nonblank unique code, nonblank name, and six-digit hex color. |
@@ -57,23 +57,24 @@ Both tables include shared audit columns. All foreign keys use `ON DELETE RESTRI
 | Table | Columns and constraints |
 | --- | --- |
 | `categories` | `train_id` references `trains.id`. `name` and `short_label` are nonempty text. `color` is six-digit hex. `kind` is `development` or `overhead`. Nullable `semantic_role` and `default_pct` are governed by the kind check below. `sort_order` is a nonnegative integer, default `0`, scoped to ART and kind. `record_status` is `active` (default) or `archived`. |
-| `team_category_allocations` | `team_id`, `pi_id`, and `category_id` reference their respective tables and form a unique tuple. `override_pct` is a non-null integer checked between 0 and 100. Rows only store explicit overrides, including `0`. A missing row means inheritance. |
+| `team_category_allocations` | `team_id`, `pi_id`, and `category_id` form a unique tuple with restricted foreign keys. `override_pct` is an integer in 0–100. Rows store explicit PI percentages, including `0`. |
+| `team_category_defaults` | Unique by Team and category. `override_pct` is an integer in 0–100. An absent Team default uses the ART default when seeding or resetting a PI. |
 
 `categories_kind_fields_valid` explicitly checks that development rows have non-null `semantic_role` (`feature`, `maintenance_bugs`, or `standard`) and non-null integer `default_pct` from 0 to 100. Overhead rows require both fields to be null. Names are unique per ART using `lower(trim(name))`. The partial unique index `categories_train_active_bugs_unique` permits at most one active `maintenance_bugs` row per ART. `categories_train_kind_sort_idx` covers ordered catalog reads by ART and kind. `team_cat_alloc_unique` also serves Team/PI lookups, and `team_cat_alloc_category_idx` serves reference checks by category. The application validates ART ownership and active development targets when writing overrides.
 
-`TeamPiAllocationView` is derived from the ART's active development categories and sparse overrides. It exposes the ART, Team, PI, PI end date and current/future flag, ordered category metadata, each row's ART default, override, effective percentage and source, plus configuration status, totals, validity, and a drift flag. The effective value is `overridePct ?? artDefaultPct`. Archived categories and their overrides remain stored. The derived view has no backing table.
+The application copies effective Team defaults at PI creation and when creating a Team for its active non-closed PIs. Migration `0005` fills missing rows in existing pairs without overwriting saved percentages. `TeamPiAllocationView` is derived from stored PI rows and the active catalog. Categories missing a stored PI row are shown at 0%, and a wholly empty pair is unconfigured. Reads never write allocations. Reset makes a new explicit copy from current defaults.
 
 ## F004 capacity settings and tables
 
 | Table | Columns and constraints |
 | --- | --- |
-| `teams` | `deduction_mode` is non-null text checked against `fixed_days` (default) and `percent`. `seed_normalized_velocity` is nullable double precision, checked to 0–1000 when set. `hours_per_day` is non-null double precision (default 8) checked to 1–24 in 0.5-hour increments. |
+| `teams` | `deduction_mode` is `fixed_hours` (default) or `percent`. Workday hours range from 1 to 24 in half-hour steps. Seed velocity is nullable (0–1000). `planning_style` is `distributed` (default) or `owner`. `daily_standup_minutes` defaults to 15 and allows 0–120 in 15-minute steps. `velocity_rolling_window` defaults to four and allows 1–12. |
 | `overhead_deductions` | Non-null `member_id`, `team_id`, `iteration_id`, and `category_id` form a unique tuple. `deducted_hours` is non-null double precision checked to 0–744 in 0.25-hour increments. `source` is non-null text checked against `pi_plan` (default, written by F004) and `sprint_adjusted` (reserved for F013). |
 | `team_pi_velocity_overrides` | Non-null `team_id` and `pi_id` form a unique tuple. `velocity` is non-null double precision checked to 0–1000, in SP per development day. An absent row permits fallback. A stored zero is a valid override. |
 
-Both capacity tables use shared audit columns and `ON DELETE RESTRICT` foreign keys to the named parent tables. The application validates Team and ART scope, membership, and category eligibility. Stored deduction hours are pre-FTE and stay fixed when the Team workday changes. The planner derives day equivalents from the current workday.
+Capacity records use shared audit columns and `ON DELETE RESTRICT` foreign keys to the named parent tables. The application validates Team and ART scope, membership, and category eligibility. Stored deduction hours stay fixed when the Team workday changes and are subtracted after FTE. The Team overhead defaults store independent nullable `fixed_hours_value` and `percent_value` per Team and category. `team_pi_capacity_reviews` stores a unique Team/PI/`post_fte_general_work` flag with nullable `dismissed_at`. The planner derives day equivalents from the current workday.
 
-`TeamPiCapacityView` is a derived read model with Team/PI context, Team settings, per-Member and per-Iteration breakdowns, excluded Members, development-capacity and forecast totals, resolved velocity sources, category budgets, overhead summaries, and warnings. It combines the working plan with organization, availability, and the effective F003 allocation. It has no backing table.
+`TeamPiCapacityView` is a derived read model with Team/PI context, Team settings, per-Member and per-Iteration breakdowns, excluded Members, development-capacity and forecast totals, resolved velocity sources, category budgets, overhead summaries, and warnings. It combines the working plan with organization, availability, and the explicit PI allocation. It has no backing table.
 
 ## F005 operational calendar tables
 
@@ -83,7 +84,7 @@ The six new tables use the shared audit columns. Dates use inclusive ISO calenda
 | --- | --- |
 | `holidays` | F005 adds nullable `overrides_library_key`. Only a `manual` row can carry a nonblank stable library identity. At most one manual override targets a given key per Location. |
 | `holiday_suppressions` | `location_id`, `library_source_key`, `original_date`, and `original_name`. Unique by Location and library key. Restoring removes the suppression. |
-| `planned_overtime` | `member_id`, `date`, `duration_minutes`, nullable `note`. Unique by Member and date. |
+| `planned_overtime` | Unique by `member_id`, `date`, and `kind` (`planned` or `actual`). Stores integer minutes and an optional note. API edits address the row ID and preserve Member and kind. New or changed durations are 60–1440 minutes in 15-minute increments. The storage floor remains 15 for legacy rows. |
 | `sprint_ceremonies` | `team_id`, `iteration_id`, `is_recurring_daily` (default false), nullable `date`, `name`, and `duration_minutes`. A Daily has no date and is unique per Team and Iteration. Other ceremonies require a date within the Team Sprint window. |
 | `meetings` | `team_id`, `date`, `name`, `duration_minutes`, and `whole_team` (default true). Named-attendee meetings use the join table. |
 | `meeting_attendees` | `meeting_id` and `member_id` form a unique pair. Deleting a meeting cascades to its attendee rows. Other F005 parent references restrict deletion. |
@@ -100,6 +101,8 @@ For a calendar window, the service loads holidays whose effective date or refere
 - `src/persistence/migrations/0002_work_categories_allocation.sql` and `meta/0002_snapshot.json`: F003 tables, checks, foreign keys, indexes, and generation snapshot.
 - `src/persistence/migrations/0003_capacity_engine_planner.sql` and `meta/0003_snapshot.json`: F004 tables, Team capacity columns, legacy workday normalization, checks, foreign keys, indexes, and generation snapshot.
 - `src/persistence/migrations/0004_team_calendar_availability.sql` and `meta/0004_snapshot.json`: F005 calendar tables and holiday override links, with existing absence rows and legacy `extra_hours` preserved.
+- `src/persistence/migrations/0005_settings_m0_alignment.sql` and `meta/0005_snapshot.json`: Team configuration, defaults and review tables, PI allocation backfill, Training colour update, and overtime kind. Upgrade review seeding records `f020.capacity_review_seed` in `app_metadata`.
+- `src/persistence/migrations/0006_sprint_archive.sql`: Adds Sprint archival status, defaulting existing rows to `active`.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.
@@ -121,12 +124,12 @@ Schema changes require reviewed generated SQL and metadata, plus fresh and upgra
 
 ## Backup manifest and directories
 
-Backups live under `AZUSA_BACKUP_DIR` (default `.azusa/data/backups`). IDs start `backup-<UTC timestamp>`, optionally include a collision suffix, and end `-startup` or `-manual`. An incomplete copy uses `.tmp-<backupId>`; a completed directory contains the cluster and `manifest.json`. Incomplete/invalid entries do not appear as completed backup summaries.
+Backups live under `AZUSA_BACKUP_DIR` (default `.azusa/data/backups`). New automatic IDs use `backup-YYYYMMDD-HHMM-auto` in server-local time and optionally include a collision suffix before `-auto`. Manual IDs retain their UTC stamp and `-manual` suffix. Legacy `-startup` snapshots use the server-local date of manifest `createdAt` for same-day deduplication. An incomplete copy uses `.tmp-<backupId>`; a completed directory contains the cluster and `manifest.json`. Incomplete/invalid entries do not appear as completed backup summaries.
 
 | Manifest field | Type/unit                                                                                                         |
 | -------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `backupId`     | Nonempty string matching directory ID                                                                             |
-| `trigger`      | `startup` or `manual`                                                                                             |
+| `trigger`      | `auto`, legacy `startup`, or `manual`                                                                                             |
 | `createdAt`    | ISO datetime instant                                                                                              |
 | `sourceDbDir`  | Nonempty canonical absolute source path                                                                           |
 | `actor`        | Nonempty resolved audit actor                                                                                     |
@@ -135,4 +138,4 @@ Backups live under `AZUSA_BACKUP_DIR` (default `.azusa/data/backups`). IDs start
 | `totalBytes`   | Nonnegative byte count, sum of file sizes                                                                         |
 | `files[]`      | Per-file `relativePath` (forward-slash normalized), `sizeBytes` (nonnegative bytes), `sha256` (64 hex characters) |
 
-Startup retention keeps ten newest completed **startup** snapshots; manual backups are separate. Health `backupCount` counts startup snapshots, while latest ID/time/trigger may identify a manual backup. With no completed backup, the trigger may report `skipped_cold_start` or `skipped_unverified`. Operational steps and cleanup policy are in the [runbook](../operations/database-and-recovery.md).
+Automatic snapshots run daily and before pending migrations for a verified cluster. An unverified marker check precedes migration detection. Retention keeps the ten newest automatic snapshots (including legacy `-startup`) by manifest time and preserves all manual backups. Health counts automatic snapshots and reports the current startup decision in `backup.startupBackupTrigger`. When a snapshot exists, `backup.lastBackupTrigger` describes that snapshot. See the [runbook](../operations/database-and-recovery.md).

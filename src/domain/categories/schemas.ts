@@ -35,6 +35,7 @@ export const CreateCategorySchema = z.discriminatedUnion('kind', [
     ...metadata,
     kind: z.literal('development'),
     semanticRole,
+    defaultPct: percentage.optional(),
   }),
   z.strictObject({
     trainId: uuid,
@@ -49,6 +50,7 @@ export const UpdateCategorySchema = z
     ...metadata,
     kind,
     semanticRole: semanticRole.nullable(),
+    defaultPct: percentage,
     recordStatus: z.enum(['active', 'archived']),
   })
   .partial();

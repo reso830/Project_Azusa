@@ -20,6 +20,8 @@ import {
 } from '../domain/health/schemas';
 import { resolveActor } from '../domain/audit/actor';
 import { APP_VERSION } from './version';
+import { readLatestMigrationTag } from './migrate';
+import { getServerTodayIsoDate } from '../domain/calendar/iso-week';
 
 const exists = async (p: string) =>
   access(p).then(
@@ -91,10 +93,37 @@ async function completed(
   }
   return result.sort(
     (a, b) =>
-      b.manifest.createdAt.localeCompare(a.manifest.createdAt) ||
+      Date.parse(b.manifest.createdAt) - Date.parse(a.manifest.createdAt) ||
       b.id.localeCompare(a.id),
   );
 }
+const isAutomatic = (manifest: Manifest) => manifest.trigger !== 'manual';
+
+function backupLocalDate({ id, manifest }: { id: string; manifest: Manifest }) {
+  if (manifest.trigger === 'startup') {
+    return getServerTodayIsoDate(new Date(manifest.createdAt));
+  }
+  const date = /^backup-(\d{4})(\d{2})(\d{2})-\d{4}(?:-\d+)?-auto$/.exec(id);
+  return date ? [date[1], date[2], date[3]].join('-') : undefined;
+}
+
+export async function listCompletedBackups(backupDir: string) {
+  return (await completed(backupDir)).map(({ id, manifest }) => ({
+    backupId: id,
+    kind: isAutomatic(manifest) ? ('automatic' as const) : ('manual' as const),
+    createdAt: manifest.createdAt,
+    fileCount: manifest.fileCount,
+    totalBytes: manifest.totalBytes,
+  }));
+}
+
+function localMinuteStamp(date: Date) {
+  const day = getServerTodayIsoDate(date).replaceAll('-', '');
+  const hour = String(date.getHours()).padStart(2, '0');
+  const minute = String(date.getMinutes()).padStart(2, '0');
+  return `${day}-${hour}${minute}`;
+}
+
 function stamp(date = new Date()) {
   return date
     .toISOString()
@@ -105,7 +134,7 @@ function stamp(date = new Date()) {
 }
 async function snapshot(
   { dbDir, backupDir, actor }: BackupOptions,
-  trigger: 'startup' | 'manual',
+  trigger: 'auto' | 'manual',
   check: () => void = () => {},
 ) {
   const db = await canonical(dbDir),
@@ -133,14 +162,14 @@ async function snapshot(
     }
   check();
   const time = new Date();
-  const prefix = `backup-${stamp(time)}`;
+  const prefix = `backup-${trigger === 'auto' ? localMinuteStamp(time) : stamp(time)}`;
   let id = `${prefix}-${trigger}`;
   let n = 0;
   while (
     (await exists(path.join(root, id))) ||
     (await exists(path.join(root, `.tmp-${id}`)))
   )
-    id = `${prefix}-${String(++n).padStart(2, '0')}-${trigger}`;
+    id = `${prefix}-${trigger === 'auto' ? ++n : String(++n).padStart(2, '0')}-${trigger}`;
   const temp = path.join(root, `.tmp-${id}`);
   const dest = path.join(root, id);
   try {
@@ -197,24 +226,49 @@ async function snapshot(
     throw e;
   }
 }
+const HealthyMarkerSchema = z.object({
+  verifiedAt: z.iso.datetime({ offset: true }),
+  appVersion: z.string().min(1),
+  latestMigrationTag: z.string().min(1).optional(),
+});
+
 export async function createStartupSnapshotIfNeeded(
-  options: BackupOptions,
+  options: BackupOptions & { migrationsFolder?: string },
   check?: () => void,
 ) {
   if (!(await exists(path.join(options.dbDir, 'PG_VERSION'))))
     return { trigger: 'skipped_cold_start' as const };
-  if (!(await exists(path.join(options.dbDir, '.azusa-last-healthy.json'))))
-    return { trigger: 'skipped_unverified' as const };
-  const result = await snapshot(options, 'startup', check);
-  return { trigger: 'startup' as const, ...result };
+  const marker = await readFile(
+    path.join(options.dbDir, '.azusa-last-healthy.json'),
+    'utf8',
+  )
+    .then((value) => HealthyMarkerSchema.parse(JSON.parse(value)))
+    .catch(() => undefined);
+  if (!marker) return { trigger: 'skipped_unverified' as const };
+
+  const latestTag = await readLatestMigrationTag(options.migrationsFolder);
+  const migrationPending =
+    !marker.latestMigrationTag || marker.latestMigrationTag !== latestTag;
+  const localDate = getServerTodayIsoDate();
+  if (
+    !migrationPending &&
+    (await completed(options.backupDir)).some(
+      (entry) =>
+        isAutomatic(entry.manifest) && backupLocalDate(entry) === localDate,
+    )
+  )
+    return { trigger: 'skipped_daily_exists' as const };
+
+  const result = await snapshot(options, 'auto', check);
+  return { trigger: 'auto' as const, ...result };
 }
 export async function pruneCompletedStartupBackups(
   backupDir: string,
   limit = 10,
   check: () => void = () => {},
 ) {
-  const entries = (await completed(backupDir)).filter(
-    (x) => x.manifest.trigger === 'startup',
+  const entries = (await completed(backupDir)).filter(({ manifest }) =>
+    isAutomatic(manifest),
   );
   for (const e of entries.slice(limit)) {
     check();
@@ -536,7 +590,6 @@ export async function getBackupSummary(backupDir: string) {
     lastBackupId: last?.id ?? null,
     lastBackupAt: last?.manifest.createdAt ?? null,
     lastBackupTrigger: last?.manifest.trigger ?? null,
-    backupCount: entries.filter((entry) => entry.manifest.trigger === 'startup')
-      .length,
+    backupCount: entries.filter(({ manifest }) => isAutomatic(manifest)).length,
   };
 }

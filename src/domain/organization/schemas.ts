@@ -63,6 +63,7 @@ export const ListMembersQuerySchema = z.strictObject({
 });
 export const ListIterationsQuerySchema = z.strictObject({
   teamId: uuid.optional(),
+  includeArchived,
 });
 export const ListLocationsQuerySchema = z.strictObject({
   includeArchived,
@@ -150,7 +151,7 @@ export const CreateIterationSchema = z
   .strictObject(iterationFields)
   .refine(datesInOrder, dateRangeMessage);
 export const UpdateIterationSchema = z
-  .strictObject(iterationFields)
+  .strictObject({ ...iterationFields, recordStatus })
   .partial()
   .refine(datesInOrder, dateRangeMessage);
 

@@ -12,6 +12,10 @@ import {
 } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
+import {
+  copyDevelopmentDefaults,
+  deleteDependentConfiguration,
+} from '../categories/category-service';
 import { getServerTodayIsoDate } from '../../domain/calendar/iso-week';
 import { computeTeamIterationSchedule } from '../../domain/organization/cadence';
 import { contributesToDevCapacity } from '../../domain/organization/roles';
@@ -201,13 +205,15 @@ export async function createTeam(
         'ART',
       );
       requireActive(train, 'ART');
-      return requireRecord(
+      const team = requireRecord(
         await tx
           .insert(teams)
           .values({ ...data, createdBy: actor, updatedBy: actor })
           .returning(),
         'Team',
       );
+      await copyDevelopmentDefaults(tx, { teamId: team.id }, actor);
+      return team;
     },
     'A Team with this name already exists in this ART.',
   );
@@ -301,7 +307,11 @@ export async function updateTeam(
   );
 }
 
-export async function deleteTeam(db: PgliteDatabase, teamId: string) {
+export async function deleteTeam(
+  db: PgliteDatabase,
+  teamId: string,
+  options: { confirm?: boolean } = {},
+) {
   const { id } = validate(IdPathSchema, { id: teamId });
   return writeOrganization(
     db,
@@ -325,12 +335,19 @@ export async function deleteTeam(db: PgliteDatabase, teamId: string) {
         throw new ConflictError(
           'This Team has calendar ceremonies, meetings, or milestones.',
         );
+      if (await tx.$count(assignments, eq(assignments.teamId, id)))
+        throw new ConflictError('This Team has Member assignments.');
+      await deleteDependentConfiguration(
+        tx,
+        { kind: 'team', id },
+        options.confirm === true,
+      );
       return requireRecord(
         await tx.delete(teams).where(eq(teams.id, id)).returning(),
         'Team',
       );
     },
-    'This Team has Member assignments or category allocations.',
+    'This Team has Member assignments.',
   );
 }
 

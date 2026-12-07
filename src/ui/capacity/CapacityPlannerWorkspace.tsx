@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CapacityViewQuerySchema } from '../../domain/capacity/schemas';
 import type { TeamPiCapacityView } from '../../domain/capacity/types';
 import { useOrganizationContext } from '../shell/OrganizationContext';
+import type { CalendarMutation, CalendarView } from '../calendar/CalendarGrid';
+import { DayEntryModal } from '../calendar/DayEntryModal';
 import { CapacityKpiStrip } from './CapacityKpiStrip';
 import { MemberCapacityTable } from './MemberCapacityTable';
 import { TeamAllocationMatrix } from './TeamAllocationMatrix';
@@ -19,10 +21,11 @@ export type CapacityMutation = (
   method: 'PATCH' | 'PUT' | 'POST' | 'DELETE',
   body?: object,
 ) => Promise<boolean>;
-export type CapacityEditor = 'workday' | 'velocity';
 
 async function responseError(response: Response) {
   const payload = await response.json().catch(() => null);
+  const detail = payload?.error?.details?.[0]?.message;
+  if (typeof detail === 'string') return detail;
   return typeof payload?.error?.message === 'string'
     ? payload.error.message
     : 'Capacity could not be loaded or saved.';
@@ -43,7 +46,11 @@ export function CapacityPlannerWorkspace() {
     message: string;
   }>();
   const [saving, setSaving] = useState(false);
-  const [editor, setEditor] = useState<{ key: string; kind: CapacityEditor }>();
+  const [dayEntry, setDayEntry] = useState<{
+    key: string;
+    calendar: CalendarView;
+  }>();
+  const [velocityEditorKey, setVelocityEditorKey] = useState<string>();
   const pending = useRef(false);
   const entry = useRef<{ query: string; header: string }>(undefined);
   const raw = search.toString();
@@ -144,7 +151,11 @@ export function CapacityPlannerWorkspace() {
     return () => controller.abort();
   }, [key, linked, linkValid, loading, piId, raw, revision, router, teamId]);
 
-  const mutate: CapacityMutation = async (path, method, body) => {
+  async function write(
+    url: string,
+    method: Parameters<CapacityMutation>[1],
+    body?: object,
+  ) {
     if (
       !view ||
       view.readOnly ||
@@ -156,7 +167,7 @@ export function CapacityPlannerWorkspace() {
     setSaving(true);
     setSaveError(undefined);
     try {
-      const response = await fetch(`/api/capacity/${path}`, {
+      const response = await fetch(url, {
         method,
         ...(body && {
           headers: { 'Content-Type': 'application/json' },
@@ -166,6 +177,18 @@ export function CapacityPlannerWorkspace() {
       if (!response.ok) throw new Error(await responseError(response));
       setRevision((prior) => prior + 1);
       return true;
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+  const mutate: CapacityMutation = async (path, method, body) => {
+    try {
+      return await write(
+        path.startsWith('/api/') ? path : `/api/capacity/${path}`,
+        method,
+        body,
+      );
     } catch (cause) {
       setSaveError({
         key,
@@ -175,15 +198,60 @@ export function CapacityPlannerWorkspace() {
             : 'Capacity could not be saved.',
       });
       return false;
+    }
+  };
+  const mutateDay: CalendarMutation = (path, method, body) =>
+    write(`/api/calendar/${path}`, method, body);
+  const targetSprint =
+    view?.iterations.find(
+      ({ iterationId }) => iterationId === selected.iteration?.id,
+    ) ??
+    view?.iterations.find(({ isCurrent }) => isCurrent) ??
+    view?.iterations[0];
+  async function openDayEntry() {
+    if (!teamId || !piId || !targetSprint || pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    setSaveError(undefined);
+    try {
+      const query = new URLSearchParams({
+        teamId,
+        piId,
+        iterationId: targetSprint.iterationId,
+      });
+      const response = await fetch(`/api/calendar?${query}`, {
+        cache: 'no-store',
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      const calendar = (await response.json()) as CalendarView;
+      if (
+        !calendar.members.some(({ dailyCells }) =>
+          dailyCells.some(({ assigned }) => assigned),
+        )
+      )
+        throw new Error('There are no assigned Members in this Sprint.');
+      setDayEntry({ key, calendar });
+    } catch (error) {
+      setSaveError({
+        key,
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Day entry could not be opened.',
+      });
     } finally {
       pending.current = false;
       setSaving(false);
     }
-  };
+  }
+  const calendar = dayEntry?.key === key ? dayEntry.calendar : undefined;
+  const dayMembers = calendar?.members.filter(({ dailyCells }) =>
+    dailyCells.some(({ assigned }) => assigned),
+  );
   const column = expanded?.key === key ? expanded.column : undefined;
   const busy = saving || current?.revision !== revision;
   const mutationError = saveError?.key === key ? saveError.message : undefined;
-  const activeEditor = editor?.key === key ? editor.kind : undefined;
+  const editingVelocity = velocityEditorKey === key;
   const loadError =
     error ??
     (unavailable && !view
@@ -195,40 +263,18 @@ export function CapacityPlannerWorkspace() {
       <div className={styles.titleRow}>
         <h1>Capacity planner</h1>
         <div className={styles.titleControls}>
-          {view && (
-            <>
-              <div className={styles.mode}>
-                <span>Deduction mode</span>
-                <div
-                  role="group"
-                  aria-label="Deduction mode"
-                  className={styles.segments}
-                >
-                  {(['fixed_days', 'percent'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      aria-pressed={view.team.deductionMode === mode}
-                      disabled={view.readOnly}
-                      aria-disabled={busy || undefined}
-                      onClick={() => {
-                        if (!busy && mode !== view.team.deductionMode)
-                          void mutate('team-settings', 'PATCH', {
-                            teamId: view.team.id,
-                            deductionMode: mode,
-                          });
-                      }}
-                    >
-                      {mode === 'fixed_days' ? 'Fixed days' : '% of available'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
+          {view && !view.readOnly && targetSprint && (
+            <button
+              type="button"
+              className={styles.primary}
+              aria-disabled={busy || undefined}
+              onClick={() => {
+                if (!busy) void openDayEntry();
+              }}
+            >
+              + Day off
+            </button>
           )}
-          <Link className={styles.primary} href="/calendar">
-            Team calendar
-          </Link>
         </div>
       </div>
       {invalid && (
@@ -242,7 +288,7 @@ export function CapacityPlannerWorkspace() {
           </button>
         </div>
       )}
-      {mutationError && !activeEditor && (
+      {mutationError && !editingVelocity && (
         <div className={styles.notice} role="alert">
           {mutationError}
         </div>
@@ -268,7 +314,9 @@ export function CapacityPlannerWorkspace() {
       {!loadError && !view && !loading && !key && (
         <div className={styles.notice}>
           Select a Team and PI to view capacity.{' '}
-          <Link href="/organization">Manage in Organization →</Link>
+          <Link href="/settings/organization/arts-and-teams">
+            Manage ARTs and teams in Settings →
+          </Link>
         </div>
       )}
       {view?.readOnly && (
@@ -287,29 +335,54 @@ export function CapacityPlannerWorkspace() {
       )}
       {view && (
         <>
+          {view.needsGeneralWorkReview && (
+            <div className={styles.notice} role="status">
+              Review General Work for this PI. Ceremonies and meetings are
+              visible on the Team calendar and no longer deducted separately.
+              {!view.readOnly && (
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  disabled={busy}
+                  onClick={() =>
+                    void mutate('review-acknowledge', 'POST', {
+                      teamId: view.team.id,
+                      piId: view.pi.id,
+                    })
+                  }
+                >
+                  Reviewed
+                </button>
+              )}
+            </div>
+          )}
           <CapacityKpiStrip
             key={`kpis:${key}`}
             view={view}
             busy={busy}
             mutate={mutate}
             mutationError={mutationError}
-            activeEditor={activeEditor}
-            onEditorChange={(kind, open) =>
-              setEditor((current) => {
-                if (open) return { key, kind };
-                return current?.key === key && current.kind === kind
-                  ? undefined
-                  : current;
-              })
-            }
+            editingVelocity={editingVelocity}
+            onEditorChange={(open) => {
+              setSaveError(undefined);
+              setVelocityEditorKey(open ? key : undefined);
+            }}
           />
           {!view.iterations.length && (
             <div className={styles.notice}>
               This PI has no Iterations.{' '}
-              <Link href="/organization">Manage in Organization →</Link>
+              <Link href="/settings/organization/iterations">
+                Manage Iterations in Settings →
+              </Link>
             </div>
           )}
-          <TeamAllocationMatrix view={view} expanded={column} />
+          <TeamAllocationMatrix
+            key={key}
+            view={view}
+            expanded={column}
+            busy={busy}
+            mutate={mutate}
+          />
           <MemberCapacityTable
             key={`members:${key}`}
             view={view}
@@ -320,6 +393,23 @@ export function CapacityPlannerWorkspace() {
               setExpanded({ key, column: next === column ? '' : next })
             }
           />
+          {calendar && dayMembers?.[0] && !view.readOnly && (
+            <DayEntryModal
+              member={dayMembers[0]}
+              memberOptions={dayMembers}
+              teamName={view.team.name}
+              initialDate={
+                calendar.days.find(
+                  ({ date, isWeekend }) => !isWeekend && date >= calendar.today,
+                )?.date ?? calendar.iteration.scheduledStartDate
+              }
+              today={calendar.today}
+              entryPoint="capacity"
+              absenceTypes={calendar.absenceTypes}
+              mutate={mutateDay}
+              onClose={() => setDayEntry(undefined)}
+            />
+          )}
         </>
       )}
     </div>

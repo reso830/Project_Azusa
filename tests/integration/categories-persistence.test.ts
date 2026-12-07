@@ -293,9 +293,7 @@ it('saves complete splits atomically and flags only eligible drifting pairs', as
   ).toMatchObject({ overridePct: 0, source: 'override' });
   const listed = await service.listCategories(db, { trainId }, options);
   const referenced = new Set(
-    overrides([63, 15, null, 8, 0])
-      .filter(({ overridePct }) => overridePct !== null)
-      .map(({ categoryId }) => categoryId),
+    overrides([63, 15, null, 8, 0]).map(({ categoryId }) => categoryId),
   );
   expect(listed.categories).toHaveLength(7);
   for (const { id, isReferenced } of listed.categories) {
@@ -335,7 +333,7 @@ it('saves complete splits atomically and flags only eligible drifting pairs', as
   ]);
   expect(
     cleared.items.find(({ categoryId }) => categoryId === debt.id),
-  ).toMatchObject({ overridePct: null, source: 'inherit' });
+  ).toMatchObject({ overridePct: 7, source: 'override' });
   expect(
     (
       await service.getTeamPiAllocation(
@@ -343,7 +341,10 @@ it('saves complete splits atomically and flags only eligible drifting pairs', as
         { ...pair, piId: nextPi.id },
         options,
       )
-    ).items.every(({ source }) => source === 'inherit'),
+    ).items.every(
+      ({ source, effectivePct }) =>
+        source === 'unallocated_in_pi' && effectivePct === 0,
+    ),
   ).toBe(true);
 
   await db
@@ -379,37 +380,51 @@ it('saves complete splits atomically and flags only eligible drifting pairs', as
     { trainId, allocations: defaults([45, 20, 18, 10, 7]) },
     options,
   );
-  expect(saved.driftedAllocations).toEqual([
-    {
-      ...pair,
-      teamName: 'Palawan',
-      piName: 'Current',
-      piEndDate: options.today,
-      effectiveTotalPct: 104,
-    },
-  ]);
+  expect(saved.driftedAllocations).toEqual([]);
   expect(await service.getTeamPiAllocation(db, pair, options)).toMatchObject({
-    effectiveTotalPct: 104,
-    hasDriftWarning: true,
+    effectiveTotalPct: 100,
+    hasDriftWarning: false,
   });
   for (const target of [
     { ...pair, piId: pastPi.id },
     { ...pair, piId: archivedPi.id },
     { ...pair, teamId: otherTeam.id },
   ]) {
+    const archived = target.piId === archivedPi.id;
     expect(
       await service.getTeamPiAllocation(db, target, options),
     ).toMatchObject({
-      effectiveTotalPct: 104,
+      effectiveTotalPct: archived ? 79 : 100,
       hasDriftWarning: false,
-      isValid: false,
+      isValid: !archived,
     });
   }
+  const allocationsBeforeEdit = await db.select().from(teamCategoryAllocations);
+  await expect(
+    service.updateCategory(db, debt.id, { defaultPct: 8 }, options),
+  ).rejects.toMatchObject({
+    status: 400,
+    details: [{ currentTotal: 101, requiredTotal: 100 }],
+  });
+  const afterCategoryEdit = await service.getTeamPiAllocation(
+    db,
+    pair,
+    options,
+  );
+  expect(
+    afterCategoryEdit.items.find(({ categoryId }) => categoryId === debt.id),
+  ).toMatchObject({ artDefaultPct: 7, effectivePct: 7 });
+  expect(await db.select().from(teamCategoryAllocations)).toEqual(
+    allocationsBeforeEdit,
+  );
+  const overhead = listed.categories.find(({ kind }) => kind === 'overhead')!;
+  await expect(
+    service.updateCategory(db, overhead.id, { defaultPct: 8 }, options),
+  ).rejects.toMatchObject({ status: 400 });
 }, 60000);
 
 it('preserves archived overrides, allows role edits, and rechecks totals after catalog changes', async () => {
-  const { trainId, pair, otherTeam, feature, bugs, debt, defaults, overrides } =
-    await setup();
+  const { trainId, pair, bugs, debt, defaults, overrides } = await setup();
   await service.saveArtDefaultAllocations(
     db,
     { trainId, allocations: defaults([44, 20, 14, 10, 12]) },
@@ -460,22 +475,18 @@ it('preserves archived overrides, allows role edits, and rechecks totals after c
     activeDevelopmentTotalPct: 88,
     totalCategoryCount: 7,
   });
-  for (const teamId of [pair.teamId, otherTeam.id]) {
-    expect(archived.driftedAllocations).toContainEqual(
-      expect.objectContaining({
-        teamId,
-        piId: pair.piId,
-        effectiveTotalPct: 88,
-      }),
-    );
-  }
+  expect(archived.driftedAllocations).toEqual([
+    expect.objectContaining({ ...pair, effectiveTotalPct: 88 }),
+  ]);
   expect(await service.resetTeamPiAllocation(db, pair, options)).toMatchObject({
     effectiveTotalPct: 88,
     hasDriftWarning: true,
   });
-  expect(await db.select().from(teamCategoryAllocations)).toEqual([
-    expect.objectContaining({ categoryId: debt.id, overridePct: 12 }),
-  ]);
+  const resetRows = await db.select().from(teamCategoryAllocations);
+  expect(resetRows).toHaveLength(5);
+  expect(
+    resetRows.find(({ categoryId }) => categoryId === debt.id),
+  ).toMatchObject({ overridePct: 12 });
   await service.saveArtDefaultAllocations(
     db,
     { trainId, allocations: defaults([56, 20, 14, 10, 12]).slice(0, 4) },
@@ -489,18 +500,25 @@ it('preserves archived overrides, allows role edits, and rechecks totals after c
   );
   const reactivated = await service.getTeamPiAllocation(db, pair, options);
   expect(reactivated).toMatchObject({
-    effectiveTotalPct: 112,
-    hasDriftWarning: true,
+    effectiveTotalPct: 100,
+    hasDriftWarning: false,
   });
   expect(
     reactivated.items.find(({ categoryId }) => categoryId === debt.id),
   ).toMatchObject({ overridePct: 12, source: 'override' });
   const reset = await service.resetTeamPiAllocation(db, pair, options);
-  expect(reset.items.every(({ source }) => source === 'inherit')).toBe(true);
+  expect(reset.items.map(({ overridePct }) => overridePct)).toEqual([
+    56, 20, 14, 10, 12,
+  ]);
+  const switchable = await service.createCategory(
+    db,
+    { ...metadata, trainId, kind: 'development', semanticRole: 'feature' },
+    options,
+  );
   expect(
     await service.updateCategory(
       db,
-      feature.id,
+      switchable.id,
       { kind: 'overhead', semanticRole: null },
       options,
     ),
@@ -508,7 +526,7 @@ it('preserves archived overrides, allows role edits, and rechecks totals after c
   expect(
     await service.updateCategory(
       db,
-      feature.id,
+      switchable.id,
       { kind: 'development', semanticRole: 'feature' },
       options,
     ),
@@ -601,12 +619,11 @@ it('enforces ownership and error precedence and explains F002 delete conflicts',
   });
   await expect(deleteTeam(db, pair.teamId)).rejects.toMatchObject({
     status: 409,
-    message: 'This Team has Member assignments or category allocations.',
+    code: 'CONFIRMATION_REQUIRED',
   });
   await expect(deletePi(db, pair.piId)).rejects.toMatchObject({
     status: 409,
-    message:
-      'Remove the PI’s Iterations and category allocations before deleting it.',
+    code: 'CONFIRMATION_REQUIRED',
   });
   await db
     .update(teams)

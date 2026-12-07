@@ -5,8 +5,12 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { GET } from '@/app/api/calendar/route';
 import { POST as createAbsence } from '@/app/api/calendar/absences/route';
-import { PATCH as updateAbsence } from '@/app/api/calendar/absences/[id]/route';
+import {
+  PATCH as updateAbsence,
+  DELETE as deleteAbsence,
+} from '@/app/api/calendar/absences/[id]/route';
 import * as overtime from '@/app/api/calendar/overtime/route';
+import * as overtimeById from '@/app/api/calendar/overtime/[id]/route';
 import { POST as createCeremony } from '@/app/api/calendar/ceremonies/route';
 import * as ceremony from '@/app/api/calendar/ceremonies/[id]/route';
 import { POST as createMeeting } from '@/app/api/calendar/meetings/route';
@@ -24,15 +28,23 @@ import {
 } from '@/persistence/client';
 import {
   absenceTypes,
+  absences,
   holidays,
   iterations,
   locations,
   members,
   memberTeamAssignments,
   pis,
+  plannedOvertime,
   teams,
   trains,
 } from '@/persistence/schema';
+
+const serverClock = vi.hoisted(() => ({ today: '2027-01-04' }));
+vi.mock(import('../../src/domain/calendar/iso-week'), async (original) => ({
+  ...(await original()),
+  getServerTodayIsoDate: () => serverClock.today,
+}));
 
 vi.mock(import('../../src/persistence/client'), async (original) => ({
   ...(await original()),
@@ -55,6 +67,7 @@ beforeAll(async () => {
 }, 30000);
 afterAll(async () => client?.close());
 beforeEach(() => {
+  serverClock.today = day;
   vi.resetAllMocks();
   vi.mocked(getDbContext).mockResolvedValue({
     db,
@@ -187,7 +200,7 @@ async function fixture() {
     date: day,
     name: 'Company holiday',
     portion: 'half',
-    source: 'company',
+    source: 'company' as const,
     confirmed: false,
   };
   return {
@@ -217,11 +230,19 @@ it('reads the Sprint, writes leave and overtime, and handles both repeat cancell
     commitments: { pi: { committed: false }, sprint: { committed: false } },
   });
 
-  const { absence } = await json(
+  const {
+    absence,
+    absences: created,
+    warnings,
+    warningDetails,
+  } = await json(
     await createAbsence(request('POST', '/absences', data.leave)),
     201,
   );
   expect(absence).toMatchObject({ memberId: data.memberId, status: 'active' });
+  expect(created).toEqual([absence]);
+  expect(warnings).toEqual([]);
+  expect(warningDetails).toEqual([]);
   await error(
     await createAbsence(request('POST', '/absences', data.leave)),
     409,
@@ -266,6 +287,173 @@ it('reads the Sprint, writes leave and overtime, and handles both repeat cancell
   expect(
     await json(await overtime.DELETE(request('DELETE', suffix)), 200),
   ).toEqual({ deleted: true, memberId: input.memberId, date: input.date });
+});
+
+it('creates a range atomically and reports planned-only warning dates', async () => {
+  const data = await fixture();
+  const { memberId, absenceTypeId, portion, planned } = data.leave;
+  const firstDate = '2027-01-08';
+  const actualDate = '2027-01-12';
+  const range = {
+    memberId,
+    absenceTypeId,
+    portion,
+    planned,
+    fromDate: firstDate,
+    toDate: actualDate,
+    note: 'Visible to the Team',
+  };
+  const post = (input: unknown) =>
+    createAbsence(request('POST', '/absences', input));
+  await db
+    .insert(holidays)
+    .values({ ...data.company, date: '2027-01-11', portion: 'full' });
+  await json(
+    await overtime.PUT(
+      request('PUT', '/overtime', {
+        memberId: data.memberId,
+        date: firstDate,
+        durationMinutes: 60,
+      }),
+    ),
+    200,
+  );
+  serverClock.today = '2027-01-13';
+  await json(
+    await overtime.PUT(
+      request('PUT', '/overtime', {
+        memberId: data.memberId,
+        date: actualDate,
+        kind: 'actual',
+        durationMinutes: 60,
+      }),
+    ),
+    200,
+  );
+  const body = await json(await post(range), 201);
+  expect(body.absence).toEqual(body.absences[0]);
+  expect(body.absences).toEqual([
+    expect.objectContaining({ date: firstDate, note: range.note }),
+    expect.objectContaining({ date: actualDate, note: range.note }),
+  ]);
+  expect(body.warnings).toEqual(['overlaps_planned_overtime']);
+  expect(body.warningDetails).toEqual([
+    { code: 'overlaps_planned_overtime', date: firstDate },
+  ]);
+  const conflict = await json(
+    await post({ ...range, fromDate: '2027-01-07' }),
+    409,
+  );
+  expect(conflict.error).toEqual({
+    code: 'CONFLICT',
+    message: expect.stringContaining(firstDate),
+    details: [{ date: firstDate }, { date: actualDate }],
+  });
+  expect(await db.$count(absences, eq(absences.memberId, data.memberId))).toBe(
+    2,
+  );
+  await error(
+    await post({ ...range, fromDate: '2027-01-09', toDate: '2027-01-10' }),
+    400,
+  );
+  for (const { id } of body.absences) {
+    const remove = () =>
+      deleteAbsence(request('DELETE', `/absences/${id}`), context(id));
+    expect(await json(await remove(), 200)).toEqual({ deleted: true, id });
+    await error(await remove(), 404);
+  }
+  expect(await db.$count(absences, eq(absences.memberId, data.memberId))).toBe(
+    0,
+  );
+});
+
+it('edits and deletes only the selected overtime kind while enforcing date rules', async () => {
+  const data = await fixture();
+  const target = { memberId: data.memberId, date: day };
+  const first = { ...target, durationMinutes: 60 };
+  const put = (input: unknown) =>
+    overtime.PUT(request('PUT', '/overtime', input));
+  const nextDay = '2027-01-05';
+  const saved = await json(await put({ ...first, date: nextDay }), 200);
+  const plannedId = saved.overtime.id;
+  await error(await put({ ...first, durationMinutes: 45 }), 400);
+  await error(await put({ ...first, date: nextDay, kind: 'actual' }), 400);
+  await error(await put({ ...first, date: '2026-12-31' }), 400);
+  const [legacy] = await db
+    .insert(plannedOvertime)
+    .values({ ...target, durationMinutes: 30 })
+    .returning();
+  const patch = (id: string, input: unknown) =>
+    overtimeById.PATCH(request('PATCH', `/overtime/${id}`, input), context(id));
+  await error(await patch(plannedId, { date: day }), 409);
+  await error(await patch(plannedId, { date: '2026-12-31' }), 400);
+  serverClock.today = '2027-01-06';
+  const actual = await json(await put({ ...first, kind: 'actual' }), 200);
+  expect(actual).toMatchObject({ overtime: { kind: 'actual' }, warnings: [] });
+  expect(
+    await json(await patch(legacy!.id, { note: 'Legacy edit' }), 200),
+  ).toMatchObject({
+    overtime: {
+      ...target,
+      id: legacy!.id,
+      kind: 'planned',
+      durationMinutes: 30,
+      note: 'Legacy edit',
+    },
+  });
+  await error(await patch(legacy!.id, { durationMinutes: 30 }), 400);
+  await error(await patch(legacy!.id, { kind: 'actual' }), 400);
+  await error(await patch(legacy!.id, { updatedBy: 'local:injected' }), 400);
+
+  const deleteSlot = (kind?: string) =>
+    overtime.DELETE(
+      request(
+        'DELETE',
+        '/overtime' + query(kind ? { ...target, kind } : target),
+      ),
+    );
+  await error(
+    await overtime.DELETE(
+      request('DELETE', '/overtime' + query(target), target),
+    ),
+    400,
+  );
+  expect(await json(await deleteSlot('actual'), 200)).toEqual({
+    deleted: true,
+    ...target,
+  });
+  expect(
+    await db.$count(plannedOvertime, eq(plannedOvertime.id, legacy!.id)),
+  ).toBe(1);
+  expect(
+    await db.$count(
+      plannedOvertime,
+      eq(plannedOvertime.id, actual.overtime.id),
+    ),
+  ).toBe(0);
+  const secondActual = await json(await put({ ...first, kind: 'actual' }), 200);
+  expect(await json(await deleteSlot(), 200)).toEqual({
+    deleted: true,
+    ...target,
+  });
+  expect(
+    await db.$count(
+      plannedOvertime,
+      eq(plannedOvertime.id, secondActual.overtime.id),
+    ),
+  ).toBe(1);
+  const deleteById = (id: string) =>
+    overtimeById.DELETE(request('DELETE', `/overtime/${id}`), context(id));
+  expect(await json(await deleteById(plannedId), 200)).toEqual({
+    deleted: true,
+    id: plannedId,
+  });
+  await error(await deleteById(plannedId), 404);
+  await db
+    .update(members)
+    .set({ recordStatus: 'archived' })
+    .where(eq(members.id, data.memberId));
+  await error(await deleteById(secondActual.overtime.id), 409);
 });
 
 it('creates, changes, and removes ceremonies, meetings, and milestones through their routes', async () => {
@@ -486,6 +674,21 @@ it('rejects invalid data without touching the database and returns the 503 envel
       request('POST', '/absences', { ...data.leave, createdBy: 'injected' }),
     ),
     createAbsence(request('POST', '/absences?unexpected=true', data.leave)),
+    createAbsence(
+      request('POST', '/absences', {
+        ...data.leave,
+        fromDate: day,
+        toDate: day,
+      }),
+    ),
+    createAbsence(
+      request('POST', '/absences', {
+        ...data.leave,
+        date: undefined,
+        fromDate: '2027-01-05',
+        toDate: day,
+      }),
+    ),
     updateAbsence(
       request('PATCH', '/absences/bad', { status: 'cancelled' }),
       context('bad'),
@@ -496,6 +699,13 @@ it('rejects invalid data without touching the database and returns the 503 envel
         date: day,
         durationMinutes: 10,
       }),
+    ),
+    overtime.DELETE(
+      request(
+        'DELETE',
+        '/overtime' +
+          query({ memberId: data.memberId, date: day, kind: 'unknown' }),
+      ),
     ),
     createCeremony(
       request('POST', '/ceremonies', { ...data.daily, actor: 'injected' }),
@@ -515,6 +725,41 @@ it('rejects invalid data without touching the database and returns the 503 envel
     new FoundationError('init', 'Unavailable', 'Restore a backup.'),
   );
   await error(await GET(request('GET', query(data.params))), 503);
+  const id = crypto.randomUUID();
+  for (const response of [
+    createAbsence(request('POST', '/absences', data.leave)),
+    updateAbsence(
+      request('PATCH', `/absences/${id}`, { note: null }),
+      context(id),
+    ),
+    deleteAbsence(request('DELETE', `/absences/${id}`), context(id)),
+    overtime.PUT(
+      request('PUT', '/overtime', {
+        memberId: data.memberId,
+        date: day,
+        durationMinutes: 60,
+      }),
+    ),
+    overtime.DELETE(
+      request(
+        'DELETE',
+        '/overtime' + query({ memberId: data.memberId, date: day }),
+      ),
+    ),
+    overtimeById.PATCH(
+      request('PATCH', `/overtime/${id}`, { note: null }),
+      context(id),
+    ),
+    overtimeById.DELETE(request('DELETE', `/overtime/${id}`), context(id)),
+  ]) {
+    expect(await json(await response, 503)).toEqual({
+      error: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'The organization database is unavailable.',
+        details: [{ stage: 'init', recoveryHint: 'Restore a backup.' }],
+      },
+    });
+  }
   expect(getDbContext).not.toHaveBeenCalled();
 });
 

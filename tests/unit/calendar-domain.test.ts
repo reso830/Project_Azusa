@@ -295,3 +295,78 @@ it('validates each calendar command with strict fields and route-appropriate pri
     false,
   );
 });
+
+it('expands eligible assigned days and validates future range and overtime contracts', async () => {
+  const { expandMultiDayAbsenceRange } =
+    await import('@/domain/calendar/absence-range');
+  expect(
+    expandMultiDayAbsenceRange({
+      fromDate: '2027-02-05',
+      toDate: '2027-02-11',
+      assignments: [{ startDate: '2027-02-05', endDate: '2027-02-10' }],
+      effectiveHolidays: [
+        { date: '2027-02-08', portion: 'full' },
+        { date: '2027-02-09', portion: 'half' },
+      ],
+    }),
+  ).toEqual(['2027-02-05', '2027-02-09', '2027-02-10']);
+  expect(
+    expandMultiDayAbsenceRange({
+      fromDate: '2027-02-06',
+      toDate: '2027-02-07',
+      assignments: [{ startDate: '2027-02-05', endDate: null }],
+      effectiveHolidays: [],
+    }),
+  ).toEqual([]);
+  const memberId = '11111111-1111-4111-8111-111111111111';
+  const range = {
+    memberId,
+    absenceTypeId: memberId,
+    fromDate: '2027-02-05',
+    toDate: '2027-02-09',
+    portion: 'am',
+    planned: true,
+  };
+  expect(
+    schemas.CreateCalendarAbsenceInputSchema.safeParse(range).success,
+  ).toBe(true);
+  expect(schemas.CreateCalendarAbsenceSchema.safeParse(range).success).toBe(
+    false,
+  );
+  expect(
+    schemas.CreateCalendarAbsenceInputSchema.safeParse({
+      ...range,
+      toDate: '2027-02-04',
+    }).success,
+  ).toBe(false);
+  for (const durationMinutes of [60, 75, 120]) {
+    expect(
+      schemas.UpsertOvertimeSchema.safeParse({
+        memberId,
+        date: range.fromDate,
+        kind: 'actual',
+        durationMinutes,
+      }).success,
+    ).toBe(true);
+  }
+  expect(
+    schemas.UpsertOvertimeSchema.safeParse({
+      memberId,
+      date: range.fromDate,
+      durationMinutes: 45,
+    }).success,
+  ).toBe(false);
+  expect(
+    schemas.UpdateOvertimeByIdSchema.safeParse({ note: 'Edited' }).success,
+  ).toBe(true);
+  expect(
+    schemas.UpdateOvertimeByIdSchema.safeParse({
+      note: 'Edited',
+      kind: 'actual',
+    }).success,
+  ).toBe(false);
+  expect(
+    schemas.UpdateOvertimeByIdSchema.safeParse({ note: 'Edited', memberId })
+      .success,
+  ).toBe(false);
+});

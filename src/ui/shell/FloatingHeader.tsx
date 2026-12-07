@@ -36,7 +36,8 @@ export function FloatingHeader() {
     [setOpen],
   );
   const pathname = usePathname();
-  const organization = pathname === '/organization';
+  const organization =
+    pathname === '/settings' || pathname.startsWith('/settings/');
   const calendar = pathname === '/calendar';
   return (
     <header className={styles.header}>

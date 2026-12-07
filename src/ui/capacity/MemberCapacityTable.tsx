@@ -21,13 +21,9 @@ import styles from './capacity.module.css';
 
 const shortWarningMarkers = {
   over_deducted: '⚠',
-  events_exceed_day: '⚠D',
-  events_exceed_sprint: '⚠S',
 };
 const warningMarkers = {
   over_deducted: 'Over-deducted',
-  events_exceed_day: 'Day events',
-  events_exceed_sprint: 'Sprint events',
 };
 
 function CellWarningMarkers({
@@ -155,7 +151,7 @@ export function MemberCapacityTable({
   const active = overhead.filter(
     (category) => category.recordStatus === 'active',
   );
-  const fixed = view.team.deductionMode === 'fixed_days';
+  const fixed = view.team.deductionMode === 'fixed_hours';
   const showBulk =
     active.length > 0 && view.iterations.length > 0 && view.members.length > 0;
   const [bulkCategory, setBulkCategory] = useState<string>();
@@ -206,20 +202,30 @@ export function MemberCapacityTable({
           });
         }}
       >
-        {active.map((category) => (
-          <label key={category.categoryId}>
-            {category.name} ({fixed ? 'days' : '%'})
-            <input
-              name={category.categoryId}
-              type="number"
-              min="0"
-              max={fixed ? 31 : 100}
-              step="any"
-              disabled={view.readOnly}
-              readOnly={busy}
-            />
-          </label>
-        ))}
+        {active.map((category) => {
+          const defaults = view.overheadDefaults?.find(
+            ({ categoryId }) => categoryId === category.categoryId,
+          );
+          return (
+            <label key={category.categoryId}>
+              {category.name} ({fixed ? 'hours' : '%'})
+              <input
+                name={category.categoryId}
+                type="number"
+                min="0"
+                max={fixed ? 744 : 100}
+                step={fixed ? 0.25 : 'any'}
+                defaultValue={
+                  (fixed
+                    ? defaults?.fixedHoursValue
+                    : defaults?.percentValue) ?? ''
+                }
+                disabled={view.readOnly}
+                readOnly={busy}
+              />
+            </label>
+          );
+        })}
         <button
           className={styles.secondary}
           disabled={view.readOnly}
@@ -243,7 +249,9 @@ export function MemberCapacityTable({
       {view.members.length === 0 && (
         <p className={styles.notice}>
           No eligible Team members.{' '}
-          <Link href="/organization">Manage in Organization →</Link>
+          <Link href="/settings/organization/arts-and-teams">
+            Manage ARTs and teams in Settings →
+          </Link>
         </p>
       )}
       <div
@@ -321,7 +329,7 @@ export function MemberCapacityTable({
                           const defaultTraining =
                             category.name === 'Training' &&
                             shortLabel === 'Training' &&
-                            category.color.toLowerCase() === '#5c7a1f';
+                            category.color.toLowerCase() === '#00b0f0';
                           let label = shortLabel;
                           if (defaultTraining) label = 'TR';
                           else if (shortLabel.length > 6)

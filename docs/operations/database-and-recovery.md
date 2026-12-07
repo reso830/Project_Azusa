@@ -1,19 +1,23 @@
 # Database and recovery runbook
 
-F005 / 0.5.1. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
+F020 / 0.6.0. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
 
 ## Initialize and migrate
 
 1. Install the supported runtime/dependencies from [README](../../README.md).
 2. Stop Azusa (Ctrl+C in its server terminal) and any other command using the active cluster.
 3. Run `npm run db:migrate`. A fresh cluster is created, explicit migrations applied, `foundation.init` inserted, and `.azusa-last-healthy.json` written. The command returns JSON `{ "ok": true, "dbDir": "..." }`; failures use stderr and exit 1.
-4. Run `npm run dev`, open `http://127.0.0.1:3000`, and inspect Foundation status. Database initialization also occurs on the first database-backed request if not run explicitly.
+4. Run `npm run dev`, open `http://127.0.0.1:3000`, and open **Settings → Backup and data**. That page shows database health, snapshot history, and the CLI commands for recovery. Database initialization also occurs on the first database-backed request if not run explicitly.
 
 `0001_organization_cadence.sql` adds the organization and calendar tables. `0002_work_categories_allocation.sql` adds ART categories and Team/PI allocation overrides. `0003_capacity_engine_planner.sql` adds Team capacity settings, `overhead_deductions`, and `team_pi_velocity_overrides`. It defaults the deduction mode to `fixed_days`, leaves seed velocity unset, and snaps legacy workdays to half-hour increments within 1.0–24.0 hours, rounding ties up.
 
 `0004_team_calendar_availability.sql` adds holiday override links, suppressions, planned overtime, ceremonies, meetings, attendees, and milestones. It preserves `absences.extra_hours` and its legacy values. Backups and restores include operational calendar records along with organization, allocation, and capacity data.
 
-After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.5.1`) in `.azusa-last-healthy.json`.
+`0005_settings_m0_alignment.sql` adds Team defaults and capacity review flags, backfills explicit PI allocations, changes `fixed_days` to `fixed_hours` without rescaling stored hours, and preserves existing overtime as `planned`. Live capacity can recalculate on upgrade. Review flagged Team/PI pairs in Capacity Planner.
+
+`0006_sprint_archive.sql` adds Sprint archival status with an `active` default for existing records. Archived Sprints retain their dates and related records.
+
+After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.6.0`) in `.azusa-last-healthy.json`.
 
 For schema work, edit `src/persistence/schema/`, run `npx drizzle-kit generate --name <description>`, review the generated SQL plus journal/snapshot, and test fresh/upgrade paths before applying to valued data. Commit generation metadata with SQL; do not hand-edit migration timestamps or discard the baseline snapshot. The low-level runner does not arrange ownership or backups: use `db:migrate` for operational migration.
 
@@ -27,9 +31,13 @@ At startup, while holding ownership:
 
 1. Recover an interrupted journaled promotion and reject invalid cluster/version state.
 2. With no `PG_VERSION`, report `skipped_cold_start`; there is no cluster to snapshot.
-3. With an existing cluster but no healthy marker, report `skipped_unverified` and skip snapshot/pruning. Preserve the folder while diagnosing a failed first migration; absence of a marker is not permission to destroy data.
-4. With an existing marked cluster, copy/hash/verify it into `.tmp-<backupId>`, write manifest, then rename to `backup-...-startup` before opening PGlite or applying migrations. Failure halts startup with `backup` stage.
-5. Remove the healthy marker for migration, migrate/seed, and rewrite it on success. Only then prune older completed startup snapshots to ten, except on the unverified path. Failed migrations do not evict earlier recovery points.
+3. With an existing cluster and an absent or invalid healthy marker, report `skipped_unverified`. This takes precedence over pending migrations and skips snapshot creation and pruning. Preserve the folder while diagnosing the unverified state.
+4. With a verified cluster, create an automatic snapshot before any pending migrations, including when one already exists that day. With no pending migrations, snapshot on the first startup of the server-local day and report `skipped_daily_exists` on subsequent starts. The snapshot is copied, hashed, verified, and published before PGlite opens. Failure halts startup at the `backup` stage.
+5. Rewrite the healthy marker after successful migration and seeding. Keep the ten newest completed automatic snapshots by manifest `createdAt` and preserve every manual backup. The unverified path skips pruning. Failed migrations leave earlier recovery points in place.
+
+New automatic snapshots use local `backup-YYYYMMDD-HHMM-auto` names, with a collision suffix when needed. Legacy `-startup` snapshots use manifest `createdAt` converted to the server's local date. For example, a snapshot at `16:30Z` on December 4 counts as December 5 on a UTC+8 server.
+
+`/api/health` exposes the current decision as `backup.startupBackupTrigger`. **Settings → Backup and data** explains that decision separately from its snapshot list. The replace-active command on that page uses the configured database path.
 
 Snapshot creation ignores incomplete entries in summaries and removes `.tmp-*` entries older than one hour when making another snapshot. Windows snapshot/restore directory renames retry transient sharing/permission errors up to five attempts (1.5 seconds total delay), retaining lock checks. Persistent errors still fail.
 
@@ -69,7 +77,7 @@ npm run db:restore -- --from <backup-id> --to .azusa/data/db --force-overwrite-a
 4. Capture `replacedDbPreserved` from the result. The old active cluster remains intact at `db-replaced-<timestamp>-<uuid>` beside the active directory.
 5. Restart Azusa and verify health, migrations, and expected diagnostic/business records as applicable. Keep the preserved predecessor until recovery is accepted.
 
-Choose the recovery ID deliberately rather than using `latest` for active replacement. The newest startup snapshot may contain the same problem state as the active database you are replacing.
+Choose the recovery ID deliberately rather than using `latest` for active replacement. The newest automatic snapshot may contain the same problem state as the active database you are replacing.
 
 Active replacement without `--force-overwrite-active` is refused. Source/backup overlaps and ancestor/descendant overlaps with the active cluster are refused; nonempty sibling targets are refused. Paths are canonicalized for comparison (case-insensitive on Windows) while preserving actual path casing.
 
@@ -77,7 +85,7 @@ Promotion writes parent `.azusa-promote-journal.json`, moves old active to its p
 
 ## Retention, disk usage, and cleanup
 
-During F001 verification the baseline PGlite cluster was measured at roughly **40 MB per snapshot**, so ten startup snapshots occupy around **400 MB** before data growth. This is disk storage, not a measured startup RAM requirement. Manual backups, active data, sibling restores, and preserved predecessors add storage separately. Failed starts may temporarily leave more than ten snapshots because pruning is deferred.
+During F001 verification the baseline PGlite cluster was measured at roughly **40 MB per snapshot**, so ten automatic snapshots occupy around **400 MB** before data growth. This is disk storage, not a measured startup RAM requirement. Manual backups, active data, sibling restores, and preserved predecessors add storage separately. Failed starts may temporarily leave more than ten snapshots because pruning is deferred.
 
 After recovery is accepted, stop relevant processes, inspect exact absolute paths, confirm they are not active/source/backup paths needed for recovery, and manually remove only the chosen obsolete sibling restore or `db-replaced-*` directory. Preserve another known recovery point first when data matters. Manual backup deletion is also an operator decision; keep each retained snapshot's cluster and manifest together. Do not clean a pending promotion's journal or referenced directories blindly. Abandoned unreferenced restore staging after a force-kill may need manual inspection/cleanup; it has no general automatic retention policy.
 

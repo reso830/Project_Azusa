@@ -40,10 +40,10 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
         data: {
           teamId: ids.team,
           piId: ids.pi,
-          mode: 'fixed_days',
+          mode: 'fixed_hours',
           entries: [
-            { categoryId: gw, value: 1 },
-            { categoryId: training, value: 0.5 },
+            { categoryId: gw, value: 8 },
+            { categoryId: training, value: 4 },
           ],
         },
       },
@@ -112,9 +112,9 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
       await expect(
         page.getByLabel('Hours per day', { exact: true }),
       ).toBeHidden();
-      await expect(
-        summary.getByRole('button', { name: /Edit hours per day/ }),
-      ).toHaveText('291.8 days');
+      await expect(summary.getByText(/^[\d.]+ days$/).first()).toHaveText(
+        '288 days',
+      );
       if (width === 1440) {
         const heading = page.getByRole('heading', { name: 'Capacity planner' });
         await expect(heading).toHaveCSS('font-family', /Zen Kaku Gothic New/);
@@ -124,20 +124,12 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
           page.getByRole('heading', { name: 'Member capacity' }),
         ).toHaveCSS('font-size', '20px');
         await expect(
-          page.getByText('Deduction mode', { exact: true }),
-        ).toHaveCSS('font-size', '11px');
-        await expect(
-          page.getByRole('button', { name: 'Fixed days', exact: true }),
-        ).toHaveCSS('font-weight', '600');
-        await expect(
-          page.getByRole('button', { name: '% of available', exact: true }),
-        ).toHaveCSS('font-weight', '400');
+          page.getByRole('link', { name: 'Planning and capacity settings' }),
+        ).toHaveCount(0);
         const planLabel = summary.getByRole('heading', { name: 'Planned SP' });
         await expect(planLabel).toHaveCSS('letter-spacing', '0.96px');
         await expect(planLabel).toHaveCSS('color', 'rgb(216, 211, 203)');
-        const devValue = summary.getByRole('button', {
-          name: /Edit hours per day/,
-        });
+        const devValue = summary.getByText(/^[\d.]+ days$/).first();
         await expect(devValue).toHaveCSS('font-family', /IBM Plex Sans/);
         await expect(devValue).toHaveCSS('font-size', '32px');
         const locationBadge = table.getByText('PH', { exact: true }).first();
@@ -163,17 +155,20 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
         page.getByRole('button', { name: 'Save hours' }),
       ).toHaveCount(0);
       await expect(
-        summary.getByRole('button', { name: 'Edit velocity' }),
-      ).toHaveText('Manual seed');
+        summary.getByRole('button', { name: 'Edit PI velocity override' }),
+      ).toBeVisible();
+      await expect(
+        summary.getByTitle('Velocity source: Manual seed'),
+      ).toHaveText('0.92 SP / day');
       await expect(
         summary.getByRole('button', { name: 'Excluded members (2)' }),
       ).toHaveText('7.5 FTE');
       await expect(
-        page.getByRole('link', { name: 'Manage categories in Organization' }),
+        page.getByRole('link', { name: /Manage Work categories/ }),
       ).toHaveText('Category');
       await expect(
         page.getByRole('link', { name: 'Team calendar', exact: true }),
-      ).toHaveCount(1);
+      ).toHaveCount(0);
       const cards = await Promise.all(
         (await summary.getByRole('article').all()).map(bounds),
       );
@@ -235,7 +230,7 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
               .getByRole('cell')
               .nth(3)
               .locator('span, strong'),
-          ).toHaveText(['79', '3', '7.5', '4', '60.3']);
+          ).toHaveText(['79', '3', '7.5', '4', '59.5']);
         }
         if (width >= 1440) {
           const allocation = page.getByRole('region', {
@@ -285,6 +280,9 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
     expect(external).toEqual([]);
     expect(errors).toEqual([]);
   } finally {
+    await request.patch('/api/capacity/team-settings', {
+      data: { teamId: ids.team, seedNormalizedVelocity: null },
+    });
     await setCapacityFixtureActive(request, false);
   }
 });

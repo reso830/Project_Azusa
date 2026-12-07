@@ -3,6 +3,8 @@ import {
   check,
   doublePrecision,
   index,
+  integer,
+  timestamp,
   pgTable,
   text,
   uniqueIndex,
@@ -72,5 +74,85 @@ export const teamPiVelocityOverrides = pgTable(
     ),
     uniqueIndex('team_pi_velocity_override_unique').on(t.teamId, t.piId),
     index('team_pi_velocity_override_pi_idx').on(t.piId),
+  ],
+);
+
+export const teamCategoryDefaults = pgTable(
+  'team_category_defaults',
+  {
+    ...auditColumns(),
+    teamId: text('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'restrict' }),
+    categoryId: text('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'restrict' }),
+    overridePct: integer('override_pct').notNull(),
+  },
+  (t) => [
+    check(
+      'team_category_defaults_override_pct_valid',
+      sql`${t.overridePct} between 0 and 100`,
+    ),
+    uniqueIndex('team_category_defaults_unique').on(t.teamId, t.categoryId),
+    index('team_category_defaults_category_idx').on(t.categoryId),
+  ],
+);
+
+export const teamOverheadDefaults = pgTable(
+  'team_overhead_defaults',
+  {
+    ...auditColumns(),
+    teamId: text('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'restrict' }),
+    categoryId: text('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'restrict' }),
+    fixedHoursValue: doublePrecision('fixed_hours_value'),
+    percentValue: doublePrecision('percent_value'),
+  },
+  (t) => [
+    check(
+      'team_overhead_defaults_fixed_hours_valid',
+      sql`${t.fixedHoursValue} is null or (${t.fixedHoursValue} between 0 and 744 and round(${t.fixedHoursValue} * 4) = ${t.fixedHoursValue} * 4)`,
+    ),
+    check(
+      'team_overhead_defaults_percent_valid',
+      sql`${t.percentValue} is null or ${t.percentValue} between 0 and 100`,
+    ),
+    uniqueIndex('team_overhead_defaults_unique').on(t.teamId, t.categoryId),
+    index('team_overhead_defaults_category_idx').on(t.categoryId),
+  ],
+);
+
+export const teamPiCapacityReviews = pgTable(
+  'team_pi_capacity_reviews',
+  {
+    ...auditColumns(),
+    teamId: text('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'restrict' }),
+    piId: text('pi_id')
+      .notNull()
+      .references(() => pis.id, { onDelete: 'restrict' }),
+    reviewKind: text('review_kind', {
+      enum: ['post_fte_general_work'],
+    }).notNull(),
+    dismissedAt: timestamp('dismissed_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+  },
+  (t) => [
+    check(
+      'team_pi_capacity_reviews_kind_valid',
+      sql`${t.reviewKind} = 'post_fte_general_work'`,
+    ),
+    uniqueIndex('team_pi_capacity_reviews_unique').on(
+      t.teamId,
+      t.piId,
+      t.reviewKind,
+    ),
   ],
 );

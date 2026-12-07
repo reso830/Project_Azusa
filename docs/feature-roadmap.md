@@ -5,21 +5,23 @@
 **Status:** Approved by the operator — 2026-11-21  
 **Supersedes:** Previous six-milestone / 21-feature proposal
 
+**Implementation update (2026-12-07)** — Added F020 and F021 as prerequisites for M1. The operator accepted F020 on 2026-12-07. F021 remains planned.
+
 ## Purpose
 
 This roadmap organizes Azusa's implementation into milestones and numbered features for the Milestone → Feature SDD cadence. A milestone groups related capabilities and provides an integration/validation boundary. A feature is the unit of specification, implementation, verification, and UAT.
 
-The roadmap contains **5 milestones and 19 features**. Feature checkboxes should only be marked complete after implementation, required verification, conformance review, and explicit operator UAT acceptance.
+The roadmap contains **5 milestones and 21 features**. Feature checkboxes should only be marked complete after implementation, required verification, conformance review, and explicit operator UAT acceptance.
 
 ## Roadmap at a glance
 
 - [x] **M0 — Foundations** (F001–F005)
-- [ ] **M1 — Team PI Planning** (F006–F012)
+- [ ] **M1 — Team PI Planning** (F020 and F021 prerequisites, then F006–F012)
 - [ ] **M2 — Sprint Execution** (F013–F015)
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 5 / 19 features implemented and accepted (F001–F005), completing M0 — Foundations. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, and F005 on 2026-12-01. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), and [F005](../specs/005-team-calendar-availability/tasks.md) verification records. F006–F019 remain planned.
+**Progress:** 6 / 21 features implemented and accepted (F001–F005 and F020). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, and F020 on 2026-12-07. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), and [F020](../specs/020-settings-m0-alignment/tasks.md) verification records. F021 and F006–F019 remain planned.
 
 ---
 
@@ -41,7 +43,7 @@ The roadmap contains **5 milestones and 19 features**. Feature checkboxes should
 
 - [x] **F003 — Work Categories & Allocation**
   - Configurable development and overhead categories, Bugs category, names/short labels/colours, ART defaults, Team overrides/inheritance, per-PI allocation, and validation that development-category allocations total 100%.
-  - Settings for categories are delivered here, not through a separate Settings feature.
+  - F020 moves the catalog into Settings and per-PI allocation editing into Capacity Planner.
   - Dependencies: F002.
 
 - [x] **F004 — Capacity Engine & Capacity Planner**
@@ -51,7 +53,7 @@ The roadmap contains **5 milestones and 19 features**. Feature checkboxes should
 
 - [x] **F005 — Team Calendar & Availability**
   - Team Calendar as the single source of truth for dated leave/absence and calendar-driven capacity: Days off / Dev hours views, local holidays, absences, ceremonies entered per Sprint with dates, meetings with attendees, Team milestones, and planned overtime. Include per-member/day and Team totals, commitment status and vs-PI/vs-Sprint comparisons where applicable.
-  - Calendar configuration and editing are owned by this feature; there is no separate Settings feature.
+  - F020 moves Location and holiday management into Settings. Calendar remains the entry point for Sprint availability.
   - Dependencies: F002, F004.
 
 ---
@@ -62,10 +64,19 @@ The roadmap contains **5 milestones and 19 features**. Feature checkboxes should
 
 **Milestone exit criteria:** The operator can prepare a Team PI plan with Projects, Features, Stories and Bugs; allocate committed and Stretch work across Sprints; reserve Buffers and Overhead; inspect capacity and dependencies; produce the Team PI Brief; save plan versions; and Start PI to record official PI Commitments.
 
+- [x] **F020 — Settings Consolidation & M0 Alignment**
+  - Consolidates M0 Settings, updates the shell and recovery experience, and aligns Calendar and Capacity with Handoff v3.
+  - Dependencies: F001–F005. Complete before F006.
+  - Brief: [020-settings-m0-alignment.md](features/020-settings-m0-alignment.md).
+
+- [ ] **F021 — Preferences**
+  - Personal display, clock, calendar, and startup preferences for the local operator.
+  - Dependencies: F001, F002, F020. Complete before F006.
+
 - [ ] **F006 — Project & Feature Registry**
   - Lightweight Project and Feature management. A Project is a long-lived umbrella for Features and may span PIs and Teams. A Feature belongs to exactly one Project, one owning Team, and one PI. Provide basic list/create/edit flows and association visibility, including the Feature metadata already defined by the domain model (key/name, target date, estimate revisions, and colour); do not build a Project workspace, progress dashboard, cross-Team workbench, or analytics.
   - No dedicated prototype is required; define the minimal registry/form UI during this feature.
-  - Dependencies: F002.
+  - Dependencies: F002, F020, F021.
 
 - [ ] **F007 — Work Item Management**
   - Create and manage Stories and Bugs. Stories are Project-parented with optional Feature; Bugs are a separate type, Project-parented, and restricted to the Bugs category. Implement full Story, light Story (Enabler/Estimation/Tech debt), and Bug layouts; detail page/modal; user-story statement where applicable; bug severity/environment/version/device-OS/repro steps/expected-actual fields; AC/DoR/DoD three-state checklists and per-kind templates; tags; discussion; ownership/planning fields; close/reopen; Removed with reason; and history.
@@ -160,7 +171,7 @@ The roadmap contains **5 milestones and 19 features**. Feature checkboxes should
 
 ### Settings are distributed
 
-There is **no standalone Settings feature or Settings milestone** in the current roadmap. Each feature owns the configuration it introduces:
+F020 provides the shared Settings navigation and consolidates M0 configuration. Each feature owns the configuration it introduces:
 
 - F002: organization, Teams, Members, PI/Sprint cadence, Locations.
 - F003: work categories and allocation defaults/overrides.
@@ -170,7 +181,7 @@ There is **no standalone Settings feature or Settings milestone** in the current
 - F013: planning style, workday hours, velocity overrides, Sprint Planning options.
 - F014: workflow and Iteration Board quick settings.
 
-The profile-menu Settings entry may later provide a consolidated navigation surface, but it must not force all configuration into one large Settings application.
+F021 owns personal Preferences. F020 keeps per-PI allocations on Capacity Planner and Team allocation defaults in Settings.
 
 ### Project and Feature management is intentionally lightweight
 
@@ -221,7 +232,9 @@ These are not reasons to block the roadmap. Carry each item into the first featu
 | F003 | F002 |
 | F004 | F002, F003 |
 | F005 | F002, F004 |
-| F006 | F002 |
+| F020 | F001–F005 |
+| F021 | F001, F002, F020 |
+| F006 | F002, F020, F021 |
 | F007 | F003, F006 |
 | F008 | F006, F007, F002 |
 | F009 | F002, F003, F004, F006, F007 |

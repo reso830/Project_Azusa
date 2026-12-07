@@ -1,6 +1,10 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, exists, or } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
+import {
+  copyDevelopmentDefaults,
+  deleteDependentConfiguration,
+} from '../categories/category-service';
 import {
   computeTeamIterationSchedule,
   validateIterationInPi,
@@ -40,11 +44,20 @@ async function getPi(db: PgliteDatabase, id: string) {
   return requireRecord(await db.select().from(pis).where(eq(pis.id, id)), 'PI');
 }
 
-async function getIterations(db: PgliteDatabase, piId: string) {
+async function getIterations(
+  db: PgliteDatabase,
+  piId: string,
+  includeArchived = false,
+) {
   return db
     .select()
     .from(iterations)
-    .where(eq(iterations.piId, piId))
+    .where(
+      and(
+        eq(iterations.piId, piId),
+        includeArchived ? undefined : eq(iterations.recordStatus, 'active'),
+      ),
+    )
     .orderBy(asc(iterations.startDate), asc(iterations.id));
 }
 
@@ -56,9 +69,31 @@ export async function listPis(
     .select({
       pi: pis,
       iteration: iterations,
+      hasPlannedWork: or(
+        exists(
+          db
+            .select({ id: overheadDeductions.id })
+            .from(overheadDeductions)
+            .where(eq(overheadDeductions.iterationId, iterations.id)),
+        ),
+        exists(
+          db
+            .select({ id: sprintCeremonies.id })
+            .from(sprintCeremonies)
+            .where(eq(sprintCeremonies.iterationId, iterations.id)),
+        ),
+      )!,
     })
     .from(pis)
-    .leftJoin(iterations, eq(iterations.piId, pis.id))
+    .leftJoin(
+      iterations,
+      and(
+        eq(iterations.piId, pis.id),
+        filters.includeArchived
+          ? undefined
+          : eq(iterations.recordStatus, 'active'),
+      ),
+    )
     .where(
       and(
         filters.trainId ? eq(pis.trainId, filters.trainId) : undefined,
@@ -71,10 +106,17 @@ export async function listPis(
       asc(iterations.startDate),
       asc(iterations.id),
     );
-  const result = new Map<string, Pi & { iterations: Iteration[] }>();
-  for (const { pi, iteration } of rows) {
+  const result = new Map<
+    string,
+    Pi & { iterations: (Iteration & { hasPlannedWork: boolean })[] }
+  >();
+  for (const { pi, iteration, hasPlannedWork } of rows) {
     const entry = result.get(pi.id) ?? { ...pi, iterations: [] };
-    if (iteration) entry.iterations.push(iteration);
+    if (iteration)
+      entry.iterations.push({
+        ...iteration,
+        hasPlannedWork: Boolean(hasPlannedWork),
+      });
     result.set(pi.id, entry);
   }
   return [...result.values()];
@@ -130,13 +172,15 @@ export async function createPi(
         'ART',
       );
       await validatePi(tx, { ...data, recordStatus: 'active' });
-      return requireRecord(
+      const pi = requireRecord(
         await tx
           .insert(pis)
           .values({ ...data, createdBy: actor, updatedBy: actor })
           .returning(),
         'PI',
       );
+      await copyDevelopmentDefaults(tx, { piId: pi.id }, actor);
+      return pi;
     },
     'A PI with this name already exists in this ART.',
   );
@@ -170,7 +214,7 @@ export async function updatePi(
       await validatePi(tx, candidate);
       const issue = validatePiContainsIterations(
         candidate,
-        await getIterations(tx, id),
+        await getIterations(tx, id, true),
       );
       if (issue?.reason === 'outside-pi') {
         const { id, name } = issue.conflictingRecord;
@@ -192,7 +236,11 @@ export async function updatePi(
   );
 }
 
-export async function deletePi(db: PgliteDatabase, piId: string) {
+export async function deletePi(
+  db: PgliteDatabase,
+  piId: string,
+  options: { confirm?: boolean } = {},
+) {
   const { id } = validate(IdPathSchema, { id: piId });
   return writeOrganization(
     db,
@@ -204,25 +252,37 @@ export async function deletePi(db: PgliteDatabase, piId: string) {
         )
       )
         throw new ConflictError('This PI has Team velocity overrides.');
+      if (await tx.$count(iterations, eq(iterations.piId, id)))
+        throw new ConflictError(
+          'Remove the PI’s Iterations before deleting it.',
+        );
+      await deleteDependentConfiguration(
+        tx,
+        { kind: 'pi', id },
+        options.confirm === true,
+      );
       return requireRecord(
         await tx.delete(pis).where(eq(pis.id, id)).returning(),
         'PI',
       );
     },
-    'Remove the PI’s Iterations and category allocations before deleting it.',
+    'Remove the PI’s Iterations before deleting it.',
   );
 }
 
 export async function listIterations(
   db: PgliteDatabase,
   piId: string,
-  { teamId }: { teamId?: string } = {},
+  {
+    teamId,
+    includeArchived,
+  }: { teamId?: string; includeArchived?: boolean } = {},
 ) {
   const { id } = validate(IdPathSchema, { id: piId });
   if (teamId !== undefined) validate(IdPathSchema, { id: teamId });
   return db.transaction(async (tx) => {
     const pi = await getPi(tx, id);
-    const rows = await getIterations(tx, id);
+    const rows = await getIterations(tx, id, includeArchived);
     if (!teamId)
       return rows.map((iteration) => ({
         ...iteration,
@@ -253,7 +313,7 @@ async function validateIteration(
   const issue = validateIterationInPi(
     candidate,
     pi,
-    await getIterations(db, pi.id),
+    await getIterations(db, pi.id, true),
   );
   switch (issue?.reason) {
     case 'date-order':
@@ -319,11 +379,16 @@ export async function updateIteration(
         await tx.select().from(iterations).where(eq(iterations.id, id)),
         'Iteration',
       );
-      await validateIteration(
-        tx,
-        { ...iteration, ...data },
-        await getPi(tx, iteration.piId),
-      );
+      const pi = await getPi(tx, iteration.piId);
+      const candidate = { ...iteration, ...data };
+      if (candidate.recordStatus === 'active') {
+        requireActive(pi, 'PI');
+        await validateIteration(tx, candidate, pi);
+      } else if (Object.keys(data).some((key) => key !== 'recordStatus')) {
+        throw new ConflictError(
+          'Archived Sprints must be reactivated before editing.',
+        );
+      }
       if (
         (data.startDate !== undefined &&
           data.startDate !== iteration.startDate) ||

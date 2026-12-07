@@ -117,17 +117,28 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     ).toHaveCount(2);
   }
 
-  const entry = page.getByRole('dialog', { name: 'Calendar entry' });
-  const entryButton = (name: string) =>
-    entry.getByRole('button', { name, exact: true });
-  async function addAbsence(date: string, code: string, planned = true) {
+  const entry = page.getByRole('dialog', {
+    name: /^(Add entry|Edit entry|Day entries)$/,
+  });
+  const entryButton = (name: string | RegExp) =>
+    entry.getByRole('button', { name, exact: typeof name === 'string' });
+  async function openAdd(date: string) {
     await memberCell(page, date).click();
-    await entryButton('Add absence').click();
+    if (await entry.getByRole('heading', { name: 'Edit entry' }).isVisible())
+      await entryButton('View day entries').click();
+    if (await entry.getByRole('heading', { name: 'Day entries' }).isVisible())
+      await entryButton('Add entry').click();
+  }
+  async function addAbsence(date: string, code: string, planned = true) {
+    await openAdd(date);
     await entry
-      .getByLabel('Absence type')
+      .getByRole('combobox', { name: 'Type', exact: true })
       .selectOption(calendar.absenceTypeId(code));
-    if (!planned) await entry.getByLabel('Planned').uncheck();
-    await entryButton('Save absence').click();
+    if (!planned)
+      await entry
+        .getByRole('radio', { name: 'Unplanned', exact: true })
+        .check();
+    await entryButton('Add day off').click();
     await expect(entry).toBeHidden();
     await expect(memberCell(page, date)).toContainText(code);
   }
@@ -138,20 +149,20 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   );
   await page.reload();
   await memberCell(page, dates.first).click();
-  await expect(entry).toBeVisible();
-  await expect(entryButton('Cancel Annual leave')).toBeVisible();
-  await expect(entryButton('Reactivate Annual leave')).toHaveCount(0);
-  await entryButton('Edit Annual leave').click();
+  await expect(
+    entry.getByRole('heading', { name: 'Edit entry' }),
+  ).toBeVisible();
+  await expect(entryButton('Cancel leave')).toBeVisible();
+  await expect(entryButton('Reactivate')).toHaveCount(0);
   await entry.getByLabel('Date', { exact: true }).fill(dates.dayOff);
-  await entryButton('Save absence').click();
+  await entryButton('Save').click();
   await expect(entry).toBeHidden();
   await expect(memberCell(page, dates.first)).not.toContainText('AL');
   await expect(memberCell(page, dates.dayOff)).toContainText('AL');
   await page.reload();
   await memberCell(page, dates.dayOff).click();
-  await entryButton('Cancel Annual leave').click();
-  await expect(entryButton('Reactivate Annual leave')).toBeVisible();
-  await entryButton('Done').click();
+  await entryButton('Cancel leave').click();
+  await expect(entry).toBeHidden();
   await expect(memberCell(page, dates.dayOff)).toHaveCSS(
     'background-color',
     'rgb(191, 191, 191)',
@@ -162,21 +173,26 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     'rgb(192, 0, 0)',
   );
   await memberCell(page, dates.dayOff).click();
-  for (const action of [
-    'Edit Annual leave',
-    'Cancel Annual leave',
-    'Reactivate Annual leave',
-    'Edit note for Annual leave',
-  ]) {
-    await expect(entryButton(action)).toHaveCount(1);
-  }
-  await entryButton('Edit note for Annual leave').click();
-  for (const label of ['Date', 'Absence type', 'Portion', 'Planned'])
-    await expect(entry.getByLabel(label, { exact: true })).toHaveCount(0);
-  await entry.getByLabel('Note', { exact: true }).fill('Moved and cancelled');
-  await entryButton('Save note').click();
-  await expect(entry.getByText('Moved and cancelled')).toBeVisible();
-  await entryButton('Done').click();
+  await expect(entryButton('Edit Annual leave · Full day')).toBeVisible();
+  await entryButton('Edit Annual leave · Full day · Cancelled').click();
+  await expect(entryButton('Reactivate')).toBeVisible();
+  await expect(entry.getByLabel('Date', { exact: true })).toBeDisabled();
+  await expect(
+    entry.getByRole('combobox', { name: 'Type', exact: true }),
+  ).toBeDisabled();
+  await expect(
+    entry.getByRole('radio', { name: 'Full day', exact: true }),
+  ).toBeDisabled();
+  await expect(
+    entry.getByRole('radio', { name: 'Planned', exact: true }),
+  ).toBeDisabled();
+  await entry.getByLabel(/Note/).fill('Moved and cancelled');
+  await entryButton('Save').click();
+  await expect(entry).toBeHidden();
+  await expect(memberCell(page, dates.dayOff)).toHaveAttribute(
+    'title',
+    /Moved and cancelled/,
+  );
   await addAbsence(dates.remote, 'WFH');
   await addAbsence(dates.trip, 'BT');
   await expect(memberCell(page, dates.trip)).toHaveAttribute(
@@ -190,13 +206,13 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   await page.getByRole('radio', { name: 'Days off' }).click();
 
   for (const date of [dates.next, dates.weekend, dates.dayOff]) {
-    await memberCell(page, date).click();
-    if (date === dates.weekend)
-      await expect(entryButton('Add absence')).toHaveCount(0);
+    await openAdd(date);
+    await expect(entryButton('Overtime')).toHaveCSS('font-size', '13px');
+    await entryButton('Overtime').click();
+    await expect(
+      entry.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    ).toHaveValue('1.50');
     await entryButton('Add overtime').click();
-    await expect(entry.getByLabel('Hours')).toHaveValue('2');
-    await entry.getByLabel('Hours').fill('1.5');
-    await entryButton('Save overtime').click();
     await expect(entry).toBeHidden();
     await expect(memberCell(page, date)).toContainText('+1.5');
     if (date !== dates.dayOff) {
@@ -213,20 +229,22 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
 
   const ceremony = page.getByRole('dialog', { name: 'Add ceremony' });
   await addIn(page, 'Scrum ceremonies').click();
+  await expect(ceremony).toHaveCSS('width', '500px');
+  await expect(ceremony.getByText(/^Sprint /)).toBeVisible();
   await ceremony.getByLabel('Name', { exact: true }).fill('Daily stand-up');
   await ceremony.getByLabel('Daily stand-up', { exact: true }).check();
-  await ceremony.getByLabel('Duration (minutes)', { exact: true }).fill('15');
+  await ceremony.getByLabel('Duration', { exact: true }).fill('0.25');
   await ceremony
     .getByRole('button', { name: 'Add ceremony', exact: true })
     .click();
   await expect(card(page, 'Scrum ceremonies')).toContainText('Daily stand-up');
   await expect(ceremony).toBeHidden();
   await addIn(page, 'Scrum ceremonies').click();
-  await ceremony.getByLabel('Name', { exact: true }).fill('Sprint planning');
+  await ceremony.getByLabel('Name', { exact: true }).fill('Backlog refinement');
   await ceremony
     .getByRole('combobox', { name: 'Date', exact: true })
     .selectOption(dates.planning);
-  await ceremony.getByLabel('Duration (minutes)', { exact: true }).fill('120');
+  await ceremony.getByLabel('Duration', { exact: true }).fill('2');
   await ceremony
     .getByRole('button', { name: 'Add ceremony', exact: true })
     .click();
@@ -234,29 +252,59 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     'background-color',
     'rgb(248, 203, 173)',
   );
+  await expect(card(page, 'Scrum ceremonies')).toContainText(
+    'Backlog refinement',
+  );
+  await card(page, 'Scrum ceremonies')
+    .getByRole('button', { name: 'Edit Backlog refinement' })
+    .click();
+  const editCeremony = page.getByRole('dialog', { name: 'Edit ceremony' });
+  await expect(
+    editCeremony.getByRole('button', { name: 'Delete', exact: true }),
+  ).toBeVisible();
+  await expect(
+    editCeremony.getByRole('button', { name: 'Save', exact: true }),
+  ).toBeVisible();
+  await expect(
+    editCeremony.getByLabel('Duration', { exact: true }),
+  ).toHaveValue('2.00');
+  await editCeremony
+    .getByRole('button', { name: 'Cancel', exact: true })
+    .click();
 
   const meeting = page.getByRole('dialog', { name: 'Add meeting' });
   for (const [name, date, wholeTeam] of [
-    ['Team sync', dates.next, true],
+    ['Architecture sync', dates.next, true],
     ['Design sync', dates.planning, false],
   ] as const) {
     await addIn(page, 'Meetings').click();
-    await meeting.getByLabel('Name', { exact: true }).fill(name);
+    await meeting.getByLabel('Title', { exact: true }).fill(name);
     await meeting
       .getByRole('combobox', { name: 'Date', exact: true })
       .selectOption(date);
-    await meeting.getByLabel('Duration (minutes)', { exact: true }).fill('30');
-    const whole = meeting.getByLabel('Whole team', { exact: true });
-    await whole.setChecked(wholeTeam);
-    if (!wholeTeam)
-      await meeting
-        .getByRole('listbox', { name: 'Attendees', exact: true })
-        .selectOption(calendar.ana);
+    await meeting.getByLabel('Duration', { exact: true }).fill('0.5');
+    await meeting
+      .getByRole('radio', { name: wholeTeam ? 'Whole team' : 'Pick people' })
+      .check();
+    if (!wholeTeam) {
+      const attendee = meeting.getByRole('button', {
+        name: 'Ana Bautista',
+        exact: true,
+      });
+      await expect(attendee).toHaveAttribute('aria-pressed', 'false');
+      await attendee.click();
+      await expect(attendee).toHaveAttribute('aria-pressed', 'true');
+    }
     await meeting
       .getByRole('button', { name: 'Add meeting', exact: true })
       .click();
     await expect(card(page, 'Meetings')).toContainText(name);
   }
+  await expect(dateHeader(page, dates.next)).toHaveAttribute('data-tone', '');
+  await expect(dateHeader(page, dates.next)).toHaveAttribute(
+    'title',
+    /Architecture sync/,
+  );
 
   await dateHeader(page, dates.planning).click();
   const milestone = page.getByRole('dialog', {
@@ -328,8 +376,8 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   await putOverhead(calendar.ana, 8);
   await page.reload();
   await hoursView(page).click();
-  await expect(memberValue(page, dates.planning)).toHaveText('1.3');
-  await expect(memberValue(page, dates.planning, 'Ken Tan')).toHaveText('5.8');
+  await expect(memberValue(page, dates.planning)).toHaveText('4');
+  await expect(memberValue(page, dates.planning, 'Ken Tan')).toHaveText('8');
   await expect(memberValue(page, dates.weekend)).toHaveText('1.5');
   const row = (name: string) =>
     sprintCalendar(page).getByRole('row', {
@@ -344,18 +392,12 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     await expect(memberValue(page, dates.planning, name)).toHaveText('—');
     await expect(row(name!).getByRole('cell').last()).toHaveText('—');
   }
-  await expect(
-    sprintCalendar(page).getByRole('columnheader', {
-      name: 'Overhead',
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
-    sprintCalendar(page).getByRole('columnheader', {
-      name: 'Dev h',
-      exact: true,
-    }),
-  ).toBeVisible();
+  const headers = sprintCalendar(page).getByRole('columnheader');
+  await expect(headers.nth(-3)).toHaveText('Dev');
+  await expect(headers.nth(-2)).toHaveText('vs PI');
+  await expect(headers.last()).toHaveText('vs Sprint');
+  await expect(row('Ana Bautista').getByRole('cell').nth(-2)).toHaveText('—');
+  await expect(row('Ana Bautista').getByRole('cell').last()).toHaveText('—');
   const stored = () =>
     requestJson<TeamPiCapacityView>(
       request,
@@ -369,16 +411,13 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     ({ memberId }) => memberId === calendar.ken,
   )!.cells[0]!;
   expect(anaCapacity.overheadMinutes).toBe(480);
-  await expect(totals('Ana Bautista').first()).toHaveAttribute(
-    'data-value',
-    '4',
-  );
-  await expect(totals('Team').first()).toHaveAttribute('data-value', '4');
-  await expect(totals('Ana Bautista').last()).toHaveAttribute(
+  await expect(totals('Ana Bautista')).toHaveAttribute('title', /8 h/);
+  await expect(totals('Team')).toHaveAttribute('title', /8 h/);
+  await expect(totals('Ana Bautista')).toHaveAttribute(
     'data-value',
     String(anaCapacity.devHours),
   );
-  await expect(totals('Team').last()).toHaveAttribute(
+  await expect(totals('Team')).toHaveAttribute(
     'data-value',
     String(capacity.iterations[0]!.teamDevHours),
   );
@@ -402,7 +441,7 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
       'Events exceed available capacity on a day',
       { exact: true },
     ),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     row('Ken Tan').getByLabel('Overhead deductions exceed available capacity', {
       exact: true,
@@ -412,7 +451,7 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     row('Ken Tan').getByLabel('Events exceed available Sprint capacity', {
       exact: true,
     }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await capacityLink.click();
   await expect(page).toHaveURL(/\/capacity$/);
   const capacityTable = page.getByRole('region', {
@@ -425,11 +464,11 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
     name: `Inspect Ken Tan capacity for ${first!.name}`,
   });
   await expect(
-    capacityTable.locator('[data-warning="events_exceed_day"]').first(),
-  ).toBeVisible();
+    capacityTable.locator('[data-warning="events_exceed_day"]'),
+  ).toHaveCount(0);
   await expect(
-    capacityTable.locator('[data-warning="events_exceed_sprint"]').first(),
-  ).toBeVisible();
+    capacityTable.locator('[data-warning="events_exceed_sprint"]'),
+  ).toHaveCount(0);
   await expect(
     capacityTable.locator('[data-warning="over_deducted"]').first(),
   ).toBeVisible();
@@ -439,13 +478,13 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   await expect(breakdown).toContainText('Planned overtime');
   await expect(breakdown).toContainText('4.5 hours');
   await expect(breakdown).toContainText(
-    'max(0, max(0, Days − Leaves − deductions) × FTE − Events) + Overtime = Dev',
+    'max(0, (Days − Leaves) × FTE − Overhead) + Planned OT = Dev',
   );
-  await expect(breakdown).toContainText('Events exceed daily capacity');
+  await expect(breakdown).not.toContainText('Events exceed daily capacity');
   await page.keyboard.press('Escape');
   await kenBreakdown.click();
   await expect(breakdown).toContainText('Over-deducted');
-  await expect(breakdown).toContainText('Events exceed Sprint capacity');
+  await expect(breakdown).not.toContainText('Events exceed Sprint capacity');
   await page.keyboard.press('Escape');
   await page.reload();
   await anaBreakdown.click();
@@ -488,90 +527,77 @@ test('Workflow edits Sprint availability, events and milestones and reconciles C
   await expect(
     page.getByText(/calendar link could not be opened/i),
   ).toBeHidden();
+
+  const trainId = (await calendar.read()).team.trainId;
+  await page.goto('/settings/organization/iterations');
+  const cadence = page.getByRole('region', { name: 'Iterations', exact: true });
+  await cadence
+    .getByRole('combobox', { name: 'ART', exact: true })
+    .selectOption(trainId);
+  const expandAll = cadence.getByRole('button', { name: 'Expand all' });
+  const sprint = cadence.getByRole('group', { name: first!.name, exact: true });
+  await expandAll.click();
+  const sprintActions = sprint.locator('summary');
+  const deleteSprint = sprint.getByRole('button', {
+    name: 'Delete Sprint',
+    exact: true,
+  });
+  await sprintActions.click();
+  await expect(deleteSprint).toBeDisabled();
+  await expect(deleteSprint).toHaveAccessibleDescription(
+    'Has planned work; archive instead',
+  );
+  await expect(deleteSprint).toHaveCSS('cursor', 'not-allowed');
+  const reason = deleteSprint.locator('small');
+  expect(
+    await reason.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    }),
+  ).toBe(1);
+  await cadence.getByText('Name', { exact: true }).click();
+  await expect(deleteSprint).toBeHidden();
+  await sprintActions.click();
+  await page.keyboard.press('Escape');
+  await expect(deleteSprint).toBeHidden();
+  await expect(sprintActions).toBeFocused();
+  const emptySprint = cadence.getByRole('group', {
+    name: calendar.iterations[1]!.name,
+    exact: true,
+  });
+  await emptySprint.locator('summary').click();
+  await expect(
+    emptySprint.getByRole('button', { name: 'Delete Sprint', exact: true }),
+  ).toBeEnabled();
 });
 
-test('Holiday Train switches the Locations, grid columns and monthly PI tags', async ({
+test('Manage holidays shows the annual Location grid without ART options', async ({
   page,
   calendar,
   request,
 }) => {
   test.setTimeout(90_000);
-  const { year, month, current, other, trainId } = await createHolidayMonthPis(
+  const { year, month } = await createHolidayMonthPis(
     request,
     (await calendar.read()).team.trainId,
   );
-  const alternateName = `${calendar.train} alternate`;
-  const alternate = await calendar.send<{ id: string }>('organization/trains', {
-    name: alternateName,
-  });
-  try {
-    const team = await calendar.send<{ id: string }>('organization/teams', {
-      trainId: alternate.id,
-      name: 'Alternate holiday team',
-    });
-    await calendar.send('organization/members', {
-      teamId: team.id,
-      locationId: calendar.sg,
-      fullName: 'Alternate calendar member',
-      initials: 'ACM',
-      role: 'Team member',
-    });
-
-    await page.goto(`/calendar?${calendar.query()}`);
-    await expect(memberCell(page, dates.first)).toBeVisible();
-    await expect(page).toHaveURL(/\/calendar$/);
-    await page.getByRole('link', { name: /Manage holidays/ }).click();
-    const train = page.getByRole('combobox', { name: 'Train' });
-    const locations = page.getByRole('table', { name: 'Read-only locations' });
-    const singapore = locations
-      .getByRole('row')
-      .filter({ hasText: 'Singapore' });
-    const grid = page.getByRole('table', { name: `${year} holiday calendar` });
-    const columns = grid.getByRole('columnheader');
-    const piMonth = grid.getByRole('rowheader', {
-      name: new RegExp(`^${month}`),
-    });
-
-    await expect(train).toHaveValue(trainId);
-    await expect(
-      page.getByText(`2 in use across ${calendar.train}`),
-    ).toBeVisible();
-    await expect(columns).toHaveCount(3);
-    await expect(columns.nth(1)).toHaveAccessibleName('Philippines');
-    await expect(columns.nth(2)).toHaveAccessibleName('Singapore');
-    await expect(
-      singapore.getByRole('cell', { name: '2', exact: true }),
-    ).toBeVisible();
-    await expect(piMonth.getByText(`${current} · now`)).toBeVisible();
-    await expect(piMonth.getByText(other, { exact: true })).toBeVisible();
-
-    await train.selectOption(alternate.id);
-    await expect(
-      page.getByText(`1 in use across ${alternateName}`),
-    ).toBeVisible();
-    await expect(
-      locations.getByText('Philippines', { exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      locations.getByText('Singapore', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      singapore.getByRole('cell', { name: '1', exact: true }),
-    ).toBeVisible();
-    await expect(columns).toHaveCount(2);
-    await expect(columns.nth(1)).toHaveAccessibleName('Singapore');
-    await expect(piMonth).toHaveText(month);
-
-    await train.selectOption(trainId);
-    await expect(piMonth.getByText(`${current} · now`)).toBeVisible();
-    await expect(columns).toHaveCount(3);
-  } finally {
-    await calendar.send(
-      `organization/trains/${alternate.id}`,
-      { recordStatus: 'archived' },
-      'PATCH',
-    );
+  await page.goto(`/calendar?${calendar.query()}`);
+  await expect(memberCell(page, dates.first)).toBeVisible();
+  await page.getByRole('link', { name: /Manage holidays/ }).click();
+  const grid = page.getByRole('table', { name: `${year} holiday calendar` });
+  for (const name of ['Philippines', 'Singapore', 'Western Australia']) {
+    await expect(grid.getByRole('columnheader', { name })).toBeVisible();
   }
+  await expect(
+    grid.getByRole('rowheader', { name: month, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('combobox', { name: 'ART', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText('Holiday calendar options', { exact: true }),
+  ).toHaveCount(0);
 });
 
 test('Holidays preserve company records, manual overrides and suppressions through refresh', async ({
@@ -623,15 +649,27 @@ test('Holidays preserve company records, manual overrides and suppressions throu
     ).toBeVisible();
     await selectNextYear();
 
+    const philippines = page.getByRole('columnheader', { name: 'Philippines' });
+    const registry = await requestJson<{ id: string; holidayCount: number }[]>(
+      request,
+      `organization/locations?year=${year}`,
+    );
+    const initialCount = registry.find(
+      ({ id }) => id === calendar.ph,
+    )!.holidayCount;
+    const holidayCount = (count: number) =>
+      philippines.getByTitle(`${count} holidays total`, { exact: true });
+    await expect(holidayCount(initialCount)).toBeVisible();
     await page
-      .getByRole('button', { name: '+ Company holiday', exact: true })
+      .getByRole('button', { name: 'Company holiday', exact: true })
       .click();
     const add = page.getByRole('dialog', { name: 'Company holiday' });
     await add.getByLabel('Location').selectOption(calendar.ph);
     await add.getByLabel('Name', { exact: true }).fill(companyName);
     await add.getByLabel('Date', { exact: true }).fill(`${year}-02-16`);
-    await add.getByRole('button', { name: 'Save holiday' }).click();
+    await add.getByRole('button', { name: 'Add holiday' }).click();
     await expect(holidayButton(companyName)).toBeVisible();
+    await expect(holidayCount(initialCount + 1)).toBeVisible();
 
     const edit = page.getByRole('dialog', { name: 'Edit holiday' });
     await holidayButton(override.name).click();
@@ -649,11 +687,16 @@ test('Holidays preserve company records, manual overrides and suppressions throu
       .getByRole('button', { name: 'Confirm removal', exact: true })
       .click();
     await expect(holidayButton(suppress.name)).toHaveCount(0);
+    await expect(holidayCount(initialCount)).toBeVisible();
     await page
       .getByRole('button', {
-        name: 'Refresh from public calendars',
+        name: 'Refresh',
         exact: true,
       })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Refresh all holidays?' })
+      .getByRole('button', { name: 'Refresh', exact: true })
       .click();
     await expect(page.getByText(/public calendars refreshed/)).toBeVisible();
     await expect(holidayButton(overrideName)).toHaveCount(1);
@@ -685,14 +728,11 @@ test('Holidays preserve company records, manual overrides and suppressions throu
           locationId === calendar.ph && librarySourceKey === suppressionKey,
       ),
     ).toHaveLength(1);
-    const suppressionList = page
-      .getByText(/Suppressed public holidays/)
-      .first();
     const restore = page.getByRole('button', {
-      name: `Restore ${suppress.name}`,
+      name: `Restore ${suppress.name} in PH`,
       exact: true,
     });
-    if (!(await restore.isVisible())) await suppressionList.click();
+    await expect(restore).toBeVisible();
     await restore.click();
     await expect(holidayButton(suppress.name)).toHaveCount(1);
     await expect(restore).toHaveCount(0);
@@ -810,18 +850,18 @@ test('Accessibility covers populated calendar, entry and milestone dialogs, and 
       await inspectAxe(page, `${width}px Days off with milestones`);
       await hoursView(page).click();
       await expect(
-        sprintCalendar(page).getByRole('columnheader', { name: 'Dev h' }),
+        sprintCalendar(page).getByRole('columnheader', {
+          name: 'Dev',
+          exact: true,
+        }),
       ).toBeVisible();
-      const warnedCell = memberCell(page, dates.remote, 'Ken Tan');
-      await expect(warnedCell.locator('sup')).toHaveText('!');
-      await inspectAxe(page, `${width}px Dev hours with a day warning`);
-      await expect(warnedCell).toHaveAccessibleName(
-        /0.*Events exceed available capacity on a day/,
-      );
+      const eventCell = memberCell(page, dates.remote, 'Ken Tan');
+      await expect(eventCell.locator('sup')).toHaveCount(0);
+      await inspectAxe(page, `${width}px Dev hours with a calendar event`);
       await page.getByRole('radio', { name: 'Days off' }).click();
       await memberCell(page, dates.dayOff).click();
       await expect(
-        page.getByRole('dialog', { name: 'Calendar entry' }),
+        page.getByRole('dialog', { name: 'Edit entry' }),
       ).toBeVisible();
       if (width === 1440)
         await page.screenshot({

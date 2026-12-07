@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CapacityMutation } from './CapacityPlannerWorkspace';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { TeamPiCapacityView } from '../../domain/capacity/types';
 import {
@@ -79,12 +80,30 @@ export function capacityTableWidth(
 export function TeamAllocationMatrix({
   view,
   expanded,
+  busy,
+  mutate,
 }: {
   view: TeamPiCapacityView;
   expanded?: string;
+  busy: boolean;
+  mutate: CapacityMutation;
 }) {
   const columns = capacityColumns(view);
   const { allocation, overheadCategories } = view;
+  const [draft, setDraft] = useState<Record<string, string>>();
+  const activeCategory = useRef<string>(undefined);
+  const query = { teamId: view.team.id, piId: view.pi.id };
+  const values = allocation.rows.map(({ categoryId, effectivePct }) => ({
+    categoryId,
+    value: draft?.[categoryId] ?? String(effectivePct),
+  }));
+  const total = values.reduce((sum, { value }) => sum + Number(value), 0);
+  const valid =
+    total === 100 &&
+    values.every(
+      ({ value }) => /^\d{1,3}$/.test(value) && Number(value) <= 100,
+    );
+  const editable = !view.readOnly && allocation.rows.length > 0;
   const minWidth = capacityTableWidth(
     columns.length,
     expanded,
@@ -106,125 +125,228 @@ export function TeamAllocationMatrix({
         <p className={styles.warning} role="status">
           {allocation.artConfigStatus === 'not_configured'
             ? 'No development categories configured.'
-            : `Invalid allocation · Development categories total ${allocation.effectiveTotalPct}% (100% required).`}
+            : `${allocation.hasDriftWarning ? 'Drift warning' : 'Invalid allocation'} · Development categories total ${allocation.effectiveTotalPct}% (100% required).`}
         </p>
       )}
-      <div
-        className={styles.scroll}
-        role="region"
-        aria-label="Team allocation matrix"
-        tabIndex={0}
+      <form
+        aria-label={draft ? 'Edit PI allocation' : undefined}
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (!editable || !draft || !valid || busy) return;
+          const saved = await mutate('/api/categories/allocations', 'PUT', {
+            ...query,
+            overrides: values.map(({ categoryId, value }) => ({
+              categoryId,
+              overridePct: Number(value),
+            })),
+          });
+          if (saved) setDraft(undefined);
+        }}
       >
-        <table
-          className={`${styles.table} ${styles.allocationTable}`}
-          style={{ minWidth }}
+        <div
+          className={styles.scroll}
+          role="region"
+          aria-label="Team allocation matrix"
+          tabIndex={0}
         >
-          {widths}
-          <thead>
-            <tr>
-              <th scope="col">
-                <Link
-                  className={styles.tableAction}
-                  href="/organization"
-                  aria-label="Category · Manage categories in Organization"
-                  title="Manage categories in Organization"
-                >
-                  Category
-                </Link>
-                <small>Planned / budget SP</small>
-              </th>
-              {columns.map(({ id, title, dates, sprint }) => (
-                <th
-                  key={id}
-                  scope="col"
-                  className={sprint?.isCurrent ? styles.current : undefined}
-                >
-                  {title}
-                  <small>{dates}</small>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr className={styles.forecast}>
-              <th scope="row">
-                Forecast SP {allocation.isValid && <small> · 100%</small>}
-              </th>
-              {columns.map(({ id, title, sprint }) => (
-                <td key={id}>
-                  <ForecastBreakdown
-                    view={view}
-                    label={title}
-                    sprint={sprint}
-                  />
-                </td>
-              ))}
-            </tr>
-            {allocation.rows.map((category) => (
-              <tr key={category.categoryId}>
-                <th scope="row">
-                  <div
-                    className={styles.categoryLabel}
-                    style={{ borderColor: category.color }}
+          <table
+            className={`${styles.table} ${styles.allocationTable}`}
+            style={{ minWidth }}
+          >
+            {widths}
+            <thead>
+              <tr>
+                <th scope="col">
+                  <Link
+                    className={styles.tableAction}
+                    href="/settings/art/work-categories"
+                    aria-label="Category · Manage Work categories"
+                    title="Manage Work categories"
                   >
-                    <span>
-                      {category.name}
-                      <small>
-                        {category.source === 'inherit'
-                          ? 'Inherits train'
-                          : 'Train'}{' '}
-                        {category.artDefaultPct}%
-                      </small>
-                    </span>
-                    <span
-                      className={
-                        category.source === 'override'
-                          ? styles.overrideChip
-                          : styles.inheritedPct
-                      }
-                    >
-                      {category.effectivePct}%
-                    </span>
-                  </div>
+                    Category
+                  </Link>
+                  <small>Planned / budget SP</small>
                 </th>
-                {[
-                  category.piBudgetSpDisplay,
-                  ...category.byIteration.map((item) => item.budgetSpDisplay),
-                ].map((budget, index) => (
-                  <td key={columns[index]?.id}>
-                    <strong>—</strong> <small>/ {capacityNumber(budget)}</small>
+                {columns.map(({ id, title, dates, sprint }) => (
+                  <th
+                    key={id}
+                    scope="col"
+                    className={sprint?.isCurrent ? styles.current : undefined}
+                  >
+                    {title}
+                    <small>{dates}</small>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr className={styles.forecast}>
+                <th scope="row">
+                  Forecast SP {allocation.isValid && <small> · 100%</small>}
+                </th>
+                {columns.map(({ id, title, sprint }) => (
+                  <td key={id}>
+                    <ForecastBreakdown
+                      view={view}
+                      label={title}
+                      sprint={sprint}
+                    />
                   </td>
                 ))}
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">
-                <div className={styles.rowSplit}>
-                  Planned SP{' '}
-                  {allocation.isValid && (
-                    <span className={styles.valid}>Total 100% ✓</span>
-                  )}
-                </div>
-              </th>
-              {columns.map(({ id, sprint }) => (
-                <td key={id}>
-                  <strong>—</strong>{' '}
-                  <small>
-                    /{' '}
-                    {capacityNumber(
-                      sprint
-                        ? sprint.forecastSpDisplay
-                        : view.kpi.piForecastSpDisplay,
-                    )}
-                  </small>
-                </td>
+              {allocation.rows.map((category) => (
+                <tr key={category.categoryId}>
+                  <th scope="row">
+                    <div
+                      className={styles.categoryLabel}
+                      style={{ borderColor: category.color }}
+                    >
+                      <span>
+                        {category.name}
+                        <small>
+                          {category.source === 'unallocated_in_pi'
+                            ? 'Added after PI created'
+                            : `ART default ${category.artDefaultPct}%`}
+                        </small>
+                      </span>
+                      {editable && draft ? (
+                        <span className={styles.allocationField}>
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="1"
+                            required
+                            disabled={busy}
+                            aria-label={category.name}
+                            ref={(input) => {
+                              if (
+                                input &&
+                                activeCategory.current === category.categoryId
+                              ) {
+                                activeCategory.current = undefined;
+                                input.focus({ preventScroll: true });
+                              }
+                            }}
+                            value={
+                              draft[category.categoryId] ??
+                              String(category.effectivePct)
+                            }
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                [category.categoryId]: event.target.value,
+                              })
+                            }
+                          />
+                          %
+                        </span>
+                      ) : editable ? (
+                        <button
+                          type="button"
+                          aria-label={`Adjust ${category.name} allocation, ${category.effectivePct}%`}
+                          title="Adjust allocation"
+                          className={`${styles.allocationPct} ${category.source === 'override' ? styles.overrideChip : styles.inheritedPct}`}
+                          disabled={busy}
+                          onClick={() => {
+                            activeCategory.current = category.categoryId;
+                            setDraft({});
+                          }}
+                        >
+                          {category.effectivePct}%
+                        </button>
+                      ) : (
+                        <span
+                          className={
+                            category.source === 'override'
+                              ? styles.overrideChip
+                              : styles.inheritedPct
+                          }
+                        >
+                          {category.effectivePct}%
+                        </span>
+                      )}
+                    </div>
+                  </th>
+                  {[
+                    category.piBudgetSpDisplay,
+                    ...category.byIteration.map((item) => item.budgetSpDisplay),
+                  ].map((budget, index) => (
+                    <td key={columns[index]?.id}>
+                      <strong>—</strong>{' '}
+                      <small>/ {capacityNumber(budget)}</small>
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">
+                  <div className={styles.rowSplit}>
+                    Planned SP{' '}
+                    {allocation.isValid && (
+                      <span className={styles.valid}>Total 100% ✓</span>
+                    )}
+                  </div>
+                </th>
+                {columns.map(({ id, sprint }) => (
+                  <td key={id}>
+                    <strong>—</strong>{' '}
+                    <small>
+                      /{' '}
+                      {capacityNumber(
+                        sprint
+                          ? sprint.forecastSpDisplay
+                          : view.kpi.piForecastSpDisplay,
+                      )}
+                    </small>
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        {editable && draft && (
+          <div className={styles.allocationEditor}>
+            <p className={valid ? styles.valid : styles.warning} role="status">
+              {valid
+                ? 'Development total 100% ✓'
+                : `Development total ${total}% (100% required)`}
+            </p>
+            <div className={styles.allocationActions}>
+              <button
+                type="button"
+                className={styles.secondary}
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    await mutate(
+                      '/api/categories/allocations?' +
+                        new URLSearchParams(query),
+                      'DELETE',
+                    )
+                  )
+                    setDraft(undefined);
+                }}
+              >
+                Reset to Team defaults
+              </button>
+              <button
+                type="button"
+                className={styles.secondary}
+                disabled={busy}
+                onClick={() => setDraft(undefined)}
+              >
+                Cancel
+              </button>
+              <button className={styles.primary} disabled={!valid || busy}>
+                Save PI allocation
+              </button>
+            </div>
+          </div>
+        )}
+      </form>
     </section>
   );
 }

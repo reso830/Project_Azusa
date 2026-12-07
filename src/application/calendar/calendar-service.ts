@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
+import { expandMultiDayAbsenceRange } from '../../domain/calendar/absence-range';
 import { buildSprintCalendarDays } from '../../domain/calendar/grid';
 import { getServerTodayIsoDate } from '../../domain/calendar/iso-week';
 import * as schema from '../../domain/calendar/schemas';
@@ -10,9 +11,11 @@ import {
   isWeekday,
 } from '../../domain/organization/cadence';
 import { IdPathSchema } from '../../domain/organization/schemas';
+import { resolveEffectiveLocationHolidays } from '../../domain/organization/holidays';
 import {
   absenceTypes,
   absences,
+  holidays,
   iterations,
   meetings,
   meetingAttendees,
@@ -26,6 +29,10 @@ import {
   trains,
 } from '../../persistence/schema';
 import { readTeamPiCapacityInput } from '../capacity/capacity-service';
+import {
+  holidayWindow,
+  readHolidaySuppressionKeys,
+} from './holiday-management-service';
 import {
   ConflictError,
   NotFoundError,
@@ -51,13 +58,12 @@ function audit(options: OrganizationOptions) {
 }
 
 async function requireMember(tx: Tx, id: string) {
-  requireActive(
-    requireRecord(
-      await tx.select().from(members).where(eq(members.id, id)),
-      'Member',
-    ),
+  const member = requireRecord(
+    await tx.select().from(members).where(eq(members.id, id)),
     'Member',
   );
+  requireActive(member, 'Member');
+  return member;
 }
 
 async function writableTeam(tx: Tx, id: string) {
@@ -85,7 +91,12 @@ export function getTeamSprintCalendar(
   );
   const today = options.today ?? getServerTodayIsoDate();
   return db.transaction(async (tx) => {
-    const inputs = await readTeamPiCapacityInput(tx, { teamId, piId }, today);
+    const inputs = await readTeamPiCapacityInput(
+      tx,
+      { teamId, piId },
+      today,
+      iterationId,
+    );
     const iteration = requireRecord(
       await tx.select().from(iterations).where(eq(iterations.id, iterationId)),
       'Iteration',
@@ -93,6 +104,7 @@ export function getTeamSprintCalendar(
     if (iteration.piId !== piId)
       throw new ConflictError('The Iteration must belong to the selected PI.');
     const calendar = calculateTeamSprintCalendarCapacity(inputs, iterationId);
+    const archivedSprint = iteration.recordStatus === 'archived';
     const milestonesInWindow = await tx
       .select()
       .from(milestones)
@@ -113,11 +125,17 @@ export function getTeamSprintCalendar(
         date <= calendar.iteration.calendarEndDate,
     );
     const absenceById = new Map(inputs.absences.map((row) => [row.id, row]));
-    const overtimeByMemberDate = new Map(
-      inputs.plannedOvertime.map((row) => [`${row.memberId}|${row.date}`, row]),
+    const overtimeBySlot = new Map(
+      inputs.plannedOvertime.map((row) => [
+        `${row.memberId}|${row.date}|${row.kind}`,
+        row,
+      ]),
     );
     return {
       ...calendar,
+      readOnly: calendar.readOnly || archivedSprint,
+      archivedSprint,
+      today,
       ceremonies: ceremonyRows,
       meetings: meetingRows,
       members: calendar.members.map((member) => ({
@@ -125,10 +143,12 @@ export function getTeamSprintCalendar(
         dailyCells: member.dailyCells.map((cell) => ({
           ...cell,
           absences: cell.absences.map(({ id }) => absenceById.get(id)!),
-          overtime:
-            cell.overtime === null
-              ? null
-              : overtimeByMemberDate.get(`${member.memberId}|${cell.date}`)!,
+          overtime: cell.overtime
+            ? overtimeBySlot.get(`${member.memberId}|${cell.date}|planned`)!
+            : null,
+          actualOvertime: cell.actualOvertime
+            ? overtimeBySlot.get(`${member.memberId}|${cell.date}|actual`)!
+            : null,
         })),
       })),
       absenceTypes: await tx
@@ -162,6 +182,26 @@ async function validateActiveAbsence(
     portion,
     planned: true,
   });
+  const details = await checkAbsenceDates(tx, data, [date], {
+    assignmentDate: date,
+    ignoreId,
+  });
+  return details.length ? ['overlaps_planned_overtime' as const] : [];
+}
+
+async function checkAbsenceDates(
+  tx: Tx,
+  {
+    memberId,
+    absenceTypeId,
+    portion,
+  }: Pick<
+    typeof absences.$inferSelect,
+    'memberId' | 'absenceTypeId' | 'portion'
+  >,
+  dates: string[],
+  { assignmentDate, ignoreId }: { assignmentDate?: string; ignoreId?: string },
+) {
   const type = requireRecord(
     await tx
       .select()
@@ -170,48 +210,107 @@ async function validateActiveAbsence(
     'Absence type',
   );
   if (
+    assignmentDate &&
     !(await tx.$count(
       assignments,
-      and(eq(assignments.memberId, memberId), assignmentOn(date)),
+      and(eq(assignments.memberId, memberId), assignmentOn(assignmentDate)),
     ))
   )
     throw new ConflictError('The Member has no Team assignment on this date.');
   if (type.affectsCapacity) {
     const others = await tx
-      .select({ id: absences.id, portion: absences.portion })
+      .select({
+        id: absences.id,
+        portion: absences.portion,
+        date: absences.date,
+      })
       .from(absences)
       .innerJoin(absenceTypes, eq(absences.absenceTypeId, absenceTypes.id))
       .where(
         and(
           eq(absences.memberId, memberId),
-          eq(absences.date, date),
+          inArray(absences.date, dates),
           eq(absences.status, 'active'),
           eq(absenceTypes.affectsCapacity, true),
         ),
       );
-    if (
-      others.some(
-        (row) =>
-          row.id !== ignoreId &&
-          (portion === 'full' ||
-            row.portion === 'full' ||
-            row.portion === portion),
-      )
-    )
+    const conflicts = [
+      ...new Set(
+        others
+          .filter(
+            (row) =>
+              row.id !== ignoreId &&
+              (portion === 'full' ||
+                row.portion === 'full' ||
+                row.portion === portion),
+          )
+          .map(({ date }) => date),
+      ),
+    ].sort();
+    if (conflicts.length)
       throw new ConflictError(
-        'The Member already has overlapping capacity-affecting leave on this date.',
+        `The Member already has overlapping capacity-affecting leave on: ${conflicts.join(', ')}.`,
+        conflicts.map((date) => ({ date })),
       );
   }
-  return portion === 'full' &&
-    (await tx.$count(
-      plannedOvertime,
+  if (portion !== 'full') return [];
+  const overtime = await tx
+    .select({ date: plannedOvertime.date })
+    .from(plannedOvertime)
+    .where(
       and(
         eq(plannedOvertime.memberId, memberId),
-        eq(plannedOvertime.date, date),
+        inArray(plannedOvertime.date, dates),
+        eq(plannedOvertime.kind, 'planned'),
       ),
-    ))
-    ? ['overlaps_planned_overtime' as const]
-    : [];
+    )
+    .orderBy(asc(plannedOvertime.date));
+  return overtime.map(({ date }) => ({
+    code: 'overlaps_planned_overtime' as const,
+    date,
+  }));
+}
+
+async function eligibleAbsenceDates(
+  tx: Tx,
+  member: typeof members.$inferSelect,
+  fromDate: string,
+  toDate: string,
+) {
+  const memberAssignments = await tx
+    .select()
+    .from(assignments)
+    .where(
+      and(
+        eq(assignments.memberId, member.id),
+        lte(assignments.startDate, toDate),
+        or(isNull(assignments.endDate), gte(assignments.endDate, fromDate)),
+      ),
+    );
+  const locationHolidays = await tx
+    .select()
+    .from(holidays)
+    .where(
+      and(
+        eq(holidays.locationId, member.locationId),
+        holidayWindow(fromDate, toDate),
+      ),
+    );
+  const suppressed = await readHolidaySuppressionKeys(
+    tx,
+    [member.locationId],
+    fromDate,
+    toDate,
+  );
+  return expandMultiDayAbsenceRange({
+    fromDate,
+    toDate,
+    assignments: memberAssignments,
+    effectiveHolidays: resolveEffectiveLocationHolidays(
+      locationHolidays,
+      suppressed,
+    ),
+  });
 }
 
 export function createCalendarAbsence(
@@ -219,18 +318,53 @@ export function createCalendarAbsence(
   input: unknown,
   options: OrganizationOptions = {},
 ) {
-  const data = validate(schema.CreateCalendarAbsenceSchema, input);
+  const data = validate(schema.CreateCalendarAbsenceInputSchema, input);
   return writeOrganization(db, async (tx) => {
-    await requireMember(tx, data.memberId);
-    const warnings = await validateActiveAbsence(tx, data);
+    const member = await requireMember(tx, data.memberId);
+    const { memberId, absenceTypeId, portion, planned, note } = data;
+    const isSingleDay = 'date' in data;
+    const dates = isSingleDay
+      ? [data.date]
+      : await eligibleAbsenceDates(tx, member, data.fromDate, data.toDate);
+    if (!dates.length)
+      throw new ValidationError('The range has no eligible assigned weekdays.');
+    const warningDetails = await checkAbsenceDates(tx, data, dates, {
+      assignmentDate: isSingleDay ? data.date : undefined,
+    });
+    const entries = await tx
+      .insert(absences)
+      .values(
+        dates.map((date) => ({
+          memberId,
+          absenceTypeId,
+          portion,
+          planned,
+          note,
+          date,
+          ...audit(options),
+        })),
+      )
+      .returning();
+    entries.sort((left, right) => left.date.localeCompare(right.date));
+    return {
+      absence: requireRecord(entries, 'Absence'),
+      absences: entries,
+      warnings: [...new Set(warningDetails.map(({ code }) => code))],
+      warningDetails,
+    };
+  });
+}
+
+export function deleteCalendarAbsence(db: PgliteDatabase, id: string) {
+  validate(IdPathSchema, { id });
+  return writeOrganization(db, async (tx) => {
     const absence = requireRecord(
-      await tx
-        .insert(absences)
-        .values({ ...data, ...audit(options) })
-        .returning(),
+      await tx.select().from(absences).where(eq(absences.id, id)),
       'Absence',
     );
-    return { absence, warnings };
+    await requireMember(tx, absence.memberId);
+    await tx.delete(absences).where(eq(absences.id, id));
+    return { deleted: true as const, id };
   });
 }
 
@@ -289,6 +423,7 @@ async function inAssignedSprintWindow(tx: Tx, memberId: string, date: string) {
         eq(teams.recordStatus, 'active'),
         eq(trains.recordStatus, 'active'),
         eq(pis.recordStatus, 'active'),
+        eq(iterations.recordStatus, 'active'),
       ),
     )
     .orderBy(asc(teams.id), asc(iterations.startDate));
@@ -314,38 +449,82 @@ async function inAssignedSprintWindow(tx: Tx, memberId: string, date: string) {
   });
 }
 
-export function upsertPlannedOvertime(
+function overtimeSlot(
+  memberId: string,
+  date: string,
+  kind: 'planned' | 'actual',
+) {
+  return and(
+    eq(plannedOvertime.memberId, memberId),
+    eq(plannedOvertime.date, date),
+    eq(plannedOvertime.kind, kind),
+  );
+}
+
+function validateOvertimeDate(
+  kind: 'planned' | 'actual',
+  date: string,
+  today: string,
+) {
+  if (kind === 'actual' && date >= today)
+    throw new ValidationError('Actual overtime must be dated before today.');
+  if (kind === 'planned' && date < today)
+    throw new ValidationError(
+      'New planned overtime must be dated today or later.',
+    );
+}
+
+async function overtimeWarnings(
+  tx: Tx,
+  { memberId, date, kind }: typeof plannedOvertime.$inferSelect,
+) {
+  const warnings: ('overlaps_full_day_absence' | 'outside_sprint_window')[] =
+    [];
+  if (kind === 'actual') return warnings;
+  if (
+    await tx.$count(
+      absences,
+      and(
+        eq(absences.memberId, memberId),
+        eq(absences.date, date),
+        eq(absences.status, 'active'),
+        eq(absences.portion, 'full'),
+      ),
+    )
+  )
+    warnings.push('overlaps_full_day_absence');
+  if (!(await inAssignedSprintWindow(tx, memberId, date)))
+    warnings.push('outside_sprint_window');
+  return warnings;
+}
+
+export function upsertOvertime(
   db: PgliteDatabase,
   input: unknown,
   options: OrganizationOptions = {},
 ) {
-  const data = validate(schema.UpsertPlannedOvertimeSchema, input);
-  const { memberId, date, durationMinutes, note } = data;
+  const data = validate(schema.UpsertOvertimeSchema, input);
+  const { memberId, date, durationMinutes, note, kind = 'planned' } = data;
+  const today = options.today ?? getServerTodayIsoDate();
   const actor = audit(options);
   return writeOrganization(db, async (tx) => {
     await requireMember(tx, memberId);
-    const warnings: ('overlaps_full_day_absence' | 'outside_sprint_window')[] =
-      [];
     if (
-      await tx.$count(
-        absences,
-        and(
-          eq(absences.memberId, memberId),
-          eq(absences.date, date),
-          eq(absences.status, 'active'),
-          eq(absences.portion, 'full'),
-        ),
-      )
+      kind === 'actual' ||
+      (date < today &&
+        !(await tx.$count(plannedOvertime, overtimeSlot(memberId, date, kind))))
     )
-      warnings.push('overlaps_full_day_absence');
-    if (!(await inAssignedSprintWindow(tx, memberId, date)))
-      warnings.push('outside_sprint_window');
+      validateOvertimeDate(kind, date, today);
     const overtime = requireRecord(
       await tx
         .insert(plannedOvertime)
-        .values({ ...data, ...actor })
+        .values({ ...data, kind, ...actor })
         .onConflictDoUpdate({
-          target: [plannedOvertime.memberId, plannedOvertime.date],
+          target: [
+            plannedOvertime.memberId,
+            plannedOvertime.date,
+            plannedOvertime.kind,
+          ],
           set: {
             durationMinutes,
             note: note ?? null,
@@ -354,29 +533,101 @@ export function upsertPlannedOvertime(
           },
         })
         .returning(),
-      'Planned overtime',
+      'Overtime',
     );
-    return { overtime, warnings };
+    return { overtime, warnings: await overtimeWarnings(tx, overtime) };
+  });
+}
+
+export function upsertPlannedOvertime(
+  db: PgliteDatabase,
+  input: unknown,
+  options: OrganizationOptions = {},
+) {
+  return upsertOvertime(
+    db,
+    validate(schema.UpsertPlannedOvertimeSchema, input),
+    options,
+  );
+}
+
+export function updateOvertimeById(
+  db: PgliteDatabase,
+  id: string,
+  input: unknown,
+  options: OrganizationOptions = {},
+) {
+  validate(IdPathSchema, { id });
+  const data = validate(schema.UpdateOvertimeByIdSchema, input);
+  const today = options.today ?? getServerTodayIsoDate();
+  return writeOrganization(
+    db,
+    async (tx) => {
+      const current = requireRecord(
+        await tx
+          .select()
+          .from(plannedOvertime)
+          .where(eq(plannedOvertime.id, id)),
+        'Overtime',
+      );
+      await requireMember(tx, current.memberId);
+      if (data.date !== undefined && data.date !== current.date) {
+        validateOvertimeDate(current.kind, data.date, today);
+        if (
+          await tx.$count(
+            plannedOvertime,
+            overtimeSlot(current.memberId, data.date, current.kind),
+          )
+        )
+          throw new ConflictError(
+            'This Member already has overtime of the same kind on that date.',
+          );
+      }
+      const overtime = requireRecord(
+        await tx
+          .update(plannedOvertime)
+          .set({ ...data, updatedBy: resolveActor(options.actor) })
+          .where(eq(plannedOvertime.id, id))
+          .returning(),
+        'Overtime',
+      );
+      return { overtime, warnings: await overtimeWarnings(tx, overtime) };
+    },
+    'This Member already has overtime of the same kind on that date.',
+  );
+}
+
+export function deleteOvertimeById(db: PgliteDatabase, id: string) {
+  validate(IdPathSchema, { id });
+  return writeOrganization(db, async (tx) => {
+    const overtime = requireRecord(
+      await tx.select().from(plannedOvertime).where(eq(plannedOvertime.id, id)),
+      'Overtime',
+    );
+    await requireMember(tx, overtime.memberId);
+    await tx.delete(plannedOvertime).where(eq(plannedOvertime.id, id));
+    return { deleted: true as const, id };
+  });
+}
+
+export function deleteOvertime(db: PgliteDatabase, input: unknown) {
+  const {
+    memberId,
+    date,
+    kind = 'planned',
+  } = validate(schema.DeleteOvertimeQuerySchema, input);
+  return writeOrganization(db, async (tx) => {
+    await requireMember(tx, memberId);
+    await tx.delete(plannedOvertime).where(overtimeSlot(memberId, date, kind));
+    return { deleted: true as const, memberId, date };
   });
 }
 
 export function deletePlannedOvertime(db: PgliteDatabase, input: unknown) {
-  const { memberId, date } = validate(
-    schema.DeletePlannedOvertimeQuerySchema,
-    input,
+  return deleteOvertime(
+    db,
+    validate(schema.DeletePlannedOvertimeQuerySchema, input),
   );
-  return writeOrganization(db, async (tx) => {
-    await requireMember(tx, memberId);
-    await tx
-      .delete(plannedOvertime)
-      .where(
-        and(
-          eq(plannedOvertime.memberId, memberId),
-          eq(plannedOvertime.date, date),
-        ),
-      );
-    return { deleted: true as const, memberId, date };
-  });
 }
 
 async function validateCeremony(
@@ -400,6 +651,7 @@ async function validateCeremony(
     'Iteration',
   );
   requireActive(pi, 'PI');
+  requireActive(iteration, 'Iteration');
   if (team.trainId !== pi.trainId)
     throw new ConflictError(
       'The Team and Iteration must belong to the same ART.',

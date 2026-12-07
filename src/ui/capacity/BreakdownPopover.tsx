@@ -14,14 +14,6 @@ export const capacityWarnings: Record<
 > = {
   over_deducted: {
     label: 'Over-deducted',
-    message: '→ clamped to 0 before FTE',
-  },
-  events_exceed_day: {
-    label: 'Events exceed daily capacity',
-    message: '→ deducted only the available hours on the affected days',
-  },
-  events_exceed_sprint: {
-    label: 'Events exceed Sprint capacity',
     message: '→ clamped to 0 before overtime',
   },
 };
@@ -50,8 +42,7 @@ export function velocityLabel(velocity: ResolvedVelocity) {
       return 'PI override';
     case 'sprint_override':
       return 'Sprint override';
-    case 'rolling_4_sprint':
-      return '4-Sprint rolling';
+    case 'rolling_window':
     case 'rolling_partial':
       return `${velocity.sprintCountUsed}-Sprint rolling`;
     case 'unset':
@@ -200,14 +191,10 @@ export function MemberBreakdown({
   cell: MemberIterationBreakdown;
   trigger: ReactNode;
 }) {
-  const hasCalendarAdjustments =
-    cell.calendarEventMinutes > 0 ||
-    cell.overtimeMinutes > 0 ||
-    cell.hasEventsWarning;
   const baseEquation =
-    `max(0, ${capacityNumber(cell.workingDaysRaw)} − ` +
-    `${capacityNumber(cell.absenceDaysRaw)} − ${capacityNumber(cell.overheadDaysRaw)}) × ` +
-    capacityNumber(member.fteFactor);
+    `max(0, (${capacityNumber(cell.workingDaysRaw)} − ` +
+    `${capacityNumber(cell.absenceDaysRaw)}) × ${capacityNumber(member.fteFactor)} − ` +
+    `${capacityNumber(cell.overheadDaysRaw)}) + ${capacityNumber(cell.overtimeDaysRaw)}`;
 
   return (
     <BreakdownPopover
@@ -266,7 +253,7 @@ export function MemberBreakdown({
         </dd>
         <dt>FTE</dt>
         <dd>{capacityNumber(member.fteFactor)}</dd>
-        <dt>Ceremonies &amp; meetings</dt>
+        <dt>Ceremonies &amp; meetings (covered by General Work)</dt>
         <dd>
           {capacityNumber(cell.calendarEventMinutes / 60)} hours /{' '}
           {capacityNumber(cell.calendarEventDaysRaw)} days
@@ -283,15 +270,10 @@ export function MemberBreakdown({
         </dd>
       </dl>
       <p className={styles.equation}>
-        {hasCalendarAdjustments
-          ? 'max(0, max(0, Days − Leaves − deductions) × FTE − Events) + Overtime = Dev'
-          : 'max(0, Days − Leaves − deductions) × FTE = Dev'}
+        max(0, (Days − Leaves) × FTE − Overhead) + Planned OT = Dev
       </p>
       <p className={styles.equation}>
-        {hasCalendarAdjustments
-          ? `max(0, ${baseEquation} − ${capacityNumber(cell.calendarEventDaysRaw)}) + ${capacityNumber(cell.overtimeDaysRaw)}`
-          : baseEquation}{' '}
-        = {capacityNumber(cell.devDaysRaw)}
+        {baseEquation} = {capacityNumber(cell.devDaysRaw)}
       </p>
       {cell.warnings.map((code) => (
         <p key={code} className={styles.warning}>

@@ -286,9 +286,9 @@
   white-space: nowrap;
 }
 .grid .totalHead {
-  font-size: 11px;
+  padding-right: 4px;
+  font: 600 11px/1.2 var(--font-sans);
   letter-spacing: 0.06em;
-  font-weight: 600;
   text-transform: uppercase;
   text-align: right;
   color: #67635c;
@@ -296,15 +296,21 @@
 .grid :is(.total, .comparison) {
   font: 600 13px/1.2 var(--font-mono);
   text-align: right;
-  padding-right: 3px;
-  overflow-wrap: anywhere;
+  padding-right: 4px;
+  white-space: nowrap;
 }
 .grid .comparison {
   font-size: 12.5px;
+  color: #767068;
+}
+.grid .comparison[data-direction='down'] {
+  color: #b42318;
+}
+.grid .comparison[data-direction='up'] {
+  color: #256b3b;
 }
 .grid tfoot th,
 .grid tfoot :is(.total, .comparison) {
-  border-top: 1px solid #ddd5ca;
   font-weight: 700;
 }
 .grid .teamDay:not([data-tone='weekend']) {
@@ -489,10 +495,10 @@
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(calc(100% - 32px), 440px);
+  width: min(calc(100% - 32px), 500px);
   max-height: calc(100% - 32px);
   box-sizing: border-box;
-  padding: 20px 22px;
+  padding: 22px 24px;
   border: 0;
   border-radius: 16px;
   background: #fff;
@@ -506,25 +512,195 @@
 .dialog::backdrop {
   background: #1a1b2261;
 }
-.dialogTitle {
+.dayEntryFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dayEntryPerson {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-size: 14px;
 }
-.dialogTitle h2 {
-  margin: 0 auto 0 0;
-  font-size: 17px;
+.dayEntryAvatar {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.dayEntryTeam {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #67635c;
+  font-size: 12px;
+}
+.dayEntryTeam span {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #1a1b22;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.dayEntrySwitch {
+  display: flex;
+  width: fit-content;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f4f1ec;
+}
+.dialog .dayEntrySwitch button {
+  min-height: 34px;
+  padding-inline: 14px;
+  border: 0;
+  background: transparent;
+  color: #3f3c37;
+  font-size: 13px;
   font-weight: 600;
 }
-.dialogSubtitle {
+.dialog .dayEntrySwitch button[aria-pressed='true'] {
+  background: #1a1b22;
+  color: #fff;
+}
+.entryOptions {
+  min-width: 0;
   margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+.entryOptions legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+}
+.dialog .dayEntrySwitch label {
+  position: relative;
+}
+.dialog .dayEntrySwitch label input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.dayEntrySwitch label span {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.dayEntrySwitch input:checked + span {
+  background: #1a1b22;
+  color: #fff;
+}
+.dayEntrySwitch input:focus-visible + span {
+  outline: 2px solid #e07f24;
+  outline-offset: 2px;
+}
+.entryOptions:disabled {
+  opacity: 0.65;
+}
+.entryHours {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
   color: #67635c;
 }
-.milestoneSwatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  background: #d00000;
+.dialog .entryHours input {
+  appearance: textfield;
+  width: 72px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dayEntry .entryHours input {
+  width: 84px;
+}
+.entryHours input::-webkit-outer-spin-button,
+.entryHours input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.dialog .entryHours button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: #f4f1ec;
+  font-size: 18px;
+  font-weight: 600;
+}
+.entryOptions small {
+  display: block;
+  margin-top: 8px;
+  color: #67635c;
+  font-size: 12.5px;
+}
+.dayEntryHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f3f3f5;
+  color: #3f3c37;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.dayEntryHint svg {
+  flex: none;
+}
+.dayEntryHint strong {
+  font-weight: 600;
+}
+.dayEntryHint[data-kind='planned'] {
+  background: #e7f3ea;
+  color: #256b3b;
+}
+.dayEntry .form textarea {
+  min-height: 60px;
+}
+.dayEntry .entry {
+  grid-template-columns: 1fr auto;
+}
+.dayEntry .entryBack {
+  justify-self: start;
+}
+.dialogTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dialogTitle h2 {
+  margin: 0;
+  font: 700 20px/1.25 var(--font-heading);
+}
+.dialogSprint {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+  color: #67635c;
+  text-align: right;
+}
+.dialogSprint strong {
+  color: #1a1b22;
+  font-size: 14px;
+  font-weight: 700;
 }
 .entry {
   display: grid;
@@ -563,47 +739,119 @@
 }
 .form {
   display: grid;
-  gap: 8px;
+  gap: 16px;
 }
 .form label,
 .field {
+  min-width: 0;
   display: grid;
-  gap: 5px;
+  gap: 6px;
+}
+.form label,
+.field,
+.entryOptions legend,
+.fieldLabel {
+  color: #3f3c37;
   font-size: 13px;
   font-weight: 600;
-}
-.fieldLabel {
-  color: #67635c;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 .form .check {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #1a1b22;
 }
 .formActions {
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
+  margin-top: 4px;
 }
-.dialog :is(input:not([type='checkbox']), select, textarea) {
+.dialog .formActions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #f4f1ec;
+  font: 600 13px var(--font-sans);
+}
+.dialog .formActions .primary {
+  background: #1a1b22;
+  color: #fff;
+  font-weight: 700;
+}
+.entryHistoryActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-end: auto;
+  color: #9b9388;
+}
+.dialog .formActions .dialogDelete {
+  margin-inline-end: auto;
+  padding: 0;
+  background: transparent;
+  color: #b42318;
+}
+.dialog .formActions .entryHistory {
+  padding: 0;
+  background: transparent;
+  color: #67635c;
+}
+.dialog :where(input:not([type='checkbox'], [type='radio']), select, textarea),
+.fixedDate {
   min-width: 0;
-  min-height: 38px;
-  border: 1px solid #a69d90;
-  border-radius: 8px;
-  padding: 5px 10px;
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #e6e2dc;
+  border-radius: 9px;
+  padding: 0 12px;
   background: #fff;
   color: #1a1b22;
-  font: inherit;
+  font: 400 14px var(--font-sans);
 }
-.dialog select[multiple] {
-  min-height: 80px;
+.dialog textarea {
+  min-height: 56px;
+  padding-block: 10px;
+  resize: vertical;
+}
+.dateControl {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.dateControl select {
+  appearance: none;
+  padding-right: 36px;
+}
+.dateControl > svg {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.dateControl input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+.fixedDate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .inlineEdit input {
   flex: 1;
+}
+@media (max-width: 480px) {
+  .dayEntryFields {
+    grid-template-columns: 1fr;
+  }
 }
 .workspace :is(button, a, input, select, textarea, [tabindex]):focus-visible,
 .dialog :is(button, input, select, textarea):focus-visible {
@@ -672,49 +920,6 @@
   outline-offset: 2px;
 }
 
-.holidayToolbar,
-.holidayToolbarActions,
-.holidayCardHeading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-}
-
-.holidayToolbar {
-  justify-content: space-between;
-}
-
-.holidayToolbar h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.holidayToolbarActions {
-  min-width: 0;
-  gap: 12px;
-}
-
-.holidayYear {
-  display: flex;
-  flex-wrap: wrap;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--color-surface);
-}
-
-.holidayYear button {
-  min-width: 36px;
-  min-height: 38px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  color: var(--color-ink);
-  font-size: 13px;
-}
-
-.holidayYear button[aria-pressed='true'],
 .holidayAction[data-primary='true'] {
   background: var(--color-ink);
   color: var(--color-surface);
@@ -751,23 +956,6 @@
   background: var(--color-surface);
 }
 
-.holidayCardHeading {
-  gap: 8px 14px;
-  padding: 16px 18px 11px;
-}
-
-.holidayCardHeading h2 {
-  margin: 0;
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.holidayCardHeading > span {
-  color: var(--color-muted);
-  font-size: 12px;
-}
-
 .holidayScroll {
   max-width: 100%;
   overflow-x: auto;
@@ -777,54 +965,23 @@
   outline-offset: -2px;
 }
 
-.holidayLocationsTable,
 .holidayGrid {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
 }
 
-.holidayLocationsTable {
-  min-width: 740px;
-  font-size: 13px;
-}
-
-.holidayLocationsTable thead,
 .holidayGrid thead {
   border-block: 1px solid var(--color-hairline-soft);
   background: #faf8f5;
 }
 
-.holidayLocationsTable thead th,
 .holidayGrid thead th:first-child {
   color: var(--color-muted);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.holidayLocationsTable th,
-.holidayLocationsTable td {
-  padding: 11px 9px;
-}
-
-.holidayLocationsTable thead th {
-  padding-block: 8px;
-  white-space: nowrap;
-}
-
-.holidayLocationsTable tr > :first-child {
-  width: 100px;
-  padding-left: 18px;
-}
-
-.holidayLocationsTable tr > :last-child {
-  padding-right: 18px;
-}
-
-.holidayLocationsTable tbody tr + tr {
-  border-top: 1px solid var(--color-hairline-subtle);
 }
 
 .holidayLocationCode {
@@ -837,24 +994,6 @@
   font-weight: 700;
   letter-spacing: 0.03em;
   white-space: nowrap;
-}
-
-.holidayLocationName {
-  font-weight: 500;
-}
-
-.holidayLocationSource,
-.holidayLocationOffset {
-  color: var(--color-secondary);
-}
-
-.holidayLocationSource,
-.holidayLocationRefresh {
-  font-size: 12px;
-}
-
-.holidayLocationRefresh {
-  color: var(--color-muted);
 }
 
 .holidayLegend {
@@ -875,14 +1014,14 @@
 
 .holidaySwatch {
   display: inline-block;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 .holidayManagement [data-kind='public'] {
-  background: #f6eedb;
+  background: #e3f2e7;
 }
 
 .holidayManagement [data-kind='company'] {
@@ -912,7 +1051,7 @@
 }
 
 .holidayMonthColumn {
-  width: 96px;
+  width: 92px;
 }
 
 .holidayGrid th,
@@ -926,18 +1065,27 @@
 }
 
 .holidayGrid thead th {
-  padding: 10px;
+  padding: 7px 10px;
 }
 
 .holidayGrid thead th:first-child,
 .holidayGrid tbody th {
   padding-inline: 14px;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  box-shadow: 1px 0 0 #efeae3;
+}
+
+.holidayGrid thead th:first-child {
+  z-index: 2;
+  background: #faf8f5;
 }
 
 .holidayGrid tbody th {
-  height: 56px;
-  padding-block: 10px;
-  font-size: 14px;
+  padding-block: 8px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -946,16 +1094,16 @@
 }
 
 .holidayGrid tbody tr:nth-child(3n + 4) {
-  border-top: 2px solid var(--color-hairline);
+  border-top-color: var(--color-hairline);
 }
 
 .holidayGrid td {
-  padding: 8px;
+  padding: 6px;
 }
 
 .holidayCell {
   display: grid;
-  gap: 5px;
+  gap: 4px;
 }
 
 .holidayChip {
@@ -999,13 +1147,13 @@
 .holidayDialog {
   position: fixed;
   inset: 0;
-  width: min(570px, calc(100vw - 32px));
+  width: min(460px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
-  padding: 20px;
+  padding: 22px 24px;
   overflow: auto;
   border: 0;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--color-surface);
   box-shadow: 0 16px 40px rgb(26 27 34 / 16%);
   color: var(--color-ink);
@@ -1017,8 +1165,7 @@
 
 .holidayDialog h2 {
   margin: 0;
-  font-size: 22px;
-  font-weight: 700;
+  font: 700 20px var(--font-heading);
 }
 
 .holidayDialog p {
@@ -1103,45 +1250,8 @@
   font-weight: 600;
 }
 
-.holidaySuppressionHeading {
-  padding: 16px 18px;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.holidaySuppressionHeading span {
-  margin-left: 4px;
-  color: var(--color-muted);
-  font-size: 12px;
-}
-
-.holidaySuppressions {
-  margin: 0;
-  padding: 0 18px 12px;
-  list-style: none;
-}
-
-.holidaySuppressions li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 0;
-  border-top: 1px solid var(--color-hairline-soft);
-  font-size: 13px;
-}
-
-.holidaySuppressions li > span span,
 .holidayEmpty {
   color: var(--color-muted);
-}
-
-.holidaySuppressions .holidayAction {
-  color: var(--color-orange-text);
-  font-weight: 600;
-}
-
-.holidayEmpty {
   margin: 0;
   padding: 12px 18px;
   font-size: 13px;

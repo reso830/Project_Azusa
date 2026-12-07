@@ -4,7 +4,8 @@ import type { ZodType } from 'zod';
 export class OrganizationError extends Error {
   constructor(
     readonly status: 400 | 404 | 409,
-    readonly code: 'VALIDATION_ERROR' | 'NOT_FOUND' | 'CONFLICT',
+    readonly code:
+      'VALIDATION_ERROR' | 'NOT_FOUND' | 'CONFLICT' | 'CONFIRMATION_REQUIRED',
     message: string,
     readonly details: readonly unknown[] = [],
   ) {

@@ -24,10 +24,11 @@ export const AppMetadataValueSchema = z.union([
     checkCount: count,
     checkedAt: timestamp,
   }),
+  z.object({ seededAt: timestamp, seededCount: count }),
 ]);
 export const BackupManifestSchema = z.object({
   backupId: z.string().min(1),
-  trigger: z.enum(['startup', 'manual']),
+  trigger: z.enum(['auto', 'startup', 'manual']),
   createdAt: timestamp,
   sourceDbDir: z.string().min(1),
   fileCount: count,
@@ -66,6 +67,10 @@ export const AppMetadataEntrySchema = z.discriminatedUnion('key', [
     key: z.literal('diagnostic.last_check'),
     value: AppMetadataValueSchema.options[1],
   }),
+  z.object({
+    key: z.literal('f020.capacity_review_seed'),
+    value: AppMetadataValueSchema.options[2],
+  }),
 ]);
 export const HealthResponseSchema = z
   .object({
@@ -88,9 +93,25 @@ export const HealthResponseSchema = z
       lastBackupId: z.string().nullable(),
       lastBackupAt: timestamp.nullable(),
       lastBackupTrigger: z
-        .enum(['startup', 'manual', 'skipped_cold_start', 'skipped_unverified'])
+        .enum([
+          'auto',
+          'startup',
+          'manual',
+          'skipped_cold_start',
+          'skipped_unverified',
+          'skipped_daily_exists',
+        ])
         .nullable(),
       backupCount: count,
+      startupBackupTrigger: z
+        .enum([
+          'auto',
+          'skipped_cold_start',
+          'skipped_unverified',
+          'skipped_daily_exists',
+        ])
+        .nullable()
+        .optional(),
       retentionLimit: z.literal(10),
     }),
     latestDiagnostic: diagnostic.nullable(),

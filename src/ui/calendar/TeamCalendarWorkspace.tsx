@@ -13,7 +13,7 @@ import {
 } from './CalendarGrid';
 import { CalendarKey } from './CalendarKey';
 import { CalendarTables } from './CalendarTables';
-import { CellEntryPopover } from './CellEntryPopover';
+import { DayEntryModal } from './DayEntryModal';
 import { MilestoneModal } from './MilestoneModal';
 import styles from './calendar.module.css';
 
@@ -251,7 +251,8 @@ export function TeamCalendarWorkspace() {
       )}
       {view?.readOnly && (
         <p className={styles.banner} role="status">
-          Viewing archived {view.team.name} · {view.pi.name} (read-only){' '}
+          Viewing archived {view.team.name} · {view.pi.name}
+          {view.archivedSprint && ` · ${view.iteration.name}`} (read-only){' '}
           <button
             onClick={() => {
               setDismissed(raw);
@@ -382,13 +383,19 @@ export function TeamCalendarWorkspace() {
             }
           />
           {!view.readOnly && activeEditor?.kind === 'cell' && editingMember && (
-            <CellEntryPopover
+            <DayEntryModal
               key={`${key}/${activeEditor.memberId}/${activeEditor.date}`}
-              view={view}
               member={editingMember}
-              date={activeEditor.date}
+              initialDate={activeEditor.date}
+              today={view.today}
+              teamName={view.team.name}
+              entryPoint="calendar"
+              absenceTypes={view.absenceTypes}
+              existingEntries={editingMember.dailyCells.find(
+                (cell) => cell.date === activeEditor.date,
+              )}
               mutate={mutate}
-              close={() => setEditor(undefined)}
+              onClose={() => setEditor(undefined)}
             />
           )}
           {!view.readOnly && activeEditor?.kind === 'milestone' && (

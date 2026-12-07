@@ -16,3 +16,10 @@ export function formatCalendarDate(isoDate: string, withWeekday = false) {
     new Date(`${isoDate}T00:00:00Z`),
   );
 }
+
+export function formatCalendarDateRange(start: string, end: string) {
+  return shortDate.formatRange(
+    new Date(`${start}T00:00:00Z`),
+    new Date(`${end}T00:00:00Z`),
+  );
+}

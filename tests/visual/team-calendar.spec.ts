@@ -5,7 +5,6 @@ import {
   calendarTest as test,
   populateCalendar,
 } from '../support/calendar-browser-fixture';
-import { createHolidayMonthPis } from '../support/holiday-management-fixture';
 import { bounds, overlaps } from '../support/visual-helpers';
 
 const tableHeadings = [
@@ -29,10 +28,7 @@ test('Geometry keeps calendar context, grids, Key and tables within the page', a
   request,
 }, info) => {
   test.setTimeout(180_000);
-  const holidayMonth = await createHolidayMonthPis(
-    request,
-    (await calendar.read()).team.trainId,
-  );
+  const holidayYear = getServerTodayIsoDate().slice(0, 4);
   const holiday = await populateCalendar(calendar);
   try {
     await page.clock.setFixedTime(new Date('2037-02-23T06:11:00.000Z'));
@@ -154,7 +150,7 @@ test('Geometry keeps calendar context, grids, Key and tables within the page', a
         if (width === 1440) {
           await page.getByRole('radio', { name: 'Dev hours' }).click();
           await expect(
-            grid.getByRole('columnheader', { name: 'Dev h' }),
+            grid.getByRole('columnheader', { name: 'Dev', exact: true }),
           ).toBeVisible();
           await page.screenshot({
             path: info.outputPath(
@@ -166,51 +162,18 @@ test('Geometry keeps calendar context, grids, Key and tables within the page', a
       }
 
       await page.getByRole('link', { name: /Manage holidays/ }).click();
-      await expect(page).toHaveURL(/\/calendar\/holidays/);
-      const train = page.getByRole('combobox', { name: 'Train' });
-      await expect(train).toHaveValue(holidayMonth.trainId);
-      await expect(
-        page.getByText(`2 in use across ${calendar.train}`),
-      ).toBeVisible();
-      await insideViewport(train, width);
-      const locations = page.getByRole('table', {
-        name: 'Read-only locations',
-      });
-      const annualGrid = page.getByRole('table', {
-        name: `${holidayMonth.year} holiday calendar`,
-      });
-      const month = annualGrid.getByRole('rowheader', {
-        name: new RegExp(`^${holidayMonth.month}`),
-      });
-      const currentPi = month.getByText(`${holidayMonth.current} · now`);
-      const otherPi = month.getByText(holidayMonth.other);
-      await expect(currentPi).toHaveCSS(
-        'background-color',
-        'rgb(252, 239, 226)',
+      await expect(page).toHaveURL(
+        '/settings/organization/locations-and-holidays',
       );
-      await expect(otherPi).toHaveCSS('background-color', 'rgb(243, 239, 233)');
-      for (const tag of [currentPi, otherPi]) {
-        const monthBox = await bounds(month);
-        const tagBox = await bounds(tag);
-        expect(tagBox.x + tagBox.width).toBeLessThanOrEqual(
-          monthBox.x + monthBox.width,
-        );
-        expect(tagBox.y).toBeGreaterThan(monthBox.y + 18);
-      }
-      await expect(
-        locations.getByText('Philippines', { exact: true }),
-      ).toBeVisible();
-      await expect(
-        locations.getByText('Singapore', { exact: true }),
-      ).toBeVisible();
-      await expect(locations.getByRole('button')).toHaveCount(0);
-      await expect(locations.getByRole('textbox')).toHaveCount(0);
+      const annualGrid = page.getByRole('table', {
+        name: `${holidayYear} holiday calendar`,
+      });
       await expect(annualGrid.getByRole('rowheader')).toHaveCount(12);
       await expect(
         annualGrid.getByRole('columnheader', { name: 'Philippines' }),
       ).toBeVisible();
       const locationsBox = await insideViewport(
-        page.getByRole('region', { name: 'Locations table' }),
+        page.getByRole('region', { name: 'Location registry' }),
         width,
       );
       const annualBox = await insideViewport(

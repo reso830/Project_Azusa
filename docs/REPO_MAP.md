@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.5.1 includes F001 foundations, F002 organization and cadence, F003 work categories and allocation, F004 capacity engine and planner, and F005 Team Calendar and availability. Start here, then read the current feature's task slice. F006–F019 entries identify future ownership.
+Azusa 0.6.0 includes F001–F005 and F020 Settings Consolidation & M0 Alignment. Start here, then read the current feature's task slice. The roadmap identifies future ownership.
 
 ## Entry points and boundaries
 
@@ -30,7 +30,7 @@ Request flow: `app adapter → application service → domain validation + persi
 
 | Path | Responsibility |
 | --- | --- |
-| [`src/app/organization/`](../src/app/organization/) and [`src/ui/organization/`](../src/ui/organization/) | Server health entry point and the client workspace with ARTs & PI Cadence, Teams & Members, and Locations tabs. |
+| [`src/app/organization/`](../src/app/organization/) and [`src/ui/organization/`](../src/ui/organization/) | Legacy redirect to Settings and reusable ART, Team, Member, cadence, and Location panels. |
 | [`src/app/api/organization/`](../src/app/api/organization/) | `http.ts` handles request validation and errors. Routes cover `trains`, `teams`, `members`, `pis`, and `locations` collections and records, `members/[id]/pending-move`, `pis/[id]/iterations`, `iterations/[id]`, `locations/[id]/holidays`, and `context`. |
 | [`src/domain/organization/`](../src/domain/organization/) | Zod schemas, roles, cadence and membership rules, holiday selection, and header context resolution. |
 | [`src/application/organization/`](../src/application/organization/) | `organization-service.ts` manages ARTs, Teams, and dated membership. `cadence-service.ts` manages PIs and Iterations. `calendar-reference-service.ts` manages Locations and calendar reference data. |
@@ -46,7 +46,7 @@ Request flow: `app adapter → application service → domain validation + persi
 | [`category-service.ts`](../src/application/categories/category-service.ts) | Transactional catalog lifecycle, defaults, Team/PI overrides, and drift summaries. |
 | [`categories.ts`](../src/persistence/schema/categories.ts) and [migration `0002`](../src/persistence/migrations/0002_work_categories_allocation.sql) | Category and override tables, constraints, indexes, and Drizzle migration metadata. |
 | [`src/app/api/categories/`](../src/app/api/categories/) | Local category CRUD, reorder, sample, defaults, and allocation routes. |
-| [`CategoriesAndAllocationPanel.tsx`](../src/ui/organization/CategoriesAndAllocationPanel.tsx) | Fourth Organization tab for catalog and allocation management. |
+| [`CategoriesAndAllocationPanel.tsx`](../src/ui/organization/CategoriesAndAllocationPanel.tsx) | ART catalog and defaults UI for Settings. Edit PI allocations in Capacity Planner. |
 | [F003 spec package](../specs/003-work-categories-allocation/) | Spec, plan, tasks, and API contract. Tests cover rules, migration and CLI recovery, services, HTTP, and the browser workflow. |
 
 ## F004 capacity engine and planner
@@ -64,13 +64,26 @@ Request flow: `app adapter → application service → domain validation + persi
 
 | Entry point | Responsibility |
 | --- | --- |
-| [Calendar domain](../src/domain/calendar/) and [capacity engine](../src/domain/capacity/engine.ts) | `schemas.ts` validates calendar inputs, `grid.ts` derives Sprint windows and the Key, and `holiday-overrides.ts` handles library identity. The shared engine calculates post-FTE event and overtime effects and daily development hours. |
+| [Calendar domain](../src/domain/calendar/) and [capacity engine](../src/domain/capacity/engine.ts) | `schemas.ts` validates calendar inputs, `grid.ts` derives Sprint windows and the Key, and `holiday-overrides.ts` handles library identity. The shared engine calculates post-FTE daily development hours with planned overtime and unscaled Sprint overhead. |
 | [Calendar application services](../src/application/calendar/) | `calendar-service.ts` assembles the Sprint read model and owns operational calendar writes. `holiday-management-service.ts` handles annual Location views, company holidays, overrides, suppressions, and refresh. |
 | [Calendar API](../src/app/api/calendar/) | Sprint reads and endpoints for absences, overtime, ceremonies, meetings, milestones, holidays, refresh, and suppression restore. |
-| [Calendar page](../src/app/calendar/page.tsx), [Holiday Management page](../src/app/calendar/holidays/page.tsx), and [calendar UI](../src/ui/calendar/) | Sprint selection, availability and development-hour grids, Key, event tables, editors, and provisional annual Holiday Management. |
+| [Calendar page](../src/app/calendar/page.tsx), [Holiday Management page](../src/app/calendar/holidays/page.tsx), and [calendar UI](../src/ui/calendar/) | Sprint selection, availability and development-hour grids, Key, event tables, shared Day Entry, and the legacy holiday redirect to Settings. |
 | [Calendar schema](../src/persistence/schema/calendar.ts) and [migration `0004`](../src/persistence/migrations/0004_team_calendar_availability.sql) | Calendar tables, holiday override links, legacy absence-hour compatibility, and Drizzle journal/snapshot. |
-| [Capacity service](../src/application/capacity/capacity-service.ts) and [breakdown popover](../src/ui/capacity/BreakdownPopover.tsx) | Load the same calendar inputs for `/capacity` and surface event deductions, overtime, and capacity warnings. |
+| [Capacity service](../src/application/capacity/capacity-service.ts) and [breakdown popover](../src/ui/capacity/BreakdownPopover.tsx) | Load the same calendar inputs for `/capacity` and surface informational events, planned overtime, and post-FTE capacity warnings. |
 | [F005 spec package](../specs/005-team-calendar-availability/) | Spec, plan, tasks, and contracts. Calendar unit, integration, visual, and end-to-end specs cover the calculation and operational workflows. |
+
+## F020 Settings and M0 alignment
+
+| Entry point | Responsibility |
+| --- | --- |
+| [Settings routes](../src/app/settings/) and [Settings UI](../src/ui/settings/) | Shared layout and six active sections for Organization, ART, Team, and App settings. |
+| [Profile and About](../src/ui/shell/) and [Kumiko icons](../src/ui/icons/) | Settings entry point, live About metadata via `/api/about`, and 47 local icons. |
+| [Settings ART picker](../src/ui/settings/SettingsArtPicker.tsx), [Settings detail styles](../src/ui/settings/settings-detail.module.css), and [Work categories styles](../src/ui/organization/work-categories.module.css) | Shared ART selector and v3.1 Settings presentation. |
+| [Placeholder screens](../src/ui/shell/PlaceholderScreen.tsx) and [Backup and data](../src/ui/settings/BackupAndDataSection.tsx) | Roadmap placeholders and the Settings home for database status. |
+| [Settings API](../src/app/api/settings/) and [Settings services](../src/application/settings/) | Team defaults and database recovery summaries for **Backup and data**. |
+| [Migration `0005`](../src/persistence/migrations/0005_settings_m0_alignment.sql) and [backup orchestration](../src/persistence/backup.ts) | Team defaults, PI snapshots, review flags, overtime kind, and daily/pre-migration automatic snapshots. |
+| [Migration `0006`](../src/persistence/migrations/0006_sprint_archive.sql) and [cadence service](../src/application/organization/cadence-service.ts) | Additive Sprint archive status, filtered active cadence, and reactivation. |
+| [F020 spec package](../specs/020-settings-m0-alignment/) | Current calculation, release, and verification contracts. |
 
 ## Common modification paths
 

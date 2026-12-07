@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { formatLocalDate } from '../../domain/calendar/iso-week';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import { useOrganizationContext } from './OrganizationContext';
@@ -39,7 +39,7 @@ function dateStatus(today: string, start: string, end: string): DateStatus {
   return 'Current';
 }
 
-function ContextPicker({
+export function ContextPicker({
   kind,
   name,
   selectedId,
@@ -47,6 +47,7 @@ function ContextPicker({
   open,
   onOpenChange,
   select,
+  className,
 }: {
   kind: PickerKind;
   name: string;
@@ -55,11 +56,12 @@ function ContextPicker({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   select: (id: string) => void;
+  className?: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const label = pickerLabels[kind];
-  const id = `azusa-context-${kind}`;
+  const id = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -109,7 +111,11 @@ function ContextPicker({
   return (
     <div
       ref={root}
-      className={styles.contextPicker}
+      className={
+        className
+          ? `${styles.contextPicker} ${className}`
+          : styles.contextPicker
+      }
       onKeyDown={keyboard}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))

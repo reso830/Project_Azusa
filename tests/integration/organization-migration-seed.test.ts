@@ -28,7 +28,7 @@ import { APP_VERSION } from '../../src/persistence/version';
 const today = '2026-11-23';
 const migrations = path.resolve('src/persistence/migrations');
 
-it('upgrades F001 and seeds the pinned 2027 calendar without changing metadata', async () => {
+it('upgrades F001 and seeds the pinned 2027 calendar and preserves the original metadata', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'azusa-f002-upgrade-'));
   const dbDir = path.join(root, 'db');
   const baseline = path.join(root, 'baseline');
@@ -72,12 +72,26 @@ it('upgrades F001 and seeds the pinned 2027 calendar without changing metadata',
       .from(schema.appMetadata)
       .orderBy(schema.appMetadata.key);
     await runMigrations({ db, dbDir, today });
+    const upgraded = await db
+      .select()
+      .from(schema.appMetadata)
+      .orderBy(schema.appMetadata.key);
     expect(
-      await db
-        .select()
-        .from(schema.appMetadata)
-        .orderBy(schema.appMetadata.key),
+      upgraded.filter(({ key }) => key !== 'f020.capacity_review_seed'),
     ).toEqual(original);
+    expect(
+      upgraded.filter(({ key }) => key === 'f020.capacity_review_seed'),
+    ).toEqual([
+      {
+        id: expect.any(String),
+        key: 'f020.capacity_review_seed',
+        value: { seededAt: expect.any(String), seededCount: 0 },
+        createdAt: expect.any(Date),
+        updatedAt: expect.any(Date),
+        createdBy: 'local:sm',
+        updatedBy: 'local:sm',
+      },
+    ]);
     const sites = await db.select().from(schema.locations);
     expect(sites.map((site) => site.code).sort()).toEqual([
       'AU-WA',

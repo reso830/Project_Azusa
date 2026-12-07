@@ -254,16 +254,112 @@
 }
 .velocityActions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
   align-items: center;
   font-size: 12px;
 }
-.velocityActions button {
-  color: #8a4505;
+.velocityHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.kpis .velocityOverridden {
+  border-color: #e3ad68;
+  background: #fcefe2;
+}
+.velocityEditor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.velocityEditor > input {
+  width: 76px;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid #1a1b22;
+  border-radius: 8px;
+  padding: 0 5px;
+  font: 700 18px var(--font-sans);
+  text-align: right;
+}
+.velocityEditor > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.velocityEditor .velocityActions {
+  margin-left: auto;
+}
+.velocityOverridden .kpiValue {
+  color: #8a490c;
+}
+.allocationEditor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 14px;
+  margin-top: 10px;
+  border: 1px solid #e6e2dc;
+  border-radius: 12px;
+  background: #fff;
+}
+.allocationField {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 7px;
+  min-height: 28px;
+  border: 1px solid #e07f24;
+  border-radius: 6px;
   font-weight: 600;
 }
-.chip,
+.allocationField input {
+  width: 48px;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  text-align: right;
+}
+.allocationPct {
+  min-height: 28px;
+  border: 0;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: #f3efe9;
+  cursor: pointer;
+}
+.allocationPct:hover:not(:disabled) {
+  background: #fcefe2;
+}
+.allocationEditor p {
+  margin: 0;
+}
+.allocationActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+.velocityActions button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #67635c;
+}
+.velocityActions button[type='submit'] {
+  background: #fcefe2;
+  color: #8a4505;
+}
+.velocityActions button:hover:not(:disabled) {
+  background: #f3efe9;
+}
 .overrideChip,
 .valid {
   border-radius: 6px;

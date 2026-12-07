@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { getAnnualHolidays } from '@/application/calendar/holiday-management-service';
 import { defaultLocations } from '@/domain/organization/default-locations';
-import { getHolidaySeedYears } from '@/domain/organization/holidays';
+import { KumikoIcon } from '@/ui/icons/KumikoIcon';
 import styles from './calendar.module.css';
 import holidayStyles from './holiday-management.module.css';
 
@@ -15,12 +15,11 @@ type AnnualHolidays = Omit<AnnualResult, 'locations'> & {
   locations: Location[];
 };
 type Holiday = AnnualHolidays['holidays'][number];
-type Pi = { id: string; name: string; startDate: string; endDate: string };
-type Train = { id: string; name: string; pis: readonly Pi[] };
 type EditorState = 'company' | Holiday;
+export type HolidayRefreshTarget = 'all' | { id: string; name: string };
 type LoadResult =
-  | { trainId: string; year: number; revision: number; data: AnnualHolidays }
-  | { trainId: string; year: number; revision: number; error: string };
+  | { year: number; revision: number; data: AnnualHolidays }
+  | { year: number; revision: number; error: string };
 
 const minimumYear = 2000;
 const maximumYear = 2100;
@@ -44,10 +43,10 @@ const seedOrder = new Map(
   defaultLocations.map(({ code }, index) => [code, index]),
 );
 const legend = [
-  ['public', 'Public holiday'],
-  ['company', 'Company holiday'],
-  ['estimated', 'Date not yet confirmed'],
-  ['weekend', 'Falls on a weekend'],
+  ['public', 'Public'],
+  ['company', 'Company'],
+  ['estimated', 'Not yet confirmed'],
+  ['weekend', 'Weekend'],
 ] as const;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -76,17 +75,6 @@ function write<T>(
   });
 }
 
-function utcOffset(timeZone: string, year: number) {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    timeZoneName: 'shortOffset',
-  });
-  const offset = formatter
-    .formatToParts(new Date(Date.UTC(year, 0, 1)))
-    .find((part) => part.type === 'timeZoneName')?.value;
-  return offset && offset !== 'GMT' ? offset.replace('GMT', 'UTC') : 'UTC+0';
-}
-
 function holidayKind(holiday: Holiday) {
   if (holiday.source === 'company') return 'company';
   if (holiday.source === 'manual' && !holiday.overridesLibraryKey)
@@ -94,104 +82,18 @@ function holidayKind(holiday: Holiday) {
   return 'public';
 }
 
-function LocationsOverview({
-  locations,
-  year,
-  trainName,
-}: {
-  locations: readonly Location[];
-  year: number;
-  trainName: string;
-}) {
-  return (
-    <section className={styles.holidayCard} aria-label="Locations">
-      <div className={styles.holidayCardHeading}>
-        <h2>Locations</h2>
-        <span>
-          {locations.length} in use across {trainName}
-        </span>
-      </div>
-      {locations.length > 0 ? (
-        <div
-          className={styles.holidayScroll}
-          role="region"
-          aria-label="Locations table"
-          tabIndex={0}
-        >
-          <table
-            className={styles.holidayLocationsTable}
-            aria-label="Read-only locations"
-          >
-            <thead>
-              <tr>
-                <th scope="col">Code</th>
-                <th scope="col">Location</th>
-                <th scope="col">Calendar source</th>
-                <th scope="col">Time zone</th>
-                <th scope="col">Members</th>
-                <th scope="col">Weekday holidays</th>
-                <th scope="col">Last refreshed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {locations.map((location) => (
-                <tr key={location.id}>
-                  <th scope="row">
-                    <span className={styles.holidayLocationCode}>
-                      {location.code}
-                    </span>
-                  </th>
-                  <td className={styles.holidayLocationName}>
-                    {location.name}
-                  </td>
-                  <td className={styles.holidayLocationSource}>
-                    {location.calendarSource}
-                  </td>
-                  <td
-                    className={styles.holidayLocationOffset}
-                    title={location.timeZone}
-                  >
-                    {utcOffset(location.timeZone, year)}
-                  </td>
-                  <td>{location.memberCount}</td>
-                  <td>
-                    <b>
-                      {location.weekdayHolidayCount} of {location.holidayCount}
-                    </b>
-                  </td>
-                  <td className={styles.holidayLocationRefresh}>
-                    {location.lastRefreshedAt
-                      ? displayDate.format(new Date(location.lastRefreshedAt))
-                      : 'Never'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className={styles.holidayEmpty}>
-          No locations in use by {trainName}.
-        </p>
-      )}
-    </section>
-  );
-}
-
 function AnnualGrid({
   data,
   locations,
-  pis,
-  today,
   disabled,
   edit,
+  restore,
 }: {
   data: AnnualHolidays;
   locations: readonly Location[];
-  pis: readonly Pi[];
-  today: string;
   disabled: boolean;
   edit: (holiday: Holiday) => void;
+  restore: (id: string) => void;
 }) {
   const heading = useId();
   const cells = new Map<string, Holiday[]>();
@@ -201,27 +103,15 @@ function AnnualGrid({
     if (bucket) bucket.push(holiday);
     else cells.set(key, [holiday]);
   }
+  const suppressed = new Map<string, AnnualHolidays['suppressions']>();
+  for (const suppression of data.suppressions) {
+    const key = `${suppression.originalDate.slice(5, 7)}:${suppression.locationId}`;
+    const bucket = suppressed.get(key);
+    if (bucket) bucket.push(suppression);
+    else suppressed.set(key, [suppression]);
+  }
   return (
-    <section className={styles.holidayCard} aria-labelledby={heading}>
-      <div className={styles.holidayCardHeading}>
-        <h2 id={heading}>{data.year} holiday calendar</h2>
-        <span>
-          All locations · {data.totalCount}{' '}
-          {data.totalCount === 1 ? 'holiday' : 'holidays'}
-        </span>
-        <ul className={styles.holidayLegend} aria-label="Holiday legend">
-          {legend.map(([kind, label]) => (
-            <li key={kind}>
-              <span
-                className={styles.holidaySwatch}
-                data-kind={kind}
-                aria-hidden="true"
-              />
-              {label}
-            </li>
-          ))}
-        </ul>
-      </div>
+    <>
       {locations.length > 0 ? (
         <div
           className={styles.holidayScroll}
@@ -231,8 +121,8 @@ function AnnualGrid({
         >
           <table
             className={styles.holidayGrid}
-            aria-labelledby={heading}
-            style={{ minWidth: Math.max(700, 96 + 160 * locations.length) }}
+            aria-label={`${data.year} holiday calendar`}
+            style={{ minWidth: 92 + 168 * locations.length }}
           >
             <colgroup>
               <col className={styles.holidayMonthColumn} />
@@ -246,6 +136,15 @@ function AnnualGrid({
                     <span className={styles.holidayLocationCode}>
                       {location.code}
                     </span>
+                    <span
+                      className={holidayStyles.weekdayCount}
+                      title={`${location.holidayCount} holidays total`}
+                    >
+                      {location.weekdayHolidayCount}{' '}
+                      {location.weekdayHolidayCount === 1
+                        ? 'weekday'
+                        : 'weekdays'}
+                    </span>
                   </th>
                 ))}
               </tr>
@@ -253,33 +152,9 @@ function AnnualGrid({
             <tbody>
               {months.map((month, index) => {
                 const monthKey = String(index + 1).padStart(2, '0');
-                const datePrefix = `${data.year}-${monthKey}`;
-                const overlappingPis = pis.filter(
-                  (pi) =>
-                    pi.startDate.slice(0, 7) <= datePrefix &&
-                    pi.endDate.slice(0, 7) >= datePrefix,
-                );
                 return (
                   <tr key={month}>
-                    <th scope="row">
-                      <div className={holidayStyles.month}>
-                        {month}
-                        {overlappingPis.map((pi) => {
-                          const current =
-                            pi.startDate <= today && today <= pi.endDate;
-                          return (
-                            <span
-                              className={holidayStyles.piTag}
-                              data-current={current}
-                              key={pi.id}
-                            >
-                              {pi.name}
-                              {current ? ' · now' : ''}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </th>
+                    <th scope="row">{month}</th>
                     {locations.map((location) => (
                       <td key={location.id}>
                         <div className={styles.holidayCell}>
@@ -291,6 +166,8 @@ function AnnualGrid({
                               );
                               const label = `${holiday.name}${holiday.confirmed ? '' : ' (est.)'}`;
                               const labelId = `${heading}-${holiday.id}`;
+                              const libraryDate =
+                                holiday.overridesLibraryKey?.slice(0, 10);
                               return (
                                 <button
                                   className={styles.holidayChip}
@@ -313,8 +190,25 @@ function AnnualGrid({
                                   <b id={`${labelId}-day`}>
                                     {Number(holiday.date.slice(8, 10))}
                                   </b>{' '}
-                                  <span id={`${labelId}-name`}>{label}</span>{' '}
-                                  <small id={`${labelId}-weekday`}>{day}</small>{' '}
+                                  <span id={`${labelId}-name`}>
+                                    {label}
+                                    {libraryDate &&
+                                      libraryDate !== holiday.date && (
+                                        <strong
+                                          className={holidayStyles.moved}
+                                          title="Moved from the library date"
+                                          aria-hidden="true"
+                                        >
+                                          moved
+                                        </strong>
+                                      )}
+                                  </span>{' '}
+                                  <small
+                                    id={`${labelId}-weekday`}
+                                    className={styles.srOnly}
+                                  >
+                                    {day}
+                                  </small>{' '}
                                   <span
                                     id={`${labelId}-location`}
                                     className={styles.srOnly}
@@ -324,6 +218,24 @@ function AnnualGrid({
                                 </button>
                               );
                             })}
+                          {suppressed
+                            .get(`${monthKey}:${location.id}`)
+                            ?.map(({ id, originalDate, originalName }) => (
+                              <button
+                                key={id}
+                                className={`${styles.holidayChip} ${holidayStyles.suppressed}`}
+                                type="button"
+                                aria-label={`Restore ${originalName} in ${location.code}`}
+                                disabled={disabled}
+                                onClick={() => restore(id)}
+                              >
+                                <b>{Number(originalDate.slice(8, 10))}</b>
+                                <span>
+                                  <s>{originalName}</s>
+                                  <small>Suppressed · Restore</small>
+                                </span>
+                              </button>
+                            ))}
                         </div>
                       </td>
                     ))}
@@ -334,12 +246,9 @@ function AnnualGrid({
           </table>
         </div>
       ) : (
-        <p className={styles.holidayEmpty}>
-          Assign a location to a Train member in Organization to manage its
-          holidays.
-        </p>
+        <p className={styles.holidayEmpty}>No active Locations to show.</p>
       )}
-    </section>
+    </>
   );
 }
 
@@ -369,6 +278,9 @@ function HolidayEditor({
   const removalTrigger = useRef<HTMLButtonElement>(null);
   const heading = useId();
   const existing = record === 'company' ? undefined : record;
+  const location = locations.find(({ id }) => id === existing?.locationId);
+  const libraryDate = existing?.overridesLibraryKey?.slice(0, 10);
+  const [date, setDate] = useState(existing?.date ?? `${year}-01-01`);
   const [removal, setRemoval] = useState<'revert' | 'remove'>();
 
   useEffect(() => {
@@ -452,22 +364,13 @@ function HolidayEditor({
       )}
       <form hidden={Boolean(removal)} onSubmit={submit}>
         <fieldset className={styles.holidayFields} disabled={busy}>
-          {existing ? (
+          {existing && (
             <p className={styles.holidayEditorLocation}>
-              {locations.find(({ id }) => id === existing.locationId)?.name}
+              {existing.source === 'company'
+                ? 'Company holiday'
+                : 'Public holiday'}
+              {location && ` · ${location.code}`}
             </p>
-          ) : (
-            <label>
-              Location
-              <select name="locationId" required>
-                <option value="">Choose a location</option>
-                {locations.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
           )}
           <label>
             Name
@@ -482,7 +385,8 @@ function HolidayEditor({
                 required
                 min="2000-01-01"
                 max="2100-12-31"
-                defaultValue={existing?.date ?? `${year}-01-01`}
+                value={date}
+                onChange={(event) => setDate(event.currentTarget.value)}
               />
             </label>
             <label>
@@ -493,6 +397,31 @@ function HolidayEditor({
               </select>
             </label>
           </div>
+          {!existing && (
+            <label>
+              Location
+              <select name="locationId" required>
+                <option value="">Choose a location</option>
+                {locations.map(({ id, name, code }) => (
+                  <option key={id} value={id}>
+                    {code} · {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {libraryDate && (
+            <div className={holidayStyles.libraryDate}>
+              <span>
+                Library date: {displayDate.format(new Date(libraryDate))}
+              </span>
+              {libraryDate !== date && (
+                <button type="button" onClick={() => setDate(libraryDate)}>
+                  Reset to library date
+                </button>
+              )}
+            </div>
+          )}
           <label className={styles.holidayCheckbox}>
             <input
               name="confirmed"
@@ -548,7 +477,7 @@ function HolidayEditor({
             type="submit"
             disabled={busy}
           >
-            Save holiday
+            {existing ? 'Save holiday' : 'Add holiday'}
           </button>
         </div>
       </form>
@@ -557,34 +486,34 @@ function HolidayEditor({
 }
 
 export function HolidayManagementView({
-  today,
-  defaultTrainId,
-  trains,
-  contextLoading,
-  contextUnavailable,
+  year,
+  onYearChange,
+  externalRevision = 0,
+  onMutated,
+  refreshTarget,
+  onRefreshTargetChange,
 }: {
-  today: string;
-  defaultTrainId?: string;
-  trains: readonly Train[];
-  contextLoading: boolean;
-  contextUnavailable: boolean;
+  year: number;
+  onYearChange: (year: number) => void;
+  externalRevision?: number;
+  onMutated?: () => void;
+  refreshTarget?: HolidayRefreshTarget;
+  onRefreshTargetChange: (target?: HolidayRefreshTarget) => void;
 }) {
-  const referenceYear = Number(today.slice(0, 4));
-  const [pickedTrainId, setPickedTrainId] = useState<string>();
-  const [year, setYear] = useState(referenceYear);
   const [result, setResult] = useState<LoadResult>();
-  const [revision, setRevision] = useState(0);
+  const [localRevision, setRevision] = useState(0);
+  const revision = localRevision + externalRevision;
   const [editor, setEditor] = useState<EditorState>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const pending = useRef(false);
-  const train =
-    trains.find(({ id }) => id === pickedTrainId) ??
-    trains.find(({ id }) => id === defaultTrainId);
-  const trainId = train?.id;
-  const matchedResult =
-    result?.year === year && result.trainId === trainId ? result : undefined;
+  const refreshDialog = useRef<HTMLDialogElement>(null);
+  const refreshHeading = useId();
+  useEffect(() => {
+    if (refreshTarget) refreshDialog.current?.showModal();
+  }, [refreshTarget]);
+  const matchedResult = result?.year === year ? result : undefined;
   const data =
     matchedResult && 'data' in matchedResult ? matchedResult.data : undefined;
   const loadError =
@@ -598,43 +527,31 @@ export function HolidayManagementView({
         (seedOrder.get(right.code) ?? seedOrder.size) ||
       left.code.localeCompare(right.code),
   );
-  const quickPicks = [
-    ...new Set([
-      ...getHolidaySeedYears(referenceYear),
-      ...locations.flatMap(({ seededYears }) => seededYears),
-      year,
-    ]),
-  ]
-    .filter((pick) => pick >= minimumYear && pick <= maximumYear)
-    .sort((a, b) => a - b);
-
   useEffect(() => {
-    if (!trainId) return;
     const abort = new AbortController();
-    async function load(trainId: string) {
-      const query = new URLSearchParams({ year: String(year), trainId });
+    async function load() {
+      const query = new URLSearchParams({ year: String(year) });
       try {
         const data = await request<AnnualHolidays>(`?${query}`, {
           signal: abort.signal,
           cache: 'no-store',
         });
-        if (!abort.signal.aborted) setResult({ trainId, year, revision, data });
+        if (!abort.signal.aborted) setResult({ year, revision, data });
       } catch (cause) {
         if (!abort.signal.aborted)
           setResult({
-            trainId,
             year,
             revision,
             error: (cause as Error).message,
           });
       }
     }
-    void load(trainId);
+    void load();
     return () => abort.abort();
-  }, [trainId, year, revision]);
+  }, [year, revision]);
 
   function pickYear(next: number) {
-    setYear(next);
+    onYearChange(next);
     setMessage('');
     setError('');
   }
@@ -654,6 +571,7 @@ export function HolidayManagementView({
     try {
       setMessage(await operation());
       setRevision((value) => value + 1);
+      onMutated?.();
       return true;
     } catch (cause) {
       setError((cause as Error).message);
@@ -718,216 +636,175 @@ export function HolidayManagementView({
     });
   }
 
-  function refresh() {
+  function refresh(target: HolidayRefreshTarget) {
     return mutate(async () => {
       const summary = await write<{
         refreshedLocationIds: string[];
         insertedLibraryCount: number;
         preservedOverrideCount: number;
         suppressedActiveCount: number;
-      }>('/refresh', 'POST', { year });
+      }>('/refresh', 'POST', {
+        year,
+        ...(target !== 'all' && { locationId: target.id }),
+      });
       return `${year} public calendars refreshed for ${summary.refreshedLocationIds.length} locations. ${summary.insertedLibraryCount} public holidays loaded, ${summary.preservedOverrideCount} overrides preserved, ${summary.suppressedActiveCount} suppressions retained.`;
     });
   }
 
   return (
     <div className={styles.holidayManagement}>
-      <div className={styles.holidayToolbar}>
-        <h1>Locations and holidays</h1>
-        <div className={styles.holidayToolbarActions}>
-          <label className={holidayStyles.trainSelector}>
-            <span>Train</span>
-            <select
-              value={trainId ?? ''}
-              disabled={!train || busy}
-              onChange={(event) => {
-                setPickedTrainId(event.currentTarget.value);
-                setMessage('');
-                setError('');
-              }}
-            >
-              {!train && (
-                <option value="">
-                  {contextLoading ? 'Loading…' : 'No ART available'}
-                </option>
-              )}
-              {trains.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <svg
-              aria-hidden="true"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </label>
-          <div className={styles.holidayYear} role="group" aria-label="Year">
+      <section className={styles.holidayCard} aria-label="Holidays">
+        <div className={holidayStyles.toolbar}>
+          <h2>Holidays</h2>
+          <div className={holidayStyles.year} role="group" aria-label="Year">
             <button
               type="button"
               aria-label="Previous year"
               disabled={year <= minimumYear || busy}
               onClick={() => pickYear(year - 1)}
             >
-              ‹
+              <KumikoIcon name="chevron" size={14} />
             </button>
-            {quickPicks.map((pick) => (
-              <button
-                type="button"
-                key={pick}
-                aria-pressed={year === pick}
-                disabled={busy}
-                onClick={() => pickYear(pick)}
-              >
-                {pick}
-              </button>
-            ))}
+            <span aria-live="polite">{year}</span>
             <button
               type="button"
               aria-label="Next year"
               disabled={year >= maximumYear || busy}
               onClick={() => pickYear(year + 1)}
             >
-              ›
+              <KumikoIcon name="chevron" size={14} />
             </button>
           </div>
-          <button
-            className={styles.holidayAction}
-            type="button"
-            disabled={!couldMutate || locations.length === 0}
-            onClick={refresh}
-          >
-            <svg
-              aria-hidden="true"
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
+          <ul className={styles.holidayLegend} aria-label="Holiday legend">
+            {legend.map(([kind, label]) => (
+              <li key={kind}>
+                <span
+                  className={styles.holidaySwatch}
+                  data-kind={kind}
+                  aria-hidden="true"
+                />
+                {label}
+              </li>
+            ))}
+          </ul>
+          <div className={holidayStyles.actions}>
+            <button
+              className={styles.holidayAction}
+              type="button"
+              aria-haspopup="dialog"
+              disabled={!couldMutate}
+              onClick={() => {
+                setError('');
+                onRefreshTargetChange('all');
+              }}
             >
-              <path d="M18.93 8 18.93 16 12 20 5.07 16 5.07 8 8.54 6" />
-              <path
-                d="M9.58 9.09 11.86 4.08 6.38 3.55Z"
-                fill="currentColor"
-                stroke="none"
-              />
-            </svg>
-            Refresh from public calendars
-          </button>
-          <button
-            className={styles.holidayAction}
-            data-primary="true"
-            type="button"
-            aria-haspopup="dialog"
-            disabled={!couldMutate || locations.length === 0}
-            onClick={() => open('company')}
-          >
-            + Company holiday
-          </button>
+              <KumikoIcon name="refresh" size={15} />
+              Refresh
+            </button>
+            <button
+              className={styles.holidayAction}
+              data-primary="true"
+              type="button"
+              aria-haspopup="dialog"
+              disabled={!couldMutate || locations.length === 0}
+              onClick={() => open('company')}
+            >
+              <KumikoIcon name="add" size={12} />
+              Company holiday
+            </button>
+          </div>
         </div>
-      </div>
-
-      {message && (
-        <p className={styles.holidayStatus} role="status">
-          {message}
-        </p>
-      )}
-      {!editor && error && (
-        <p className={styles.holidayError} role="alert">
-          {error}
-        </p>
-      )}
-      {loadError && (
-        <div className={styles.holidayError} role="alert">
-          <p>{loadError}</p>
-          <button
-            className={styles.holidayAction}
-            type="button"
-            onClick={() => {
-              setResult(undefined);
-              setRevision((value) => value + 1);
-            }}
-          >
-            Retry
-          </button>
-        </div>
-      )}
-      {contextUnavailable && !train && (
-        <p className={styles.holidayError} role="alert">
-          Could not load Trains.
-        </p>
-      )}
-      {!data && !loadError && (train || contextLoading) && (
-        <p className={styles.holidayEmpty} role="status">
-          Loading {year} holidays…
-        </p>
-      )}
-      {data && train && (
-        <>
-          <LocationsOverview
-            locations={locations}
-            year={data.year}
-            trainName={train.name}
-          />
+        {message && (
+          <p className={styles.holidayStatus} role="status">
+            {message}
+          </p>
+        )}
+        {!editor && !refreshTarget && error && (
+          <p className={styles.holidayError} role="alert">
+            {error}
+          </p>
+        )}
+        {loadError && (
+          <div className={styles.holidayError} role="alert">
+            <p>{loadError}</p>
+            <button
+              className={styles.holidayAction}
+              type="button"
+              onClick={() => {
+                setResult(undefined);
+                setRevision((value) => value + 1);
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+        {!data && !loadError && (
+          <p className={styles.holidayEmpty} role="status">
+            Loading {year} holidays…
+          </p>
+        )}
+        {data && (
           <AnnualGrid
             data={data}
             locations={locations}
-            pis={train.pis}
-            today={today}
             disabled={!couldMutate}
             edit={open}
+            restore={restore}
           />
-          <details className={styles.holidayCard}>
-            <summary className={styles.holidaySuppressionHeading}>
-              Suppressed public holidays{' '}
-              <span>({data.suppressions.length})</span>
-            </summary>
-            {data.suppressions.length > 0 ? (
-              <ul className={styles.holidaySuppressions}>
-                {data.suppressions.map(
-                  ({ id, locationId, originalDate, originalName }) => (
-                    <li key={id}>
-                      <span>
-                        <b>{originalName}</b>
-                        <span>
-                          {' '}
-                          ·{' '}
-                          {
-                            locations.find(
-                              (location) => location.id === locationId,
-                            )?.name
-                          }{' '}
-                          · {displayDate.format(new Date(originalDate))}
-                        </span>
-                      </span>
-                      <button
-                        className={styles.holidayAction}
-                        type="button"
-                        aria-label={`Restore ${originalName}`}
-                        disabled={!couldMutate}
-                        onClick={() => restore(id)}
-                      >
-                        Restore
-                      </button>
-                    </li>
-                  ),
-                )}
-              </ul>
-            ) : (
-              <p className={styles.holidayEmpty}>
-                No suppressed public holidays in {year}.
-              </p>
-            )}
-          </details>
-        </>
+        )}
+      </section>
+      {refreshTarget && (
+        <dialog
+          className={styles.holidayDialog}
+          ref={refreshDialog}
+          aria-labelledby={refreshHeading}
+          onCancel={(event) => {
+            if (busy) event.preventDefault();
+          }}
+          onClose={() => {
+            onRefreshTargetChange(undefined);
+            setError('');
+          }}
+        >
+          <h2 id={refreshHeading}>
+            {refreshTarget === 'all'
+              ? 'Refresh all holidays?'
+              : `Refresh ${refreshTarget.name} holidays?`}
+          </h2>
+          <p>
+            Azusa will update {year} public holidays for{' '}
+            {refreshTarget === 'all' ? 'every Location' : refreshTarget.name}.
+            Company holidays you added stay as they are.
+          </p>
+          {error && (
+            <p className={styles.holidayError} role="alert">
+              {error}
+            </p>
+          )}
+          <div className={styles.holidayDialogActions}>
+            <button
+              className={styles.holidayAction}
+              type="button"
+              disabled={busy}
+              onClick={() => refreshDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button
+              className={styles.holidayAction}
+              data-primary="true"
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                if (await refresh(refreshTarget))
+                  refreshDialog.current?.close();
+              }}
+            >
+              Refresh
+            </button>
+          </div>
+        </dialog>
       )}
       {editor && (
         <HolidayEditor

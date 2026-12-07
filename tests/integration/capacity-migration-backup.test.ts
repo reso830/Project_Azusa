@@ -147,8 +147,44 @@ it('upgrades all F003 rows and normalizes only stale workday settings', async ()
       expect(before[table]?.length, table).toBeGreaterThan(0);
 
     await runMigrations({ db, dbDir, today });
-    expect(await snapshotRows(client, legacyTables)).toEqual({
+    const backfilledAllocations = [
+      ['team', 'other-pi'],
+      ['other-team', 'pi'],
+      ['other-team', 'other-pi'],
+      ['tiny-team', 'pi'],
+      ['tiny-team', 'other-pi'],
+    ].map(([team_id, pi_id]) =>
+      expect.objectContaining({
+        team_id,
+        pi_id,
+        category_id: 'feature',
+        override_pct: 100,
+        created_by: 'system:migration',
+        updated_by: 'system:migration',
+      }),
+    );
+    const upgraded = await snapshotRows(client, legacyTables);
+    expect(upgraded).toEqual({
       ...before,
+      app_metadata: expect.arrayContaining([
+        ...before.app_metadata!,
+        expect.objectContaining({
+          key: 'f020.capacity_review_seed',
+          value: { seededAt: expect.any(String), seededCount: 0 },
+        }),
+      ]),
+      team_category_allocations: expect.arrayContaining([
+        ...before.team_category_allocations!,
+        ...backfilledAllocations,
+      ]),
+      categories: before.categories!.map((category) => ({
+        ...category,
+        color: category.id === 'training' ? '#00B0F0' : category.color,
+      })),
+      iterations: before.iterations!.map((iteration) => ({
+        ...iteration,
+        record_status: 'active',
+      })),
       holidays: before.holidays!.map((holiday) => ({
         ...holiday,
         overrides_library_key: null,
@@ -161,10 +197,15 @@ it('upgrades all F003 rows and normalizes only stale workday settings', async ()
             : team.id === 'tiny-team'
               ? 1
               : team.hours_per_day,
-        deduction_mode: 'fixed_days',
+        deduction_mode: 'fixed_hours',
+        planning_style: 'distributed',
+        daily_standup_minutes: 15,
+        velocity_rolling_window: 4,
         seed_normalized_velocity: null,
       })),
     });
+    expect(upgraded.app_metadata).toHaveLength(before.app_metadata!.length + 1);
+    expect(upgraded.team_category_allocations).toHaveLength(6);
     expect(await snapshotRows(client, capacityTables)).toEqual({
       overhead_deductions: [],
       team_pi_velocity_overrides: [],
