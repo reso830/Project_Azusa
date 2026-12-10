@@ -5,8 +5,13 @@ import {
   calendarDates as dates,
   calendarTest as test,
   requestJson,
+  warmCalendarMutationRoutes,
 } from '../support/calendar-browser-fixture';
 import { historicalCapacity as history } from '../support/capacity-browser-fixture';
+
+test.beforeAll(async ({ request }) => {
+  await warmCalendarMutationRoutes(request);
+});
 
 const settings = '/settings/team/planning-and-capacity';
 const entryDialog = (page: Page) =>
@@ -486,8 +491,14 @@ test('F020 Team defaults preserve existing allocations and Capacity saves or res
 test('F020 Settings shell, About, Backup and accessible profiles at three widths', async ({
   page,
   calendar,
+  request,
 }) => {
   test.setTimeout(150_000);
+  const backupPath = '/settings/app/backup-and-data';
+  // Warm the client navigation target after the earlier tests have finished.
+  const backupPage = await request.get(backupPath);
+  await expect(backupPage).toBeOK();
+
   const { team } = await calendar.read();
   await calendar.send('categories/sample', { trainId: team.trainId });
   await page.goto('/organization');
@@ -524,9 +535,9 @@ test('F020 Settings shell, About, Backup and accessible profiles at three widths
     );
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /Account menu/ }).click();
-    await expect(
-      page.getByRole('menuitem', { name: /Preferences/ }),
-    ).toBeDisabled();
+    const preferences = page.getByRole('menuitem', { name: 'Preferences' });
+    await expect(preferences).toHaveAttribute('href', '/preferences');
+    await expect(preferences).toBeEnabled();
     await page.getByRole('menuitem', { name: 'About', exact: true }).click();
     const about = page.getByRole('dialog', { name: 'About' });
     await expect(
@@ -534,7 +545,7 @@ test('F020 Settings shell, About, Backup and accessible profiles at three widths
     ).toBeVisible();
     await axe(page);
     await about.getByRole('link', { name: 'Backup and data' }).click();
-    await expect(page).toHaveURL('/settings/app/backup-and-data');
+    await expect(page).toHaveURL(backupPath);
     await expect(page.getByRole('region', { name: 'Database' })).toContainText(
       'Healthy',
     );

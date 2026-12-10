@@ -13,6 +13,7 @@ type StoredContext = {
   trainId?: string | null;
   teamId?: string | null;
   piId?: string | null;
+  explicit?: boolean;
 };
 
 function isActive(record: ContextRecord): boolean {
@@ -44,18 +45,29 @@ export function reconcileActiveContext<T extends ContextTrain>(
   tree: readonly T[],
   stored: StoredContext | null,
   today: string,
+  preferredTeamId?: string | null,
 ) {
   const eligibleTrains = tree.filter(
     (record) => isActive(record) && record.teams.some(isActive),
   );
-  const train =
+  const findTeamTrain = (teamId?: string | null) =>
     eligibleTrains.find((record) =>
-      record.teams.some((team) => team.id === stored?.teamId && isActive(team)),
-    ) ?? selectActive(eligibleTrains, stored?.trainId);
+      record.teams.some((team) => team.id === teamId && isActive(team)),
+    );
+  const storedTrain = findTeamTrain(stored?.teamId);
+  const preferredTrain =
+    stored?.explicit && storedTrain
+      ? undefined
+      : findTeamTrain(preferredTeamId);
+  const train =
+    preferredTrain ??
+    storedTrain ??
+    selectActive(eligibleTrains, stored?.trainId);
+  const teamId = preferredTrain ? preferredTeamId : stored?.teamId;
   const pis = train?.pis ?? [];
   return {
     train,
-    team: selectActive(train?.teams ?? [], stored?.teamId),
+    team: selectActive(train?.teams ?? [], teamId),
     pi:
       pis.find((pi) => pi.id === stored?.piId && isActive(pi)) ??
       pickCurrentPi(pis, today),

@@ -111,9 +111,9 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   await page.clock.setFixedTime(new Date('2027-01-01T02:00:00Z'));
   await page.goto('/');
   await profile(page).click();
-  await expect(
-    page.getByRole('menuitem', { name: /Preferences/ }),
-  ).toHaveAttribute('aria-disabled', 'true');
+  const preferences = page.getByRole('menuitem', { name: 'Preferences' });
+  await expect(preferences).toHaveAttribute('href', '/preferences');
+  await expect(preferences).not.toHaveAttribute('aria-disabled');
   await page.getByRole('menuitem', { name: 'Settings' }).click();
   await expect(page).toHaveURL(destinations.teams);
   await expect(

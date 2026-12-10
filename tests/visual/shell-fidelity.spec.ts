@@ -202,7 +202,7 @@ for (const width of [1440, 1024, 768]) {
     await page.getByRole('menuitem', { name: 'About' }).click();
     const about = page.getByRole('dialog', { name: 'About', exact: true });
     await expect(about.getByText('Build visual-check')).toBeVisible();
-    expect((await bounds(about)).width).toBe(480);
+    expect((await bounds(about)).width).toBe(548);
     const time = about.locator('time');
     expect(
       await time.evaluate((element) => element.scrollWidth),
@@ -304,7 +304,8 @@ for (const width of [1440, 1024, 768]) {
     await expect(today).toContainText('CW45.7');
     await expect(today).toContainText('No active PI · No active Sprint');
     await expect(today).toContainText('1930h');
-    await expect(today).toContainText('PHT');
+    const zone = today.getByText('PHT', { exact: true });
+    await expect(zone).toHaveCSS('font-size', '10.5px');
     await expect(header).toHaveCSS('position', 'sticky');
     await expect(header).toHaveCSS('top', '0px');
     for (const card of await page.locator('main > section').all()) {
@@ -406,8 +407,8 @@ for (const width of [1440, 1024, 768]) {
     await expect(account).toContainText('No ART or team configured');
     await expect(account).not.toContainText('local:sm');
     const preferences = account.getByRole('menuitem', { name: /Preferences/ });
-    await expect(preferences).toHaveAttribute('aria-disabled', 'true');
-    await expect(preferences).toContainText('Available in F021');
+    await expect(preferences).toHaveAttribute('href', '/preferences');
+    await expect(preferences).not.toHaveAttribute('aria-disabled');
     await expect(
       account.getByRole('menuitem', { name: 'Settings' }),
     ).toHaveAttribute('href', '/settings');
@@ -472,6 +473,8 @@ for (const width of [1440, 1024, 768]) {
     await profile.click();
     await profile.press('ArrowDown');
     const profileMenu = page.locator('#azusa-profile-menu');
+    await expect(preferences).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(
       profileMenu.getByRole('menuitem', { name: 'Settings' }),
     ).toBeFocused();

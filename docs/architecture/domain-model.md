@@ -2,7 +2,7 @@
 
 **Baseline:** Data Model v0.6 (2026-11-20), Roadmap v0.2, and Constitution Principle III. The source is `azusa-handoff/docs/azusa-data-model.md` inside the [v2 handoff](../handoffs/azusa-handoff-v2.zip), with its work-item and Sprint-planning decisions. This document carries that blueprint into the repository; it is not a finalized physical schema.
 
-**Implementation status** — F001 provides infrastructure metadata. F002 implements ART, Team, Member, dated Team assignments, PI, Iteration, Location, Holiday, Absence Type, and Absence persistence. Team Iteration schedules are derived. F003 implements ART-owned Categories and TeamCategoryAllocation overrides. These configuration screens live in `/organization`. F004 implements the Capacity Engine, Team-scoped OverheadDeduction (called OverheadReserve in v0.6), TeamPiVelocityOverride, and the planner at `/capacity`. F005 implements dated availability and events in `/calendar` and operational holiday management. M0 completion awaits F005 operator acceptance. F006–F019 capabilities remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
+**Implementation status** — F001–F005 implement the local foundation, organization and cadence, work allocation, capacity, and Team Calendar. F020 consolidates shared organization configuration in `/settings`. F021 adds personal `/preferences` for the local operator. F006–F019 capabilities remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
 
 ## Ownership and planning scope
 
@@ -29,6 +29,10 @@
 | Meeting               | Team/date/name/duration with whole-Team or named attendees. Attendance stays visible without reducing development capacity.                                                                                                                                                     |
 | Overtime | Stored in `planned_overtime`, unique by Member, date and kind. Edit by ID and preserve kind. Planned overtime contributes after the Sprint clamp. Actual overtime is a past-date record with zero capacity effect. |
 | Milestone             | Team/date/name and `scope=team`. Milestones have zero capacity effect and take precedence over ceremony tint. ART milestones belong to a later feature.                                                                    |
+
+## Local operator and preferences
+
+The local operator is selected explicitly from active Members. Personal profile edits reuse the Member’s display fields. Role, Location, FTE, and dated Team assignments remain organization data managed in Settings. Each Member can retain a preference row across unlinking and archival. A hard delete cascades to that Member’s preferences, and a missing or archived linked Member prompts selection again. [ADR 0006](decisions/0006-local-operator-preferences.md) describes launch, Team, and calendar rules.
 
 ## Capacity and work allocation
 

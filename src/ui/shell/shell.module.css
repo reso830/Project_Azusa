@@ -140,6 +140,9 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+.todayWithAdditionalClocks {
+  flex-shrink: 0;
+}
 .todayDate {
   display: flex;
   align-items: center;
@@ -153,14 +156,22 @@
 .clockLine {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 14px;
   min-height: 27px;
+}
+.clockEntry {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
 }
 .clock {
   font-family: var(--font-mono);
   font-size: 18px;
   font-weight: 600;
   color: var(--color-clock-orange);
+}
+.secondaryClock {
+  color: var(--color-ink);
 }
 .zone {
   font-size: 10.5px;
@@ -241,6 +252,7 @@
   align-items: center;
   gap: 10px;
   padding: 6px 10px 12px;
+  margin-bottom: 4px;
   border-bottom: 1px solid var(--color-hairline-soft);
 }
 .smallAvatar {
@@ -256,6 +268,10 @@
   font-size: 14px;
   font-weight: 600;
   display: block;
+}
+.profileIdentity > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .subtitle {
   display: block;
@@ -293,13 +309,13 @@
   border: 0;
   border-top: 1px solid #efeae3;
   width: 100%;
-  margin: 4px 0;
+  margin: 6px 0;
 }
 .aboutDialog {
-  width: min(480px, calc(100% - 32px));
+  width: min(548px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
-  padding: 24px;
+  padding: 28px;
   border: 0;
   border-radius: 18px;
   background: #fff;
@@ -310,22 +326,23 @@
   background: #1a1b2266;
 }
 .aboutDialog h2 {
-  margin: 0 0 10px;
+  margin: 0 0 20px;
   font: 700 20px var(--font-heading);
 }
 .aboutBody {
   display: grid;
   grid-template-columns: 148px minmax(0, 1fr);
-  gap: 8px;
+  gap: 22px;
   align-items: center;
   font-size: 13.5px;
 }
 .aboutDialog img {
   display: block;
-  margin: -12px -6px -12px -12px;
+  width: 100%;
+  height: auto;
 }
 .aboutDialog p {
-  margin: 6px 0;
+  margin: 8px 0;
 }
 .aboutVersion {
   font: 700 22px var(--font-heading);
@@ -340,8 +357,8 @@
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
-  gap: 4px 7px;
-  margin: 10px 0;
+  gap: 8px 12px;
+  margin: 16px 0 0;
 }
 .aboutMetadata dt {
   color: #67635c;
@@ -395,10 +412,13 @@
   color: #256b3b;
   font-size: 12px;
 }
-@media (max-width: 420px) {
+@media (max-width: 520px) {
+  .aboutDialog {
+    padding: 20px;
+  }
   .aboutBody {
     grid-template-columns: 1fr;
-    gap: 4px;
+    gap: 12px;
   }
   .aboutDialog img {
     margin: 0 auto;
@@ -409,6 +429,7 @@
 .aboutActions {
   display: flex;
   justify-content: flex-end;
+  margin-top: 20px;
 }
 .aboutActions button {
   padding: 0 15px;
@@ -480,6 +501,13 @@
   .hideToday {
     visibility: hidden;
     pointer-events: none;
+    flex-shrink: 1;
+  }
+  .clockLine {
+    gap: 8px;
+  }
+  .secondaryClock {
+    font-size: 16px;
   }
 }
 

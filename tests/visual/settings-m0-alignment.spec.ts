@@ -75,7 +75,7 @@ for (const width of [1440, 1024, 768]) {
       await expect(
         about.getByRole('button', { name: 'Copy database path' }),
       ).toBeVisible();
-      expect((await bounds(about)).width).toBe(480);
+      expect((await bounds(about)).width).toBe(548);
       await page.screenshot({ path: info.outputPath('about.png') });
     },
   );

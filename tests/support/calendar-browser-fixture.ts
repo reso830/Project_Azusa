@@ -17,13 +17,46 @@ export const calendarDates = {
 type CalendarView = Awaited<ReturnType<typeof getTeamSprintCalendar>>;
 export type AnnualHolidays = Awaited<ReturnType<typeof getAnnualHolidays>>;
 
+export async function warmCalendarMutationRoutes(request: APIRequestContext) {
+  const placeholderId = '00000000-0000-4000-8000-000000000000';
+  const resources = [
+    'absences',
+    'ceremonies',
+    'meetings',
+    'milestones',
+    'overtime',
+    'holidays',
+  ];
+  const paths = [
+    ...resources.flatMap((resource) => [
+      resource,
+      `${resource}/${placeholderId}`,
+    ]),
+    'holidays/refresh',
+    `holidays/suppressions/${placeholderId}`,
+  ];
+  // Compile the route modules without running any mutations or requiring fixtures.
+  const responses = await Promise.all(
+    paths.map((path) =>
+      request.fetch(`/api/calendar/${path}`, { method: 'OPTIONS' }),
+    ),
+  );
+  for (const [index, response] of responses.entries()) {
+    await expect(response, `Warm Calendar route ${paths[index]}`).toBeOK();
+  }
+}
+
 export async function requestJson<T = unknown>(
   request: APIRequestContext,
   path: string,
   data?: object,
   method = data ? 'POST' : 'GET',
 ): Promise<T> {
-  const response = await request.fetch(`/api/${path}`, { method, data });
+  const response = await request.fetch(`/api/${path}`, {
+    method,
+    data,
+    maxRetries: method === 'GET' ? 1 : 0,
+  });
   expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(
     true,
   );

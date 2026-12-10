@@ -1,6 +1,6 @@
 # Physical data dictionary
 
-F001–F005 and F020 / application 0.6.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
+F001–F005 and F020–F021 / application 0.7.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
 
 ## `app_metadata` and `auditColumns()`
 
@@ -20,7 +20,8 @@ Timestamps represent UTC instants and serialize as ISO strings (`Z`) in generate
 
 | Key                     | `value` payload                                                                                                           | Write semantics                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.6.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
+| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.7.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
+| `local_operator_member_id` | `memberId` (Member ID) | Written after explicit selection of an active Member and removed on unlink. The JSON value has no foreign key. The service detects missing or archived Members on read. |
 | `diagnostic.last_check` | `note` nonempty string up to 280 characters, `checkCount` nonnegative integer, `checkedAt` ISO datetime                   | Strict request trims note, defaults to `Manual diagnostic check`; blank/unknown fields rejected. First count 1; SQL-side increment on subsequent writes preserves ID/creation audit. |
 
 `AppMetadataEntrySchema` ties key to payload. `app_metadata` can contain only foundation metadata in a fresh cluster; the diagnostic row appears after a manual check. Health is a derived response, not an extra persisted table.
@@ -94,6 +95,19 @@ For a calendar window, the service loads holidays whose effective date or refere
 
 `TeamSprintCalendarView` is the API contract name for the read model returned by `getTeamSprintCalendar`. The shared capacity engine derives its date window, ISO week spans, Member-day availability and development hours, holiday loss, Sprint totals, post-FTE overhead reconciliation, and optional commitment comparisons. The calendar service adds source records, catalog data, and read-only context. The view has no backing table.
 
+## F021 member preferences
+
+[`member_preferences`](../../src/persistence/schema/preferences.ts) has the shared ID and audit columns. Migration [`0007_preferences.sql`](../../src/persistence/migrations/0007_preferences.sql) adds the table. Profile edits reuse `members.full_name`, `nickname`, `initials`, and `avatar_color`.
+
+| Column | Storage and constraints |
+| --- | --- |
+| `member_id` | Required unique Member reference. `ON DELETE CASCADE`. |
+| `home_time_zone` | Required nonblank text. The service initializes it from the detected IANA zone or `UTC`. |
+| `additional_time_zones` | Required JSONB array of at most two items. Defaults to `[]`. The service validates supported IANA zones and requires all clock zones to be distinct. |
+| `week_starts_on` | Required text restricted to `monday` or `sunday`. Defaults to `monday`. |
+| `startup_screen` | Required nonblank text. Defaults to `capacity`. Writes accept `capacity` and `calendar`. Existing unsupported values resolve to Capacity Planner. |
+| `default_team_id` | Nullable indexed Team reference with `ON DELETE SET NULL`. The service checks that both the selected Team and its ART are active and derives the ART from the Team. |
+
 ## Migration structures
 
 - `src/persistence/migrations/0000_foundation_init.sql`: initial table and constraints.
@@ -103,6 +117,7 @@ For a calendar window, the service loads holidays whose effective date or refere
 - `src/persistence/migrations/0004_team_calendar_availability.sql` and `meta/0004_snapshot.json`: F005 calendar tables and holiday override links, with existing absence rows and legacy `extra_hours` preserved.
 - `src/persistence/migrations/0005_settings_m0_alignment.sql` and `meta/0005_snapshot.json`: Team configuration, defaults and review tables, PI allocation backfill, Training colour update, and overtime kind. Upgrade review seeding records `f020.capacity_review_seed` in `app_metadata`.
 - `src/persistence/migrations/0006_sprint_archive.sql`: Adds Sprint archival status, defaulting existing rows to `active`.
+- `src/persistence/migrations/0007_preferences.sql`: Adds Member preferences. Existing clusters start unlinked.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.
