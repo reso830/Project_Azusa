@@ -91,7 +91,7 @@ Request flow: `app adapter → application service → domain validation + persi
 | --- | --- |
 | [Preferences routes](../src/app/preferences/) and [UI](../src/ui/preferences/) | `/preferences` opens Profile. The layout also serves Time and calendar, Start-up, and local operator linking and recovery. |
 | [HTTP routes](../src/app/api/preferences/) and [service](../src/application/preferences/preferences-service.ts) | Read or save Preferences, update Member identity, and link or unlink the local operator. |
-| [Domain rules](../src/domain/preferences/), [clock model](../src/domain/calendar/iso-week.ts), and [Team context resolution](../src/domain/organization/context.ts) | Validation, avatar contrast, mini-calendar, time-zone formatting, launch fallback, and Team selection precedence. |
+| [Domain rules](../src/domain/preferences/), [clock model](../src/domain/calendar/iso-week.ts), and [Team context resolution](../src/domain/organization/context.ts) | Validation, avatar contrast, UTC offset and clock formatting, launch fallback, and Team selection precedence. |
 | [Preferences provider](../src/ui/shell/PreferencesContext.tsx), [Organization provider](../src/ui/shell/OrganizationContext.tsx), and [startup redirect](../src/ui/shell/StartupRedirect.tsx) | Share the linked Member and saved preferences with the shell, serialize saves, and resolve launch and Team context. |
 | [Preferences schema](../src/persistence/schema/preferences.ts), [migration `0007`](../src/persistence/migrations/0007_preferences.sql), and [F021 spec package](../specs/021-preferences/) | One preference row per Member and the `app_metadata.local_operator_member_id` binding, with the API and verification contracts. |
 

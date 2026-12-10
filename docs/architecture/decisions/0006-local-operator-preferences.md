@@ -12,7 +12,7 @@ The local installation needs a stable owner for personal settings, independent o
 
 - **A1. Local operator.** Store the explicitly selected active Member’s ID under `app_metadata.local_operator_member_id`. Require selection again if the Member is archived or missing. Unlink clears only the binding and preserves Member data and preferences. A stale request cannot change another Member’s binding.
 - **A2. Launch.** Apply the saved screen only on the first visit when a tab opens at `/`. Offer Capacity Planner and Team Calendar. Unsupported stored values fall back to Capacity Planner and remain stored for future resolution.
-- **A3. Week start.** The saved Monday or Sunday setting drives the mini-calendar preview. ISO week numbers stay Monday-based. The Sprint timeline and native date controls keep their existing rules.
+- **A3. Week start.** The Monday or Sunday setting is saved for future calendar layouts and date pickers. The operator removed the mini-calendar preview during UAT. ISO week numbers stay Monday-based. The Sprint timeline and native date controls keep their existing rules.
 - **A4. Team.** Store the optional Team ID and derive its ART. Resolve valid explicit Team choice first, then an active default, then an automatic stored Team, then the existing first-active fallback. An archived Team or ART is ineligible.
 - **A5. Clocks.** Persist the detected IANA home zone on first link, with `UTC` as fallback. The saved zone drives the date, ISO week, primary clock, and automatic PI and Sprint selection. Each of the two optional additional clocks uses its own zone.
 

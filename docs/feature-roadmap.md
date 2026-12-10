@@ -5,7 +5,7 @@
 **Status:** Approved by the operator — 2026-11-21  
 **Supersedes:** Previous six-milestone / 21-feature proposal
 
-**Implementation update (2026-12-09)** — F020 and F021 are prerequisites for M1. The operator accepted F020 on 2026-12-07. F021 is implemented for 0.7.0 and awaits Phase 07 smoke testing and operator UAT.
+**Implementation update (2026-12-11)** — The operator accepted the F020 and F021 prerequisites for M1 on 2026-12-07 and 2026-12-11, respectively.
 
 ## Purpose
 
@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 21 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 6 / 21 features implemented and accepted (F001–F005 and F020). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, and F020 on 2026-12-07. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), and [F020](../specs/020-settings-m0-alignment/tasks.md) verification records. F006–F019 remain planned.
+**Progress:** 7 / 21 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006–F019 remain planned.
 
 ---
 
@@ -69,9 +69,9 @@ The roadmap contains **5 milestones and 21 features**. Feature checkboxes should
   - Dependencies: F001–F005. Complete before F006.
   - Brief: [020-settings-m0-alignment.md](features/020-settings-m0-alignment.md).
 
-- [ ] **F021 — Preferences**
+- [x] **F021 — Preferences**
   - Personal display, clock, calendar, and startup preferences for the local operator.
-  - Implemented for 0.7.0. Smoke testing and operator acceptance are tracked in the [F021 tasks](../specs/021-preferences/tasks.md).
+  - Accepted for 0.7.0 on 2026-12-11. See the [Phase 07 verification record](../specs/021-preferences/tasks.md#phase-07-verification).
   - Dependencies: F001, F002, F020. Complete before F006.
 
 - [ ] **F006 — Project & Feature Registry**

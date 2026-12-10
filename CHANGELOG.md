@@ -4,10 +4,12 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 
 ## [0.7.0] - 2026-12-09
 
+The operator accepted F021 on 2026-12-11. See the [Phase 07 verification record](specs/021-preferences/tasks.md#phase-07-verification).
+
 ### Added
 
 - Preferences in the profile menu, with explicit local Member linking, profile autosave, and unlink recovery that preserves each Member’s preferences.
-- A home time zone and up to two additional clocks in the Today widget, with a live preview and a Monday/Sunday mini-calendar. ISO week numbering stays Monday-based.
+- Searchable time-zone pickers for a home clock and up to two additional clocks, with a live preview and Today widget integration. The Monday/Sunday week-start preference autosaves for future calendar layouts. ISO week numbering stays Monday-based.
 - A per-tab launch preference for Capacity Planner or Team Calendar and an optional default Team. Explicit Team selections take precedence.
 - Migration `0007_preferences.sql` adds per-Member preferences. Existing Member records supply profile identity, and the local operator binding is chosen explicitly after upgrade.
 
