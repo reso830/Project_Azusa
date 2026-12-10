@@ -62,7 +62,7 @@ type TeamFilters = ListOptions & { trainId?: string };
 type MemberFilters = ListOptions & { teamId?: string; asOf?: string };
 type Assignment = typeof assignments.$inferSelect;
 
-const assignmentAt = (date: string) =>
+export const assignmentAt = (date: string) =>
   and(
     lte(assignments.startDate, date),
     or(isNull(assignments.endDate), gte(assignments.endDate, date)),

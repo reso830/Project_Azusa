@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.6.0 includes F001–F005 and F020 Settings Consolidation & M0 Alignment. Start here, then read the current feature's task slice. The roadmap identifies future ownership.
+Azusa 0.7.0 includes F001–F005, F020 Settings Consolidation & M0 Alignment, and F021 Preferences. Start here, then read the current feature's task slice. The roadmap identifies future ownership.
 
 ## Entry points and boundaries
 
@@ -84,6 +84,16 @@ Request flow: `app adapter → application service → domain validation + persi
 | [Migration `0005`](../src/persistence/migrations/0005_settings_m0_alignment.sql) and [backup orchestration](../src/persistence/backup.ts) | Team defaults, PI snapshots, review flags, overtime kind, and daily/pre-migration automatic snapshots. |
 | [Migration `0006`](../src/persistence/migrations/0006_sprint_archive.sql) and [cadence service](../src/application/organization/cadence-service.ts) | Additive Sprint archive status, filtered active cadence, and reactivation. |
 | [F020 spec package](../specs/020-settings-m0-alignment/) | Current calculation, release, and verification contracts. |
+
+## F021 Preferences
+
+| Entry point | Responsibility |
+| --- | --- |
+| [Preferences routes](../src/app/preferences/) and [UI](../src/ui/preferences/) | `/preferences` opens Profile. The layout also serves Time and calendar, Start-up, and local operator linking and recovery. |
+| [HTTP routes](../src/app/api/preferences/) and [service](../src/application/preferences/preferences-service.ts) | Read or save Preferences, update Member identity, and link or unlink the local operator. |
+| [Domain rules](../src/domain/preferences/), [clock model](../src/domain/calendar/iso-week.ts), and [Team context resolution](../src/domain/organization/context.ts) | Validation, avatar contrast, mini-calendar, time-zone formatting, launch fallback, and Team selection precedence. |
+| [Preferences provider](../src/ui/shell/PreferencesContext.tsx), [Organization provider](../src/ui/shell/OrganizationContext.tsx), and [startup redirect](../src/ui/shell/StartupRedirect.tsx) | Share the linked Member and saved preferences with the shell, serialize saves, and resolve launch and Team context. |
+| [Preferences schema](../src/persistence/schema/preferences.ts), [migration `0007`](../src/persistence/migrations/0007_preferences.sql), and [F021 spec package](../specs/021-preferences/) | One preference row per Member and the `app_metadata.local_operator_member_id` binding, with the API and verification contracts. |
 
 ## Common modification paths
 

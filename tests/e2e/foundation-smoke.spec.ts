@@ -190,13 +190,15 @@ test('keyboard-only shell navigation reaches all nine destinations', async ({
   await expect(account).toContainText('No ART or team configured');
   await expect(account).not.toContainText('local:sm');
   await page.keyboard.press('ArrowDown');
+  const preferences = account.getByRole('menuitem', { name: 'Preferences' });
+  await expect(preferences).toBeFocused();
+  await expect(preferences).toHaveAttribute('href', '/preferences');
+  await expect(preferences).not.toHaveAttribute('aria-disabled');
+  await page.keyboard.press('ArrowDown');
   const settings = account.getByRole('menuitem', { name: 'Settings' });
   await expect(settings).toBeFocused();
   await expect(settings).toHaveAttribute('href', '/settings');
   await visibleFocus(settings);
-  await expect(
-    account.getByRole('menuitem', { name: /Preferences/ }),
-  ).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('ArrowDown');
   await expect(account.getByRole('menuitem', { name: 'About' })).toBeFocused();
   await page.keyboard.press('Enter');

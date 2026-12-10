@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { formatProfileSubtitle } from '../../domain/organization/context';
+import {
+  formatProfileMenuSubtitle,
+  resolveAvatarInk,
+} from '../../domain/preferences/resolution';
 import { useOrganizationContext } from './OrganizationContext';
+import { usePreferencesContext } from './PreferencesContext';
 import { AboutDialog } from './AboutDialog';
 import styles from './shell.module.css';
 
@@ -20,6 +25,17 @@ export function ProfileMenu({
   const [about, setAbout] = useState(false);
   const pathname = usePathname();
   const { selected } = useOrganizationContext();
+  const { state, refresh } = usePreferencesContext();
+  const member = state?.activeMember;
+  const initials = member?.initials ?? 'SM';
+  const avatarStyle = member
+    ? {
+        backgroundColor: member.avatarColor,
+        color: resolveAvatarInk(member.avatarColor),
+      }
+    : undefined;
+  const inPreferences =
+    pathname === '/preferences' || pathname.startsWith('/preferences/');
 
   useEffect(() => {
     if (!open) return;
@@ -29,6 +45,10 @@ export function ProfileMenu({
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [open, onOpenChange]);
+
+  useEffect(() => {
+    if (open) void refresh();
+  }, [open, refresh]);
 
   function closeAbout() {
     setAbout(false);
@@ -81,13 +101,18 @@ export function ProfileMenu({
         <button
           ref={trigger}
           className={styles.avatar}
-          aria-label="Account menu for SM"
+          style={avatarStyle}
+          aria-label={
+            member
+              ? `${initials}, Account menu for ${member.fullName}`
+              : `Account menu for ${initials}`
+          }
           aria-haspopup="menu"
           aria-expanded={open}
           aria-controls={open ? 'azusa-profile-menu' : undefined}
           onClick={() => onOpenChange(!open)}
         >
-          SM
+          {initials}
         </button>
         {open && (
           <div
@@ -97,23 +122,35 @@ export function ProfileMenu({
             className={styles.profilePanel}
           >
             <div className={styles.profileIdentity}>
-              <span aria-hidden="true" className={styles.smallAvatar}>
-                SM
+              <span
+                aria-hidden="true"
+                className={styles.smallAvatar}
+                style={avatarStyle}
+              >
+                {initials}
               </span>
               <span>
-                <b>Scrum Master</b>
+                <b>{member?.fullName ?? 'Scrum Master'}</b>
                 <span className={styles.subtitle}>
-                  {formatProfileSubtitle(selected)}
+                  {member
+                    ? formatProfileMenuSubtitle(
+                        member.role,
+                        state?.teamDetails?.teamName,
+                      )
+                    : formatProfileSubtitle(selected)}
                 </span>
               </span>
             </div>
-            <span
+            <Link
+              href="/preferences"
+              prefetch={false}
               role="menuitem"
-              aria-disabled="true"
               className={styles.profileItem}
+              aria-current={inPreferences ? 'page' : undefined}
+              onClick={() => onOpenChange(false)}
             >
-              Preferences <small>Available in F021</small>
-            </span>
+              Preferences
+            </Link>
             <Link
               href="/settings"
               prefetch={false}

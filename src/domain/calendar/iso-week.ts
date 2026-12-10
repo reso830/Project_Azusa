@@ -1,6 +1,10 @@
 const aliases: Record<string, string> = {
   'Asia/Calcutta': 'Asia/Kolkata',
   'US/Central': 'America/Chicago',
+  'US/Eastern': 'America/New_York',
+  'Etc/UTC': 'UTC',
+  'Etc/GMT': 'UTC',
+  GMT: 'UTC',
 };
 const labels: Record<string, string> = {
   'Asia/Manila': 'PHT',
@@ -8,24 +12,71 @@ const labels: Record<string, string> = {
   'Asia/Tokyo': 'JST',
   'Asia/Singapore': 'SGT',
   UTC: 'UTC',
-  'Etc/UTC': 'UTC',
-  'Etc/GMT': 'UTC',
 };
-export function normalizeTimeZone(tz?: string | null): string {
-  if (!tz?.trim()) return 'UTC';
-  const zone = aliases[tz.trim()] ?? tz.trim();
+
+export function canonicalizeTimeZone(tz?: string | null): string | undefined {
+  if (!tz?.trim()) return undefined;
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-    return zone;
+    const resolved = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz.trim(),
+    }).resolvedOptions().timeZone;
+    return aliases[resolved] ?? resolved;
   } catch {
-    return 'UTC';
+    return undefined;
   }
 }
-function parts(date: Date, zone: string, options: Intl.DateTimeFormatOptions) {
+
+export function normalizeTimeZone(tz?: string | null): string {
+  return canonicalizeTimeZone(tz) ?? 'UTC';
+}
+
+const fallbackTimeZones = [
+  'America/Chicago',
+  'America/New_York',
+  'Asia/Kolkata',
+  'Asia/Manila',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Europe/Warsaw',
+];
+let supportedTimeZones: readonly string[] | undefined;
+
+export function getSupportedTimeZones(): readonly string[] {
+  if (!supportedTimeZones) {
+    const candidates =
+      Intl.supportedValuesOf?.('timeZone') ?? fallbackTimeZones;
+    const zones = candidates
+      .map(canonicalizeTimeZone)
+      .filter((zone) => zone !== undefined)
+      .filter((zone) => !/^(?:[+-]|Etc\/GMT[+-])/.test(zone));
+    supportedTimeZones = Object.freeze([...new Set([...zones, 'UTC'])].sort());
+  }
+  return supportedTimeZones;
+}
+
+export function resolveSupportedTimeZone(
+  value?: string | null,
+): string | undefined {
+  const zone = canonicalizeTimeZone(value);
+  return zone !== undefined && getSupportedTimeZones().includes(zone)
+    ? zone
+    : undefined;
+}
+
+export function isSupportedTimeZone(value?: string | null): boolean {
+  return resolveSupportedTimeZone(value) !== undefined;
+}
+
+function parts(
+  date: Date,
+  zone: string,
+  options: Intl.DateTimeFormatOptions,
+  locale = 'en-US',
+) {
   return Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: zone, ...options })
+    new Intl.DateTimeFormat(locale, { timeZone: zone, ...options })
       .formatToParts(date)
-      .map((p) => [p.type, p.value]),
+      .map((part) => [part.type, part.value]),
   );
 }
 export function formatLocalDate(date: Date, timeZone?: string): string {
@@ -96,6 +147,68 @@ export function getTodayWidgetModel(
     piSprintText: cadenceOverride,
     clockTime: clock.time,
     clockZone: clock.zone,
+  };
+}
+
+function namedTimeZoneAbbreviation(
+  date: Date,
+  zone: string,
+): string | undefined {
+  if (labels[zone]) return labels[zone];
+  const locale = zone.startsWith('Europe/') ? 'en-GB' : 'en-US';
+  const shortName = parts(
+    date,
+    zone,
+    { timeZoneName: 'short' },
+    locale,
+  ).timeZoneName;
+  return shortName && !/^(GMT|UTC)(?:[+−-]|$)/.test(shortName)
+    ? shortName
+    : undefined;
+}
+
+export function formatTimeZoneOption(timeZone: string, now: Date): string {
+  const zone = normalizeTimeZone(timeZone);
+  const name = namedTimeZoneAbbreviation(now, zone);
+  const longOffset = parts(now, zone, {
+    timeZoneName: 'longOffset',
+  }).timeZoneName;
+  const offset = (longOffset ?? 'GMT')
+    .replace(/^GMT$/, 'GMT+00:00')
+    .replace('GMT', 'UTC')
+    .replace('-', '−');
+  return name && name !== zone
+    ? `${zone} · ${name} · ${offset}`
+    : `${zone} · ${offset}`;
+}
+
+export function getMultiClockTodayModel(
+  date: Date,
+  homeTimeZone: string,
+  additionalTimeZones: readonly string[],
+  cadenceOverride?: string,
+) {
+  const { dateText, cwText, piSprintText, clockTime, clockZone } =
+    getTodayWidgetModel(date, homeTimeZone, cadenceOverride);
+  return {
+    dateText,
+    cwText,
+    piSprintText,
+    primaryClock: {
+      time: clockTime,
+      zone:
+        namedTimeZoneAbbreviation(date, normalizeTimeZone(homeTimeZone)) ??
+        clockZone,
+    },
+    additionalClocks: additionalTimeZones.slice(0, 2).map((timeZone) => {
+      const clock = formatViewerClock(date, timeZone);
+      return {
+        time: clock.time,
+        zone:
+          namedTimeZoneAbbreviation(date, normalizeTimeZone(timeZone)) ??
+          clock.zone,
+      };
+    }),
   };
 }
 

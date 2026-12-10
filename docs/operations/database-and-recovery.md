@@ -1,6 +1,6 @@
 # Database and recovery runbook
 
-F020 / 0.6.0. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
+F021 / 0.7.0. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
 
 ## Initialize and migrate
 
@@ -17,7 +17,9 @@ F020 / 0.6.0. Run commands from the repository root. Defaults are active `.azusa
 
 `0006_sprint_archive.sql` adds Sprint archival status with an `active` default for existing records. Archived Sprints retain their dates and related records.
 
-After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.6.0`) in `.azusa-last-healthy.json`.
+`0007_preferences.sql` adds `member_preferences`. Upgraded clusters retain Member identity and organization data. The first Preferences visit prompts the operator to choose a Member and records that choice in `app_metadata.local_operator_member_id`.
+
+After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.7.0`) in `.azusa-last-healthy.json`.
 
 For schema work, edit `src/persistence/schema/`, run `npx drizzle-kit generate --name <description>`, review the generated SQL plus journal/snapshot, and test fresh/upgrade paths before applying to valued data. Commit generation metadata with SQL; do not hand-edit migration timestamps or discard the baseline snapshot. The low-level runner does not arrange ownership or backups: use `db:migrate` for operational migration.
 
@@ -63,6 +65,8 @@ npm run db:restore -- --from latest --to .azusa/data/verify-restore
 These are alternative commands; do not repeat the second against an already populated target. `--from` accepts `latest`, a backup ID, or snapshot directory path. `latest` selects the newest completed entry by manifest time; choose an explicit known backup ID when needed. Without `--to`, the target is `.azusa/data/restored-<timestamp>` beside the configured active cluster.
 
 Restore verifies source version/manifest/SHA-256 list, copies into `.restore-tmp-<uuid>`, verifies staging, then opens staging to validate `foundation.init`, all metadata payloads, UUIDv4 IDs, and audit fields. It returns `ok`, `backupId`, `restoredTo`, `recordCount`, and `foundationRecordId`. Inspect those values and the intended records before promotion. The source backup and running active cluster stay unchanged. A sibling restore does not switch the running server to the restored directory.
+
+To verify Preferences, pick a snapshot taken after linking a Member and saving choices. Run `npm run db:restore -- --from <backup-id> --to .azusa/data/verify-f021` with a fresh sibling target. In a separate shell, start Azusa with `AZUSA_DB_DIR` set to the returned `restoredTo` path and `AZUSA_BACKUP_DIR` set to a separate verification backup directory. Use a free port if the active instance is running. Check `/api/health`, then check `/api/preferences` for the expected `activeMember.id` and saved preferences. Stop the verification instance when finished.
 
 ## Recoverable active replacement
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 const timestamp = z.iso.datetime({ offset: true });
 const uuid = z.uuid();
 const count = z.number().int().nonnegative();
+const localOperatorMetadata = z.object({ memberId: uuid });
 export const DiagnosticCheckRequestSchema = z
   .object({
     note: z
@@ -25,6 +26,7 @@ export const AppMetadataValueSchema = z.union([
     checkedAt: timestamp,
   }),
   z.object({ seededAt: timestamp, seededCount: count }),
+  localOperatorMetadata,
 ]);
 export const BackupManifestSchema = z.object({
   backupId: z.string().min(1),
@@ -70,6 +72,10 @@ export const AppMetadataEntrySchema = z.discriminatedUnion('key', [
   z.object({
     key: z.literal('f020.capacity_review_seed'),
     value: AppMetadataValueSchema.options[2],
+  }),
+  z.object({
+    key: z.literal('local_operator_member_id'),
+    value: localOperatorMetadata,
   }),
 ]);
 export const HealthResponseSchema = z

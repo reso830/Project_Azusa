@@ -13,7 +13,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { closeDbContext, getDbContext } from '@/persistence/client';
-import { runMigrations } from '@/persistence/migrate';
+import { readLatestMigrationTag, runMigrations } from '@/persistence/migrate';
 import { GET } from '@/app/api/health/route';
 import os from 'node:os';
 import path from 'node:path';
@@ -32,7 +32,7 @@ it('orders same-minute automatic backups and classifies legacy startups by local
   const healthyMarker = {
     verifiedAt: '2026-12-04T00:00:00.000Z',
     appVersion: '0.5.1',
-    latestMigrationTag: '0006_sprint_archive',
+    latestMigrationTag: await readLatestMigrationTag(),
   };
   try {
     await mkdir(dbDir);
@@ -185,7 +185,9 @@ it('upgrades 0004, resumes the review seed after SQL, and restores the checkpoin
       const marker = JSON.parse(
         await readFile(path.join(dbDir, '.azusa-last-healthy.json'), 'utf8'),
       );
-      expect(marker.latestMigrationTag).toBe('0006_sprint_archive');
+      expect(marker.latestMigrationTag).toBe(
+        await readLatestMigrationTag(migrationsFolder),
+      );
       const checkpoint = await client.query(
         'SELECT * FROM app_metadata ORDER BY key',
       );

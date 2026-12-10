@@ -140,6 +140,9 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+.todayWithAdditionalClocks {
+  flex-shrink: 0;
+}
 .todayDate {
   display: flex;
   align-items: center;
@@ -153,14 +156,22 @@
 .clockLine {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 14px;
   min-height: 27px;
+}
+.clockEntry {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
 }
 .clock {
   font-family: var(--font-mono);
   font-size: 18px;
   font-weight: 600;
   color: var(--color-clock-orange);
+}
+.secondaryClock {
+  color: var(--color-ink);
 }
 .zone {
   font-size: 10.5px;
@@ -241,6 +252,7 @@
   align-items: center;
   gap: 10px;
   padding: 6px 10px 12px;
+  margin-bottom: 4px;
   border-bottom: 1px solid var(--color-hairline-soft);
 }
 .smallAvatar {
@@ -256,6 +268,10 @@
   font-size: 14px;
   font-weight: 600;
   display: block;
+}
+.profileIdentity > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .subtitle {
   display: block;
@@ -293,7 +309,7 @@
   border: 0;
   border-top: 1px solid #efeae3;
   width: 100%;
-  margin: 4px 0;
+  margin: 6px 0;
 }
 .aboutDialog {
   width: min(480px, calc(100% - 32px));
@@ -480,6 +496,13 @@
   .hideToday {
     visibility: hidden;
     pointer-events: none;
+    flex-shrink: 1;
+  }
+  .clockLine {
+    gap: 8px;
+  }
+  .secondaryClock {
+    font-size: 16px;
   }
 }
 

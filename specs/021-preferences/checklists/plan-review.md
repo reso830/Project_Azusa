@@ -10,7 +10,7 @@ Check IDs follow the order of the boxes below, starting at `CHK001`.
 
 - [x] `CHK001` Every in-scope requirement (`FR-001`–`FR-010`, `AC01`–`AC15`) and all 5 clarified operator decisions (`A1`–`A5`, plus `[OP 2026-12-08]` unlink recovery) are mapped to concrete modules, endpoints, and tests in `plan.md` and `tasks.md`.
 - [x] `CHK002` Every non-goal in `spec.md` (auth, cloud sync, `Sign out`, profile switcher, themes, notifications, shortcuts, language, decimal places, confirmation toggles, placeholder launch screens, cross-app `<input type="date">` replacement, Team Calendar timeline changes, organizational membership edits, automatic clock population, scheduling/capacity side effects, non-F021 avatar ink changes) is explicitly excluded in `plan.md` → **Areas Explicitly Out of Scope**.
-- [x] `CHK003` All 5 intentional deviations from Prototype v3.1 (`D1`–`D5`, including `D3` unlink recovery and `D4` acceptance `2026-12-08`) are documented in both `spec.md` and `plan.md` with justification and acceptance dates.
+- [x] `CHK003` All 7 intentional deviations from Prototype v3.1 (`D1`–`D7`, including `D3` unlink recovery, `D6` green avatar contrast, and `D7` clock contrast) are documented in both `spec.md` and `plan.md` with justification and acceptance dates.
 
 ## 2. Architecture & Data-Flow Soundness
 

@@ -38,6 +38,9 @@ export function FloatingHeader() {
   const pathname = usePathname();
   const organization =
     pathname === '/settings' || pathname.startsWith('/settings/');
+  const preferences =
+    pathname === '/preferences' || pathname.startsWith('/preferences/');
+  const hideContext = organization || preferences;
   const calendar = pathname === '/calendar';
   return (
     <header className={styles.header}>
@@ -48,7 +51,7 @@ export function FloatingHeader() {
         open={overlay === 'navigation'}
         onOpenChange={navigation}
       />
-      {!organization && (
+      {!hideContext && (
         <>
           <HeaderContextSelector
             open={
@@ -67,7 +70,7 @@ export function FloatingHeader() {
         </>
       )}
       <div
-        className={`${styles.headerActions} ${organization ? styles.organizationActions : ''}`}
+        className={`${styles.headerActions} ${hideContext ? styles.organizationActions : ''}`}
       >
         <ExpandableSearch
           expanded={overlay === 'search'}

@@ -14,7 +14,7 @@ Key architectural elements:
 2. **Per-Person Persistence (`member_preferences` + `members`)**: Reuse `members` (`full_name`, `nickname`, `initials`, `avatar_color`) for Profile identity edits. Add `member_preferences` via additive migration `0007_preferences.sql` (`home_time_zone`, `additional_time_zones`, `week_starts_on`, `startup_screen`, `default_team_id` with `ON DELETE SET NULL`). Never duplicate `role`, `location_id`, `fte_factor`, or `member_team_assignments`.
 3. **Shared Shell Integration**: Introduce `PreferencesContextProvider` wrapping `OrganizationContextProvider` in `AppShell`:
    - `ProfileMenu` enables `Preferences` (`/preferences`, `#FCEFE2` active highlight) and displays the linked Member's live initials, avatar colour (WCAG contrasting ink), full name, and `Role · Team`.
-   - `TodayWidget` consumes `home_time_zone` (date, ISO `CW`, primary orange clock `#C2650E`) and up to 2 `additional_time_zones` (ink `#1A1B22`) via one authoritative domain formatter (`src/domain/calendar/iso-week.ts`).
+   - `TodayWidget` consumes `home_time_zone` (date, ISO `CW`, primary orange clock `#A65307`) and up to 2 `additional_time_zones` (ink `#1A1B22`) via one authoritative domain formatter (`src/domain/calendar/iso-week.ts`).
    - `OrganizationContext` marks explicit header Team picks (`explicit: true` in `localStorage`) while treating legacy/unflagged entries as automatic, waits for Preferences hydration before writing `localStorage`, consumes `homeTimeZone` for `today` PI/Sprint selection, and evaluates `1. explicit active localStorage Team → 2. active preferred default_team_id → 3. automatic active localStorage Team → 4. first active Team` (`A4`, `A5`).
    - Shell-level `StartupRedirect` records the per-tab launch flag on the shell's first mount regardless of route and redirects ONLY when that initial route is `/` and `status === 'active'` (`Capacity planner` default or `Team calendar`, `A2`) so deliberate in-app visits to `/` are never hijacked.
 4. **Autosave Modular Preferences UI (`/preferences/*`)**: Mirrors F020's `/settings` nested App Router pattern (`layout.tsx` + `PreferencesShell` with `#F2A65A` active left nav) across three routes: `/preferences/profile`, `/preferences/time-and-calendar`, and `/preferences/start-up` (with `/preferences` redirecting to `/preferences/profile`). Zero Save buttons; strict Zod validation before persistence; actionable inline errors on failure without displaying unsaved inputs as persisted.
@@ -36,13 +36,15 @@ Key architectural elements:
     - **D3** *(accepted `2026-12-08`, `A1`, `[OP 2026-12-08]`)*: Adds a minimal active-Member selection card (or empty state linking to `Settings › ARTs and teams`) when `local_operator_member_id` is unset or archived, plus a minimal `"Not you? Unlink"` confirmation action under **Preferences → Profile** (`DELETE /api/preferences/operator`) to recover from a wrong pick without archiving the Member.
     - **D4** *(accepted `2026-12-08`, Brief §4.1)*: Team details link reads `Settings › ARTs and teams` (`/settings/organization/arts-and-teams`) instead of prototype `"Settings › People"` (already flagged outdated in Handoff v3 known issues).
     - **D5** *(accepted `2026-12-08`, `A5`)*: Initializes `home_time_zone` from the browser/OS IANA time zone (fallback `UTC`) instead of hardcoded `Asia/Manila`.
+    - **D6** *(accepted `2026-12-08`)*: Use black initials on the `#2E8B57` avatar preset. Black gives 4.95:1 contrast and meets the 4.5:1 requirement. Prototype white gives 4.25:1.
+    - **D7** *(F001 operator decision, `2026-11-21`)*: Retain the existing primary-clock token `#A65307` in the header and Preferences preview for 4.83:1 contrast on the warm background.
 
 ---
 
 ## Constitution Check
 
 - [x] **I. Purpose & Scope** — Local-first, single-operator, no authentication, no cloud sync, no profile-switcher menu, no out-of-scope sections (themes, notifications, shortcuts, language, decimal places, confirmation toggles).
-- [x] **II. Spec-Driven / Prototype Fidelity** — `Visual-Fidelity Mode: Visual-fidelity` targeting Boards 9 & 9.1 at `1440px`; all 5 deviations (`D1`–`D5`) explicitly documented and operator-accepted.
+- [x] **II. Spec-Driven / Prototype Fidelity** — `Visual-Fidelity Mode: Visual-fidelity` targeting Boards 9 & 9.1 at `1440px`; all 7 deviations (`D1`–`D7`) explicitly documented and operator-accepted.
 - [x] **III. Domain & Historical Integrity** — No `PlanVersion`, `PICommitment`, `SprintCommitment`, or `Actuals` tables touched. Business rules (IANA timezone normalization/formatting, ISO CW Monday invariance, avatar contrast luminance, default Team precedence, startup route fallback) live in pure `src/domain/` modules consumed identically by previews, header widgets, and APIs.
 - [x] **IV. Architecture & Data Safety** — Zero new dependencies; explicit additive migration `0007_preferences.sql` with SQL `CHECK` constraints and FKs (`ON DELETE CASCADE` on `member_id`, `ON DELETE SET NULL` on `default_team_id`); strict Zod validation; `GET` endpoints strictly read-only; CLI backup/restore round-trip verified; recoverable inline error handling on autosave failure.
 - [x] **V. Deterministic Testing** — Pure domain unit tests (timezone/DST, ISO CW, mini-calendar, default Team precedence, startup fallback, luminance ink), real-PGlite integration & `0006 → 0007` upgrade/backup/restore tests, HTTP contract tests (including `400`/`404`/`503` and `Cache-Control: no-store`), Playwright E2E + visual + `@axe-core/playwright`.
@@ -192,7 +194,7 @@ flowchart TD
   - Modify `src/ui/shell/OrganizationContext.tsx` (mark explicit picks `explicit: true`, consume `preferredTeamId` and `homeTimeZone` from `PreferencesContext`, gate initial `localStorage` write)
   - Modify `src/ui/shell/FloatingHeader.tsx` (hide context selector & `TodayWidget` on `/preferences`)
   - Modify `src/ui/shell/ProfileMenu.tsx` (enable `Preferences` link, render live Member initials/avatarColor/ink/fullName/Role·Team, refetch on menu open)
-  - Modify `src/ui/shell/TodayWidget.tsx` (consume `homeTimeZone` + up to 2 `additionalTimeZones`, primary clock in orange `#C2650E`)
+  - Modify `src/ui/shell/TodayWidget.tsx` (consume `homeTimeZone` + up to 2 `additionalTimeZones`, primary clock in orange `#A65307`)
   - Modify `src/ui/shell/shell.module.css` (multi-clock TodayWidget & avatar contrast styling)
 - **Preferences Routes & UI**:
   - Add `src/app/preferences/layout.tsx`, `page.tsx`, `profile/page.tsx`, `time-and-calendar/page.tsx`, `start-up/page.tsx`

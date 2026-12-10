@@ -7,8 +7,13 @@ import {
   calendarTest as test,
   populateCalendar,
   requestJson,
+  warmCalendarMutationRoutes,
 } from '../support/calendar-browser-fixture';
 import { createHolidayMonthPis } from '../support/holiday-management-fixture';
+
+test.beforeAll(async ({ request }) => {
+  await warmCalendarMutationRoutes(request);
+});
 
 const sprintCalendar = (page: Page) =>
   page.getByRole('table', { name: 'Sprint calendar' });
@@ -26,6 +31,7 @@ const hoursView = (page: Page) =>
   page.getByRole('radio', { name: 'Dev hours' });
 
 async function inspectAxe(page: Page, state: string) {
+  await expect(page).toHaveTitle(/ · Azusa$/);
   const report = await new AxeBuilder({ page }).analyze();
   expect(
     report.violations.map(({ id, nodes }) => ({
@@ -839,6 +845,7 @@ test('Accessibility covers populated calendar, entry and milestone dialogs, and 
     for (const width of [1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/calendar?${calendar.query()}`);
+      await expect(page).toHaveTitle('Team calendar · Azusa');
       const milestoneDate = dateHeader(page, dates.planning);
       await expect(milestoneDate).toHaveCSS(
         'background-color',
@@ -888,6 +895,7 @@ test('Accessibility covers populated calendar, entry and milestone dialogs, and 
       await inspectAxe(page, `${width}px populated Milestones dialog`);
       await page.keyboard.press('Escape');
       await page.getByRole('link', { name: /Manage holidays/ }).click();
+      await expect(page).toHaveTitle('Settings · Azusa');
       await expect(
         page.getByRole('table', { name: /\d{4} holiday calendar/ }),
       ).toBeVisible();

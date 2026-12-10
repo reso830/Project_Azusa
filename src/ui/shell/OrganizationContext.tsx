@@ -13,6 +13,7 @@ import type { getOrganizationContextTree } from '../../application/organization/
 import { formatLocalDate } from '../../domain/calendar/iso-week';
 import { computeTeamIterationSchedule } from '../../domain/organization/cadence';
 import { reconcileActiveContext } from '../../domain/organization/context';
+import { usePreferencesContext } from './PreferencesContext';
 
 type Tree = Awaited<ReturnType<typeof getOrganizationContextTree>>['trains'];
 type Selection = {
@@ -20,6 +21,7 @@ type Selection = {
   teamId?: string;
   piId?: string;
   iterationId?: string;
+  explicit?: boolean;
 };
 const storageKey = 'azusa:active-context:v1';
 
@@ -34,6 +36,7 @@ function readSelection(): Selection {
         typeof stored?.iterationId === 'string'
           ? stored.iterationId
           : undefined,
+      explicit: stored?.explicit === true,
     };
   } catch {
     return {};
@@ -41,6 +44,8 @@ function readSelection(): Selection {
 }
 
 function useOrganizationState() {
+  const { state, settled: preferencesSettled } = usePreferencesContext();
+  const preferences = state?.preferences;
   const [trains, setTrains] = useState<Tree>([]);
   const [stored, setStored] = useState<Selection>({});
   const [loading, setLoading] = useState(true);
@@ -83,9 +88,14 @@ function useOrganizationState() {
 
   const today = formatLocalDate(
     new Date(),
-    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    preferences?.homeTimeZone ??
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
   ).replaceAll('/', '-');
-  const match = reconcileActiveContext(trains, stored, today);
+  const preferredTeamId =
+    preferences?.defaultTeamStatus === 'active'
+      ? preferences.defaultTeamId
+      : undefined;
+  const match = reconcileActiveContext(trains, stored, today, preferredTeamId);
   const team =
     match.train?.teams.find((team) => team.id === match.team?.id) ?? null;
   const pi = match.train?.pis.find((pi) => pi.id === match.pi?.id) ?? null;
@@ -123,8 +133,9 @@ function useOrganizationState() {
   const piId = selected.pi?.id;
   const savedPiId = stored.piId === piId ? piId : undefined;
   const savedIterationId = savedIteration?.id;
+  const explicit = stored.teamId === teamId && stored.explicit === true;
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !preferencesSettled) return;
     try {
       localStorage.setItem(
         storageKey,
@@ -133,10 +144,19 @@ function useOrganizationState() {
           teamId,
           piId: savedPiId,
           iterationId: savedIterationId,
+          explicit,
         }),
       );
     } catch {}
-  }, [loaded, trainId, teamId, savedPiId, savedIterationId]);
+  }, [
+    loaded,
+    preferencesSettled,
+    trainId,
+    teamId,
+    savedPiId,
+    savedIterationId,
+    explicit,
+  ]);
 
   function setTeamId(id: string) {
     const train = trains.find((train) =>
@@ -148,6 +168,7 @@ function useOrganizationState() {
       teamId: id,
       piId: train.id === trainId ? savedPiId : undefined,
       iterationId: train.id === trainId ? savedIterationId : undefined,
+      explicit: true,
     });
   }
 
@@ -158,6 +179,7 @@ function useOrganizationState() {
       teamId,
       piId: id,
       iterationId: id === piId ? savedIterationId : undefined,
+      explicit,
     });
   }
 
@@ -183,6 +205,7 @@ function useOrganizationState() {
         trainId: train.id,
         teamId,
         piId,
+        explicit: true,
         iterationId:
           iterationId ??
           (hasIteration(current.iterationId) ? current.iterationId : undefined),
@@ -200,7 +223,7 @@ function useOrganizationState() {
     setPiId,
     setSelection,
     refresh,
-    loading,
+    loading: loading || !preferencesSettled,
     unavailable,
   };
 }

@@ -26,7 +26,7 @@ npm run dev
    - Confirm **Team details** (`Role`, `Team · ART`, `Location`) are read-only with a working link to **Settings → ARTs and teams**.
 3. **Time and Calendar (US3)**:
    - Navigate to **Time and calendar**; verify `home_time_zone` initialized to your browser/OS IANA zone.
-   - Change Home Time Zone and add 2 Additional Clocks → verify `+ Add clock` disables at 2, verify live Today widget preview shows primary clock in orange (`#C2650E`) and additional clocks in ink (`#1A1B22`), then navigate to `/capacity` and verify the header `TodayWidget` matches.
+   - Change Home Time Zone and add 2 Additional Clocks → verify `+ Add clock` disables at 2, verify live Today widget preview shows primary clock in orange (`#A65307`) and additional clocks in ink (`#1A1B22`), then navigate to `/capacity` and verify the header `TodayWidget` matches.
    - Toggle **Week starts on** (`Monday` ↔ `Sunday`) → verify the live mini-calendar preview reorders columns immediately while ISO `CW` labels stay Monday-based; verify `/calendar` Sprint timeline is unchanged.
 4. **Start-Up & Default Team Precedence (US4)**:
    - Navigate to **Start-up**; verify **Open on launch** lists only `Capacity planner` (default) and `Team calendar`.

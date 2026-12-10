@@ -10,6 +10,7 @@ import type { TeamPiCapacityView } from '../../src/domain/capacity/types';
 import { getServerTodayIsoDate } from '../../src/domain/calendar/iso-week';
 import { SAMPLE_CATEGORY_CATALOG } from '../../src/domain/categories/sample-catalog';
 import { shiftWorkdays } from '../../src/domain/organization/cadence';
+import { requestJson } from '../support/calendar-browser-fixture';
 import {
   capacityBrowserIds as ids,
   prepareCapacityCatalog,
@@ -21,11 +22,10 @@ async function capacity(
   team = ids.team,
   pi = ids.pi,
 ): Promise<TeamPiCapacityView> {
-  const response = await request.get(
-    `/api/capacity?${new URLSearchParams({ teamId: team, piId: pi })}`,
+  return requestJson<TeamPiCapacityView>(
+    request,
+    `capacity?${new URLSearchParams({ teamId: team, piId: pi })}`,
   );
-  expect(response.ok(), await response.text()).toBe(true);
-  return response.json();
 }
 
 async function openCapacity(page: Page, team = ids.team, pi = ids.pi) {
