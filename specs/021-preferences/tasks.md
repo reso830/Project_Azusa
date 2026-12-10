@@ -309,3 +309,5 @@
 - **Startup test stability** — The development trace showed a full reload of `/` while Calendar first compiled. The E2E case now warms Calendar and Capacity and waits for the linked profile before interacting with the direct Capacity tab. The focused case passed with the existing timeouts.
 - **Quality gates** — Lint, formatting, typecheck, build, and Vitest (253/253) passed. The visual suite passed 30/30 on rerun after the Settings Iterations case passed in isolation. The full E2E rerun passed 24/24 after the focused startup check.
 - **Operator UAT** — Pending explicit sign-off. The F021 roadmap entry stays open.
+- **Operator feedback (2026-12-11)** — About uses a wider desktop dialog with more space between the title, details, and Close button. Preferences announces autosave beside each section heading and displays save errors next to the affected controls.
+- **Time and calendar feedback (2026-12-11)** — Home and Additional clocks use searchable, offset-first choices ordered east to west. The Monday/Sunday toggle continues to autosave. Removing the mini-calendar supersedes the preview portions of T018 and T029.

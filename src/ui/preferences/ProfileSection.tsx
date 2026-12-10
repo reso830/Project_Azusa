@@ -11,7 +11,7 @@ import {
   UpdateProfileSchema,
 } from '@/domain/preferences/schemas';
 import { usePreferencesContext } from '../shell/PreferencesContext';
-import { peopleSettingsHref } from './PreferencesShell';
+import { peopleSettingsHref, PreferenceHeading } from './PreferencesShell';
 import styles from './preferences.module.css';
 
 const fields = [
@@ -104,12 +104,9 @@ export function ProfileSection() {
 
   return (
     <>
-      <header className={styles.heading}>
-        <h2>Profile</h2>
-        <p>
-          How you appear across Azusa: on cards, boards and in the team strip.
-        </p>
-      </header>
+      <PreferenceHeading title="Profile" status={status}>
+        How you appear across Azusa: on cards, boards and in the team strip.
+      </PreferenceHeading>
       <div className={styles.cards}>
         <section aria-labelledby="profile-name">
           <h3 id="profile-name">Name</h3>
@@ -270,9 +267,6 @@ export function ProfileSection() {
           </div>
         </section>
       </div>
-      <p role="status" className={styles.status}>
-        {status}
-      </p>
       <dialog
         ref={dialog}
         className={styles.dialog}

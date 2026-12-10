@@ -107,19 +107,27 @@ for (const width of [1440, 1024, 768]) {
     await expect(
       page.getByRole('heading', { name: 'Time and calendar', level: 2 }),
     ).toHaveCSS('font-weight', '700');
-    await expect(
-      page.getByRole('combobox', { name: 'Select your time zone' }),
-    ).toHaveCSS('appearance', 'none');
+    const homeZone = page.getByRole('button', {
+      name: /^Select your time zone:/,
+    });
+    await expect(homeZone).toContainText('UTC+08:00 · Asia · Manila');
     const preview = page.getByRole('region', { name: 'Today widget preview' });
     await expect(preview.locator('time').first()).toHaveText('1239h');
     await expect(
       page.getByRole('table', { name: 'Mini-calendar preview' }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await audit(page);
     await page.screenshot({
       path: info.outputPath('time-and-calendar.png'),
       fullPage: true,
     });
+    await homeZone.click();
+    await expect(
+      page.getByRole('combobox', { name: 'Search time zones' }),
+    ).toBeFocused();
+    await audit(page);
+    await page.screenshot({ path: info.outputPath('time-zone-dropdown.png') });
+    await page.keyboard.press('Escape');
     await nav.getByRole('link', { name: 'Start-up' }).click();
     await expect(
       page.getByRole('heading', { name: 'Start-up', level: 2 }),

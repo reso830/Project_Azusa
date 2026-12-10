@@ -1,9 +1,5 @@
-import {
-  computeIsoCalendarWeek,
-  resolveSupportedTimeZone,
-} from '../calendar/iso-week';
+import { resolveSupportedTimeZone } from '../calendar/iso-week';
 import type { MemberRole } from '../organization/roles';
-import type { WEEK_STARTS_ON } from './schemas';
 
 export function resolveStartupHref(startupScreen?: string | null) {
   return startupScreen === 'calendar' ? '/calendar' : '/capacity';
@@ -56,57 +52,4 @@ export function formatProfileMenuSubtitle(
 
 export function normalizeDetectedTimeZone(tz?: string | null): string {
   return resolveSupportedTimeZone(tz) ?? 'UTC';
-}
-
-const weekdaysFromSunday = [
-  'Sun',
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-] as const;
-
-export function buildMiniCalendarMonth(
-  year: number,
-  month: number,
-  weekStartsOn: (typeof WEEK_STARTS_ON)[number],
-  todayIso: string,
-) {
-  const firstDay = new Date(Date.UTC(year, month - 1));
-  const weekStart = weekStartsOn === 'monday' ? 1 : 0;
-  const leadingDays = (firstDay.getUTCDay() - weekStart + 7) % 7;
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const weekCount = Math.ceil((leadingDays + daysInMonth) / 7);
-  const weekdays = [
-    ...weekdaysFromSunday.slice(weekStart),
-    ...weekdaysFromSunday.slice(0, weekStart),
-  ];
-  const weeks = Array.from({ length: weekCount }, (_, week) => {
-    const rowStart = 1 - leadingDays + week * 7;
-    // The Monday in each row determines its ISO CW, including Sunday-first rows.
-    const { isoWeek, isoYear } = computeIsoCalendarWeek(
-      year,
-      month,
-      rowStart + 1 - weekStart,
-    );
-    const days = Array.from({ length: 7 }, (_, column) => {
-      const day = new Date(Date.UTC(year, month - 1, rowStart + column));
-      const date = day.toISOString().slice(0, 10);
-      return {
-        date,
-        dayOfMonth: day.getUTCDate(),
-        isInMonth: day.getUTCMonth() === month - 1,
-        isToday: date === todayIso,
-      };
-    });
-    return {
-      isoWeek,
-      isoYear,
-      cwLabel: `CW${String(isoWeek).padStart(2, '0')}`,
-      days,
-    };
-  });
-  return { weekdays, weeks };
 }

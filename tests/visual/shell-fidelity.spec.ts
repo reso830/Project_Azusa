@@ -202,7 +202,7 @@ for (const width of [1440, 1024, 768]) {
     await page.getByRole('menuitem', { name: 'About' }).click();
     const about = page.getByRole('dialog', { name: 'About', exact: true });
     await expect(about.getByText('Build visual-check')).toBeVisible();
-    expect((await bounds(about)).width).toBe(480);
+    expect((await bounds(about)).width).toBe(548);
     const time = about.locator('time');
     expect(
       await time.evaluate((element) => element.scrollWidth),

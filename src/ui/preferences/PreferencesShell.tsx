@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatProfileMenuSubtitle } from '@/domain/preferences/resolution';
+import { KumikoIcon } from '../icons/KumikoIcon';
 import { usePreferencesContext } from '../shell/PreferencesContext';
 import { PreferencesSelect } from './PreferencesSelect';
 import styles from './preferences.module.css';
@@ -19,42 +20,69 @@ export const peopleSettingsHref = '/settings/organization/arts-and-teams';
 export function usePreferenceAutosave() {
   const { savePreferences } = usePreferencesContext();
   const [status, setStatus] = useState('');
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const pending = useRef(0);
 
   async function save(patch: Parameters<typeof savePreferences>[0]) {
+    const field = Object.keys(patch)[0]!;
     pending.current += 1;
     setStatus('Saving…');
-    setError('');
+    setErrors((current) => ({ ...current, [field]: '' }));
     const result = await savePreferences(patch);
     pending.current -= 1;
     if (!pending.current) setStatus(result.ok ? 'Saved' : '');
-    if (!result.ok) setError(result.error.message);
+    setErrors((current) => ({
+      ...current,
+      [field]: result.ok ? '' : result.error.message,
+    }));
     return result.ok;
   }
 
-  return { save, status, error };
+  return { save, status, errors };
 }
 
-export function SaveFeedback({
+function SavedBadge() {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return visible ? (
+    <span className={styles.saved}>
+      <KumikoIcon name="check" size={14} /> Saved
+    </span>
+  ) : null;
+}
+
+export function PreferenceHeading({
+  title,
   status,
-  error,
+  children,
 }: {
+  title: string;
   status: string;
-  error: string;
+  children: ReactNode;
 }) {
   return (
-    <>
-      <p role="status" className={styles.status}>
-        {status}
-      </p>
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
-    </>
+    <header className={styles.heading}>
+      <div className={styles.headingRow}>
+        <h2>{title}</h2>
+        <span role="status" className={styles.saveStatus} aria-atomic="true">
+          {status === 'Saved' ? <SavedBadge /> : status}
+        </span>
+      </div>
+      <p>{children}</p>
+    </header>
   );
+}
+
+export function SaveError({ message }: { message?: string }) {
+  return message ? (
+    <p role="alert" className={styles.error}>
+      {message}
+    </p>
+  ) : null;
 }
 
 function OperatorSelection() {

@@ -7,7 +7,7 @@
 
 ## Summary
 
-Deliver Azusa's local-first, per-person **Preferences** experience (`/preferences`) keyed to the active local operator's existing `members` record, activate `Preferences` in the header `ProfileMenu`, drive the header `TodayWidget` from the operator's persisted Home Time Zone and up to two Additional Clocks, persist `week_starts_on` with a live mini-calendar preview, and apply Start-up screen and Default Team preferences — with **zero new npm dependencies**.
+Deliver Azusa's local-first, per-person **Preferences** experience (`/preferences`) keyed to the active local operator's existing `members` record, activate `Preferences` in the header `ProfileMenu`, drive the header `TodayWidget` from the operator's persisted Home Time Zone and up to two Additional Clocks, persist `week_starts_on` for future calendar layouts and date pickers, and apply Start-up screen and Default Team preferences — with **zero new npm dependencies**.
 
 Key architectural elements:
 1. **Explicit Local Operator Binding (`A1`)**: Persist `local_operator_member_id` in existing `app_metadata`. Never auto-bind silently. When unset or pointing to a missing/archived Member, `/preferences` presents a minimal active-Member selection card (or an empty state linking to `/settings/organization/arts-and-teams` when zero active Members exist).
@@ -32,22 +32,23 @@ Key architectural elements:
 - **Visual-Fidelity Mode**: **`Visual-fidelity`** (guaranteed at `1440px`; `1024px` and `768px` adapt cleanly under Principle VII)
   - **Planned Deviations from Prototype v3.1**:
     - **D1** *(accepted `2026-12-08`, `A2`)*: **Open on launch** offers only implemented screens (`Capacity planner` [default], `Team calendar`) rather than prototype's `Sprint board` until F014 ships.
-    - **D2** *(accepted `2026-12-08`, `A3`)*: Adds an inline live mini-calendar preview under **Week starts on** (`Monday | Sunday`) with Monday-based ISO `CW` labels, and defers cross-application replacement of native `<input type="date">` inputs.
+    - **D2** *(updated by the operator on `2026-12-11`, `A3`)*: Persists the Monday/Sunday toggle and defers calendar and date-picker integration. The preview was removed to match Board 9.
     - **D3** *(accepted `2026-12-08`, `A1`, `[OP 2026-12-08]`)*: Adds a minimal active-Member selection card (or empty state linking to `Settings › ARTs and teams`) when `local_operator_member_id` is unset or archived, plus a minimal `"Not you? Unlink"` confirmation action under **Preferences → Profile** (`DELETE /api/preferences/operator`) to recover from a wrong pick without archiving the Member.
     - **D4** *(accepted `2026-12-08`, Brief §4.1)*: Team details link reads `Settings › ARTs and teams` (`/settings/organization/arts-and-teams`) instead of prototype `"Settings › People"` (already flagged outdated in Handoff v3 known issues).
     - **D5** *(accepted `2026-12-08`, `A5`)*: Initializes `home_time_zone` from the browser/OS IANA time zone (fallback `UTC`) instead of hardcoded `Asia/Manila`.
     - **D6** *(accepted `2026-12-08`)*: Use black initials on the `#2E8B57` avatar preset. Black gives 4.95:1 contrast and meets the 4.5:1 requirement. Prototype white gives 4.25:1.
     - **D7** *(F001 operator decision, `2026-11-21`)*: Retain the existing primary-clock token `#A65307` in the header and Preferences preview for 4.83:1 contrast on the warm background.
+    - **D8** *(requested by the operator on `2026-12-11`)*: Home and Additional clock pickers show offset-first choices east to west and search by place or offset.
 
 ---
 
 ## Constitution Check
 
 - [x] **I. Purpose & Scope** — Local-first, single-operator, no authentication, no cloud sync, no profile-switcher menu, no out-of-scope sections (themes, notifications, shortcuts, language, decimal places, confirmation toggles).
-- [x] **II. Spec-Driven / Prototype Fidelity** — `Visual-Fidelity Mode: Visual-fidelity` targeting Boards 9 & 9.1 at `1440px`; all 7 deviations (`D1`–`D7`) explicitly documented and operator-accepted.
+- [x] **II. Spec-Driven / Prototype Fidelity** — `Visual-Fidelity Mode: Visual-fidelity` targets Boards 9 & 9.1 at `1440px`. Decisions D1–D8 record the approved design changes.
 - [x] **III. Domain & Historical Integrity** — No `PlanVersion`, `PICommitment`, `SprintCommitment`, or `Actuals` tables touched. Business rules (IANA timezone normalization/formatting, ISO CW Monday invariance, avatar contrast luminance, default Team precedence, startup route fallback) live in pure `src/domain/` modules consumed identically by previews, header widgets, and APIs.
 - [x] **IV. Architecture & Data Safety** — Zero new dependencies; explicit additive migration `0007_preferences.sql` with SQL `CHECK` constraints and FKs (`ON DELETE CASCADE` on `member_id`, `ON DELETE SET NULL` on `default_team_id`); strict Zod validation; `GET` endpoints strictly read-only; CLI backup/restore round-trip verified; recoverable inline error handling on autosave failure.
-- [x] **V. Deterministic Testing** — Pure domain unit tests (timezone/DST, ISO CW, mini-calendar, default Team precedence, startup fallback, luminance ink), real-PGlite integration & `0006 → 0007` upgrade/backup/restore tests, HTTP contract tests (including `400`/`404`/`503` and `Cache-Control: no-store`), Playwright E2E + visual + `@axe-core/playwright`.
+- [x] **V. Deterministic Testing** — Pure domain unit tests (timezone/DST, ISO CW, default Team precedence, startup fallback, luminance ink), real-PGlite integration & `0006 → 0007` upgrade/backup/restore tests, HTTP contract tests (including `400`/`404`/`503` and `Cache-Control: no-store`), Playwright E2E + visual + `@axe-core/playwright`.
 - [x] **VI. Documentation** — Updates `README.md`, `docs/REPO_MAP.md`, `docs/architecture/{overview,domain-model,data-dictionary}.md`, `docs/architecture/decisions/0006-local-operator-preferences.md`, `docs/operations/database-and-recovery.md`, and `CHANGELOG.md`.
 - [x] **VII. UX & Accessibility** — Kumiko warm-light tokens, `role="radiogroup"` colour swatches and week-start switch, keyboard-operable pickers/menus, WCAG contrasting avatar ink, `:focus-visible` `2px solid #E07F24`, actionable error states, zero `@axe-core/playwright` violations across `1440px`/`1024px`/`768px`.
 
@@ -69,7 +70,7 @@ flowchart TD
   subgraph PrefUI["Preferences UI (src/app/preferences/, src/ui/preferences/)"]
     ShellUI["PreferencesShell (236px nav · #F2A65A active)\nUnlinked/Archived operator card · Empty state"]
     Sec1["ProfileSection\n64px preview · Name/Short/Initials · 10 swatches + native color · Read-only Team details"]
-    Sec2["TimeAndCalendarSection\nHome TZ · 0..2 Additional Clocks · Live Today preview · Week start + Mini-calendar"]
+    Sec2["TimeAndCalendarSection\nHome TZ · 0..2 Additional Clocks · Live Today preview · Week start"]
     Sec3["StartUpSection\nOpen on launch (Capacity | Calendar) · Default team (ART › Team)"]
   end
 
@@ -81,8 +82,8 @@ flowchart TD
   end
 
   subgraph DomainApp["Domain & Application"]
-    PrefDom["src/domain/preferences/{schemas,resolution}.ts\nIANA validation · ink contrast · mini-calendar · startup fallback"]
-    IsoWeek["src/domain/calendar/iso-week.ts\ngetMultiClockTodayModel · formatTimeZoneOption"]
+    PrefDom["src/domain/preferences/{schemas,resolution}.ts\nIANA validation · ink contrast · startup fallback"]
+    IsoWeek["src/domain/calendar/iso-week.ts\ngetMultiClockTodayModel · getTimeZoneOption"]
     OrgDom["src/domain/organization/context.ts\nreconcileActiveContext (+ preferredTeamId)"]
     PrefSvc["src/application/preferences/preferences-service.ts\noperator binding · profile update · preferences upsert"]
   end
@@ -147,14 +148,14 @@ flowchart TD
 ## Validation Approach
 
 1. **Unit & Domain Tests (Vitest)**:
-   - `tests/unit/preferences-domain.test.ts`: IANA validation/normalization, DST offset/abbreviation formatting, multi-clock `TodayWidget` model (primary + 0/1/2 additional), ISO CW Monday invariance across `monday`/`sunday` mini-calendar grids, `resolveAvatarInk` WCAG contrast, `resolveStartupHref` fallback, `reconcileActiveContext` precedence (`localStorage` vs. `preferredTeamId` vs. archived vs. fallback).
+   - `tests/unit/preferences-domain.test.ts`: IANA validation/normalization, offset-first labels and DST-aware clocks, multi-clock `TodayWidget` model (primary + 0/1/2 additional), Monday-based ISO CW, `resolveAvatarInk` WCAG contrast, `resolveStartupHref` fallback, `reconcileActiveContext` precedence (`localStorage` vs. `preferredTeamId` vs. archived vs. fallback).
 2. **Persistence, Upgrade & Backup/Restore Tests (Vitest + real PGlite)**:
    - `tests/integration/preferences-service.test.ts`: operator binding (`app_metadata`), lazy initialization with browser-detected timezone & `UTC` fallback, Profile updates isolated to 4 `members` columns, Preferences CRUD + max-2/dedup/archived-Team validation, Member archival preserving `member_preferences`, Team hard-delete `ON DELETE SET NULL`.
    - `tests/integration/preferences-migration-backup.test.ts`: upgrade `0006_sprint_archive` → `0007_preferences` preserving all M0/F020 data, plus CLI `db:backup` → `db:restore` round-trip.
 3. **API Contract Tests (Vitest)**:
    - `tests/integration/preferences-api.test.ts`: `GET /api/preferences`, `PUT /api/preferences/operator`, `PATCH /api/preferences/profile`, `PATCH /api/preferences` — `200`, `400 VALIDATION_ERROR`, `404 NOT_FOUND`, `409 CONFLICT`, `503 DB_UNAVAILABLE`, `Cache-Control: no-store`.
 4. **Browser E2E, Visual & Accessibility Tests (Playwright)**:
-   - `tests/e2e/preferences.spec.ts`: Full workflow covering US1–US5 (empty state → Settings link → explicit operator link → Profile autosave + cross-screen `/capacity` & `/calendar` consistency → Home & Additional clocks in preview & header `TodayWidget` → `Week starts on` live mini-calendar → `Open on launch` redirect → `Default team` precedence & archived fallback → reload persistence + `@axe-core/playwright` at `1440px`/`1024px`/`768px`).
+   - `tests/e2e/preferences.spec.ts`: Full workflow covering US1–US5 (empty state → Settings link → explicit operator link → Profile autosave + cross-screen `/capacity` & `/calendar` consistency → Home & Additional clocks in preview & header `TodayWidget` → `Week starts on` persistence → `Open on launch` redirect → `Default team` precedence & archived fallback → reload persistence + `@axe-core/playwright` at `1440px`/`1024px`/`768px`).
    - `tests/visual/preferences.spec.ts`: `1440px` layout & fidelity assertions against Boards 9 & 9.1 (plus zero-overlap header check with 3 clocks at `1440px`/`1024px`/`768px`).
 5. **Required Quality Gates**: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:run`, `npm run build`, `npm run test:visual`, `npm run test:e2e`.
 

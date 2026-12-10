@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import * as calendar from '../../src/domain/calendar/iso-week';
 import { reconcileActiveContext } from '../../src/domain/organization/context';
 import {
-  buildMiniCalendarMonth,
   formatMemberRoleLabel,
   formatProfileMenuSubtitle,
   normalizeDetectedTimeZone,
@@ -144,33 +143,29 @@ it('shares canonical zone IDs between Preferences validation and its option cata
   expect(normalizeDetectedTimeZone()).toBe('UTC');
 });
 
-it('formats signed offsets and uses DST-aware abbreviations where available', () => {
-  expect(calendar.formatTimeZoneOption('Asia/Manila', winter)).toBe(
-    'Asia/Manila · PHT · UTC+08:00',
-  );
-  expect(calendar.formatTimeZoneOption('Asia/Kolkata', winter)).toBe(
-    'Asia/Kolkata · IST · UTC+05:30',
-  );
-  expect(calendar.formatTimeZoneOption('America/Chicago', winter)).toBe(
-    'America/Chicago · CST · UTC−06:00',
-  );
-  expect(calendar.formatTimeZoneOption('America/Chicago', summer)).toBe(
-    'America/Chicago · CDT · UTC−05:00',
-  );
-  expect(calendar.formatTimeZoneOption('Europe/Warsaw', winter)).toBe(
-    'Europe/Warsaw · CET · UTC+01:00',
-  );
-  expect(calendar.formatTimeZoneOption('Europe/Warsaw', summer)).toBe(
-    'Europe/Warsaw · CEST · UTC+02:00',
-  );
-  expect(calendar.formatTimeZoneOption('Europe/Berlin', winter)).toBe(
-    'Europe/Berlin · CET · UTC+01:00',
-  );
-  expect(calendar.formatTimeZoneOption('Europe/Paris', summer)).toBe(
-    'Europe/Paris · CEST · UTC+02:00',
-  );
-  expect(calendar.formatTimeZoneOption('Asia/Kathmandu', winter)).toBe(
-    `${calendar.canonicalizeTimeZone('Asia/Kathmandu')} · UTC+05:45`,
+it('formats offset-first choices with DST, regional names and fractional offsets', () => {
+  expect(calendar.getTimeZoneOption('Asia/Manila', winter)).toEqual({
+    value: 'Asia/Manila',
+    label: 'UTC+08:00 · Asia · Manila',
+    offsetMinutes: 480,
+  });
+  expect(calendar.getTimeZoneOption('America/Chicago', winter)).toMatchObject({
+    label: 'UTC−06:00 · America · Chicago',
+    offsetMinutes: -360,
+  });
+  expect(calendar.getTimeZoneOption('America/Chicago', summer)).toMatchObject({
+    label: 'UTC−05:00 · America · Chicago',
+    offsetMinutes: -300,
+  });
+  expect(calendar.getTimeZoneOption('Asia/Kathmandu', winter)).toMatchObject({
+    label: 'UTC+05:45 · Asia · Kathmandu',
+    offsetMinutes: 345,
+  });
+  expect(
+    calendar.getTimeZoneOption('America/Argentina/Buenos_Aires', winter).label,
+  ).toBe('UTC−03:00 · America · Argentina · Buenos Aires');
+  expect(calendar.getTimeZoneOption('UTC', winter).label).toBe(
+    'UTC+00:00 · UTC',
   );
   expect(
     calendar.getTodayWidgetModel(winter, 'America/Chicago').clockZone,
@@ -202,56 +197,6 @@ it('formats up to two additional clocks while the home zone determines date and 
   expect(
     calendar.getMultiClockTodayModel(winter, 'America/Chicago', []).cwText,
   ).toBe('CW53.7');
-});
-
-it('aligns mini-calendar columns while taking each row’s ISO week from its Monday', () => {
-  const monday = buildMiniCalendarMonth(2027, 1, 'monday', '2027-01-03');
-  const sunday = buildMiniCalendarMonth(2027, 1, 'sunday', '2027-01-03');
-  expect(monday.weekdays).toEqual([
-    'Mon',
-    'Tue',
-    'Wed',
-    'Thu',
-    'Fri',
-    'Sat',
-    'Sun',
-  ]);
-  expect(sunday.weekdays).toEqual([
-    'Sun',
-    'Mon',
-    'Tue',
-    'Wed',
-    'Thu',
-    'Fri',
-    'Sat',
-  ]);
-  expect(monday.weeks[0]).toMatchObject({
-    isoYear: 2026,
-    isoWeek: 53,
-    cwLabel: 'CW53',
-  });
-  expect(sunday.weeks[0]).toMatchObject({
-    isoYear: 2026,
-    isoWeek: 53,
-    cwLabel: 'CW53',
-  });
-  expect(sunday.weeks[1]).toMatchObject({
-    isoYear: 2027,
-    isoWeek: 1,
-    cwLabel: 'CW01',
-  });
-  expect(sunday.weeks[1]?.days[0]).toMatchObject({
-    date: '2027-01-03',
-    isToday: true,
-    isInMonth: true,
-  });
-  expect(monday.weeks[0]?.days[0]).toMatchObject({
-    date: '2026-12-28',
-    isInMonth: false,
-  });
-  expect(
-    [...monday.weeks, ...sunday.weeks].every(({ days }) => days.length === 7),
-  ).toBe(true);
 });
 
 function measuredLuminance(hex: string): number {

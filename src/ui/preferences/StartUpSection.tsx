@@ -3,7 +3,11 @@
 import { useState } from 'react';
 import { useOrganizationContext } from '../shell/OrganizationContext';
 import { usePreferencesContext } from '../shell/PreferencesContext';
-import { SaveFeedback, usePreferenceAutosave } from './PreferencesShell';
+import {
+  PreferenceHeading,
+  SaveError,
+  usePreferenceAutosave,
+} from './PreferencesShell';
 import { PreferencesSelect } from './PreferencesSelect';
 import styles from './preferences.module.css';
 
@@ -16,7 +20,7 @@ export function StartUpSection() {
     defaultTeamStatus,
     defaultTrainId,
   } = state!.preferences!;
-  const { save, status, error } = usePreferenceAutosave();
+  const { save, status, errors } = usePreferenceAutosave();
   const [emptyArt, setEmptyArt] = useState('');
   const [savingTeam, setSavingTeam] = useState(false);
   const activeTrains = trains.filter(
@@ -40,10 +44,9 @@ export function StartUpSection() {
 
   return (
     <>
-      <header className={styles.heading}>
-        <h2>Start-up</h2>
-        <p>What Azusa shows when you open it.</p>
-      </header>
+      <PreferenceHeading title="Start-up" status={status}>
+        What Azusa shows when you open it.
+      </PreferenceHeading>
       <div className={styles.cards}>
         <section aria-labelledby="launch-title">
           <h3 id="launch-title">Open on launch</h3>
@@ -65,6 +68,7 @@ export function StartUpSection() {
               <option value="calendar">Team calendar</option>
             </PreferencesSelect>
           </label>
+          <SaveError message={errors.startupScreen} />
         </section>
         <section aria-labelledby="default-team-title">
           <div className={styles.subheading}>
@@ -148,12 +152,12 @@ export function StartUpSection() {
               </PreferencesSelect>
             </label>
           </div>
+          <SaveError message={errors.defaultTeamId} />
           {art && teams.length === 0 && (
             <p className={styles.caption}>This ART has no active Teams.</p>
           )}
         </section>
       </div>
-      <SaveFeedback status={status} error={error} />
     </>
   );
 }

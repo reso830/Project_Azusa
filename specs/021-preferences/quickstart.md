@@ -26,8 +26,8 @@ npm run dev
    - Confirm **Team details** (`Role`, `Team · ART`, `Location`) are read-only with a working link to **Settings → ARTs and teams**.
 3. **Time and Calendar (US3)**:
    - Navigate to **Time and calendar**; verify `home_time_zone` initialized to your browser/OS IANA zone.
-   - Change Home Time Zone and add 2 Additional Clocks → verify `+ Add clock` disables at 2, verify live Today widget preview shows primary clock in orange (`#A65307`) and additional clocks in ink (`#1A1B22`), then navigate to `/capacity` and verify the header `TodayWidget` matches.
-   - Toggle **Week starts on** (`Monday` ↔ `Sunday`) → verify the live mini-calendar preview reorders columns immediately while ISO `CW` labels stay Monday-based; verify `/calendar` Sprint timeline is unchanged.
+   - Search by city, region, or UTC offset in the east-first dropdowns. Change Home Time Zone and add 2 Additional Clocks → verify `+ Add clock` disables at 2, verify live Today widget preview shows primary clock in orange (`#A65307`) and additional clocks in ink (`#1A1B22`), then navigate to `/capacity` and verify the header `TodayWidget` matches.
+   - Toggle **Week starts on** (`Monday` ↔ `Sunday`) → reload to verify the saved selection and confirm the Today widget and Sprint timeline keep Monday-based ISO `CW` labels.
 4. **Start-Up & Default Team Precedence (US4)**:
    - Navigate to **Start-up**; verify **Open on launch** lists only `Capacity planner` (default) and `Team calendar`.
    - Select `Team calendar`, open `/` in a new tab (note: `sessionStorage` is per tab, so each new tab opened at `/` redirects once; the `Team PI board` placeholder may flash briefly before the client redirect completes), and verify launch redirects to `/calendar`, while clicking `Team PI board` in the nav menu still opens `/`. Also open a new tab directly at `/capacity`, click `Team PI board`, and verify it is NOT redirected.

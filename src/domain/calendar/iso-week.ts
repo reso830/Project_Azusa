@@ -167,19 +167,21 @@ function namedTimeZoneAbbreviation(
     : undefined;
 }
 
-export function formatTimeZoneOption(timeZone: string, now: Date): string {
+export function getTimeZoneOption(timeZone: string, now: Date) {
   const zone = normalizeTimeZone(timeZone);
-  const name = namedTimeZoneAbbreviation(now, zone);
-  const longOffset = parts(now, zone, {
-    timeZoneName: 'longOffset',
-  }).timeZoneName;
-  const offset = (longOffset ?? 'GMT')
-    .replace(/^GMT$/, 'GMT+00:00')
-    .replace('GMT', 'UTC')
-    .replace('-', '−');
-  return name && name !== zone
-    ? `${zone} · ${name} · ${offset}`
-    : `${zone} · ${offset}`;
+  const longOffset =
+    parts(now, zone, {
+      timeZoneName: 'longOffset',
+    }).timeZoneName ?? 'GMT';
+  const signedOffset = longOffset.slice(3) || '+00:00';
+  const [hours, minutes] = signedOffset.slice(1).split(':').map(Number);
+  const offsetMinutes =
+    (signedOffset.startsWith('-') ? -1 : 1) *
+    ((hours ?? 0) * 60 + (minutes ?? 0));
+  const offset = `UTC${signedOffset.replace('-', '−')}`;
+  const place = timeZone.replaceAll('_', ' ').replaceAll('/', ' · ');
+  const label = `${offset} · ${place}`;
+  return { value: timeZone, label, offsetMinutes };
 }
 
 export function getMultiClockTodayModel(

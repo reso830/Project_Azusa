@@ -34,9 +34,35 @@ async function menuPreferences(page: Page) {
 }
 
 async function edit(page: Page, field: string, value: string) {
-  const input = page.getByRole('textbox', { name: field, exact: true });
+  const input = page.getByRole('textbox', {
+    name: field,
+    exact: true,
+  });
   await input.fill(value);
   await input.press('Enter');
+}
+
+async function pickTimeZone(
+  page: Page,
+  field: string,
+  query: string,
+  exact?: string,
+) {
+  const trigger = page.getByRole('button', {
+    name: new RegExp('^' + field + ':'),
+  });
+  if ((await trigger.getAttribute('aria-expanded')) === 'false')
+    await trigger.click();
+  const search = page.getByRole('combobox', { name: 'Search time zones' });
+  await expect(search).toBeFocused();
+  await search.fill(query);
+  if (exact)
+    await page.getByRole('option', { name: exact, exact: true }).click();
+  else {
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await search.press('Enter');
+  }
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 }
 
 async function navigate(page: Page, name: string) {
@@ -361,25 +387,37 @@ test('autosaves stay ordered across endpoints and ignore an older read', async (
   try {
     await edit(page, 'Display name', 'Queued profile name');
     await firstWrite.wait;
+    await expect(page.locator('main header').getByRole('status')).toHaveText(
+      'Saving…',
+    );
     await edit(page, 'Short name', 'Rejected short name');
     await page
       .getByRole('link', { name: 'Time and calendar', exact: true })
       .click();
-    await page
-      .getByRole('combobox', { name: 'Select your time zone' })
-      .selectOption('UTC');
+    await pickTimeZone(
+      page,
+      'Select your time zone',
+      'UTC+00:00',
+      'UTC+00:00 · UTC',
+    );
+    await expect(page.locator('main header').getByRole('status')).toHaveText(
+      'Saving…',
+    );
     expect(starts).toEqual(['name']);
   } finally {
     releaseWrite.release();
   }
+  const saveStatus = page.locator('main header').getByRole('status');
+  await expect(saveStatus).toHaveText('Saved');
   await expect(
-    page.getByRole('combobox', { name: 'Select your time zone' }),
-  ).toHaveValue('UTC');
+    page.getByRole('button', { name: /^Select your time zone:/ }),
+  ).toHaveText('UTC+00:00 · UTC');
   await expect(
     page.getByRole('button', { name: 'Account menu for Queued profile name' }),
   ).toBeVisible();
   expect(starts).toEqual(['name', 'short name', 'time']);
   expect(responses).toEqual([200, 400, 200]);
+  await expect(saveStatus).toBeEmpty();
   await page.getByRole('link', { name: 'Profile', exact: true }).click();
   await expect(page.getByLabel('Short name')).toHaveValue('Sam');
   await page.reload();
@@ -400,7 +438,7 @@ test('autosaves stay ordered across endpoints and ignore an older read', async (
   );
 });
 
-test('server time zones drive the clocks and week-start preview', async ({
+test('searchable time zones drive the clocks and week start persists', async ({
   page,
   request,
   people,
@@ -415,41 +453,72 @@ test('server time zones drive the clocks and week-start preview', async ({
   });
   const state = await readPreferences(request);
   await page.goto(routes.time);
-  const home = page.getByRole('combobox', { name: 'Select your time zone' });
-  await expect(home).toHaveValue('Asia/Manila');
-  const offered = await home
-    .locator('option')
-    .evaluateAll((options) =>
-      options.map((option) => (option as HTMLOptionElement).value),
-    );
-  expect(offered).toEqual(state.supportedTimeZones);
-  await home.selectOption('UTC');
-  await expect(home).toHaveValue('UTC');
+  const home = page.getByRole('button', { name: /^Select your time zone:/ });
+  await expect(home).toHaveText('UTC+08:00 · Asia · Manila');
+  await home.press('ArrowDown');
+  const search = page.getByRole('combobox', { name: 'Search time zones' });
+  const choices = page.getByRole('option');
+  await expect(choices).toHaveCount(state.supportedTimeZones.length);
+  await expect(choices.first()).toContainText('UTC+14:00');
+  await expect(choices.last()).toContainText('UTC−11:00');
+  await search.press('ArrowDown');
+  await expect(search).toHaveAttribute(
+    'aria-activedescendant',
+    (await choices.nth(1).getAttribute('id'))!,
+  );
+  await search.fill('no such time zone');
+  await expect(page.getByText('No matching time zones.')).toBeVisible();
+  await search.press('Escape');
+  await expect(home).toBeFocused();
+  await pickTimeZone(
+    page,
+    'Select your time zone',
+    'UTC+00:00',
+    'UTC+00:00 · UTC',
+  );
+  await expect(home).toHaveText('UTC+00:00 · UTC');
   const add = page.getByRole('button', { name: 'Add clock' });
   await add.click();
-  const first = page.getByLabel('Additional clock 1', { exact: true });
-  await expect(first).toBeFocused();
-  await expect(first.locator('option[value="UTC"]')).toHaveCount(0);
-  await first.selectOption('Asia/Kolkata');
-  await expect(first).toHaveValue('Asia/Kolkata');
+  const first = page.getByRole('button', {
+    name: /^Additional clock 1:/,
+  });
+  await expect(search).toBeFocused();
+  await expect(
+    page.getByRole('option', { name: 'UTC+00:00 · UTC', exact: true }),
+  ).toHaveCount(0);
+  const sampleLabels = [
+    'UTC+09:00 · Asia · Tokyo',
+    'UTC+08:45 · Australia · Eucla',
+    'UTC+05:30 · Asia · Kolkata',
+    'UTC+01:00 · Europe · Paris',
+    'UTC+01:00 · Europe · Warsaw',
+    'UTC+00:00 · Europe · London',
+    'UTC−05:00 · America · New York',
+    'UTC−06:00 · America · Chicago',
+  ];
+  expect(
+    (await choices.allTextContents()).filter((label) =>
+      sampleLabels.includes(label),
+    ),
+  ).toEqual(sampleLabels);
+  await pickTimeZone(page, 'Additional clock 1', '+5:30 kolkata');
+  await expect(first).toHaveText('UTC+05:30 · Asia · Kolkata');
   await add.click();
-  const second = page.getByLabel('Additional clock 2', { exact: true });
-  await expect(second.locator('option[value="Asia/Kolkata"]')).toHaveCount(0);
-  await second.selectOption('America/Chicago');
-  await expect(second).toHaveValue('America/Chicago');
+  const second = page.getByRole('button', {
+    name: /^Additional clock 2:/,
+  });
+  await expect(page.getByRole('option', { name: /Kolkata/ })).toHaveCount(0);
+  await pickTimeZone(page, 'Additional clock 2', '-6:00 chicago');
+  await expect(second).toHaveText('UTC−06:00 · America · Chicago');
   await expect(add).toBeDisabled();
   await expect(add).toHaveAttribute('title', 'Up to 2 more clocks');
   const preview = page.getByRole('region', { name: 'Today widget preview' });
   await expect(preview.locator('time')).toHaveText(['2030h', '0200h', '1430h']);
   await expect(preview).toContainText('2027/01/03');
 
-  const start = page.getByRole('table', { name: 'Mini-calendar preview' });
-  await expect(start.getByRole('columnheader').nth(1)).toHaveText('Mon');
-  const w53 = start.getByRole('rowheader', { name: 'CW53', exact: true });
-  await expect(w53).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Monday' })).toBeChecked();
   await page.getByRole('radio', { name: 'Sunday' }).check();
-  await expect(start.getByRole('columnheader').nth(1)).toHaveText('Sun');
-  await expect(w53).toBeVisible();
+  await expect(preview).toContainText('CW53');
   await expect
     .poll(
       async () => (await readPreferences(request)).preferences?.weekStartsOn,
@@ -457,7 +526,7 @@ test('server time zones drive the clocks and week-start preview', async ({
     .toBe('sunday');
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Sunday' })).toBeChecked();
-  await expect(second).toHaveValue('America/Chicago');
+  await expect(second).toHaveText('UTC−06:00 · America · Chicago');
   await page.goto(`/capacity?teamId=${ids.team}&piId=${ids.pi}`);
   await expect(page.getByTestId('today-widget').locator('time')).toHaveText([
     '2030h',
@@ -473,7 +542,7 @@ test('server time zones drive the clocks and week-start preview', async ({
   expect(originalHeaders.length).toBeGreaterThan(7);
   await page.goto(routes.time);
   await page.getByRole('radio', { name: 'Monday' }).check();
-  await expect(start.getByRole('columnheader').nth(1)).toHaveText('Mon');
+  await expect(page.getByRole('radio', { name: 'Monday' })).toBeChecked();
   await page.getByRole('button', { name: 'Remove additional clock 2' }).click();
   await expect(add).toBeEnabled();
   await page.goto('/calendar');

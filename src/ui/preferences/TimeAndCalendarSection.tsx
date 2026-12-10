@@ -1,18 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   formatLocalDate,
-  formatTimeZoneOption,
   getMultiClockTodayModel,
+  getTimeZoneOption,
 } from '@/domain/calendar/iso-week';
 import { resolveTodayCadenceStatus } from '@/domain/organization/cadence';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import { useOrganizationContext } from '../shell/OrganizationContext';
 import { usePreferencesContext } from '../shell/PreferencesContext';
-import { MiniCalendarPreview } from './MiniCalendarPreview';
-import { SaveFeedback, usePreferenceAutosave } from './PreferencesShell';
-import { PreferencesSelect } from './PreferencesSelect';
+import {
+  PreferenceHeading,
+  SaveError,
+  usePreferenceAutosave,
+} from './PreferencesShell';
+import { TimeZonePicker } from './TimeZonePicker';
 import styles from './preferences.module.css';
 
 export function TimeAndCalendarSection() {
@@ -21,7 +24,7 @@ export function TimeAndCalendarSection() {
   const { homeTimeZone, additionalTimeZones, weekStartsOn } =
     state!.preferences!;
   const zones = state!.supportedTimeZones;
-  const { save, status, error } = usePreferenceAutosave();
+  const { save, status, errors } = usePreferenceAutosave();
   const [now, setNow] = useState(() => new Date());
   const [adding, setAdding] = useState(false);
   const [savingClock, setSavingClock] = useState(false);
@@ -29,9 +32,6 @@ export function TimeAndCalendarSection() {
     useState<typeof weekStartsOn>();
   const weekSaveRevision = useRef(0);
   const shownWeekStart = pendingWeekStart ?? weekStartsOn;
-  const focusNewClock = useCallback((input: HTMLSelectElement | null) => {
-    input?.focus();
-  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15_000);
@@ -39,8 +39,15 @@ export function TimeAndCalendarSection() {
   }, []);
 
   const options = useMemo(
-    () => zones.map((zone) => [zone, formatTimeZoneOption(zone, now)] as const),
-    [zones, now],
+    () =>
+      [...new Set([...zones, homeTimeZone, ...additionalTimeZones])]
+        .map((zone) => getTimeZoneOption(zone, now))
+        .sort(
+          (a, b) =>
+            b.offsetMinutes - a.offsetMinutes ||
+            a.value.localeCompare(b.value, 'en'),
+        ),
+    [zones, homeTimeZone, additionalTimeZones, now],
   );
   const today = formatLocalDate(now, homeTimeZone).replaceAll('/', '-');
   const cadence = resolveTodayCadenceStatus(
@@ -58,25 +65,8 @@ export function TimeAndCalendarSection() {
   const full = additionalTimeZones.length + Number(pendingSlot) >= 2;
 
   function zoneOptions(current: string, excluded: string[]) {
-    const offered = options.filter(
-      ([zone]) => zone === current || !excluded.includes(zone),
-    );
-    return (
-      <>
-        {!current && (
-          <option value="" disabled>
-            Select a time zone
-          </option>
-        )}
-        {current && !zones.includes(current) && (
-          <option value={current}>{formatTimeZoneOption(current, now)}</option>
-        )}
-        {offered.map(([zone, label]) => (
-          <option value={zone} key={zone}>
-            {label}
-          </option>
-        ))}
-      </>
+    return options.filter(
+      ({ value }) => value === current || !excluded.includes(value),
     );
   }
 
@@ -91,24 +81,20 @@ export function TimeAndCalendarSection() {
 
   return (
     <>
-      <header className={styles.heading}>
-        <h2>Time and calendar</h2>
-        <p>Your clocks and how calendars are laid out for you.</p>
-      </header>
-      <div className={styles.cards}>
+      <PreferenceHeading title="Time and calendar" status={status}>
+        Your clocks and how calendars are laid out for you.
+      </PreferenceHeading>
+      <div className={`${styles.cards} ${styles.timeCards}`}>
         <section aria-labelledby="home-zone-title">
           <h3 id="home-zone-title">Select your time zone</h3>
-          <PreferencesSelect
-            className={styles.wide}
-            aria-labelledby="home-zone-title"
+          <TimeZonePicker
+            label="Select your time zone"
+            options={zoneOptions(homeTimeZone, additionalTimeZones)}
             value={homeTimeZone}
             disabled={savingClock}
-            onChange={(event) =>
-              void saveClock({ homeTimeZone: event.target.value })
-            }
-          >
-            {zoneOptions(homeTimeZone, additionalTimeZones)}
-          </PreferencesSelect>
+            onChange={(value) => void saveClock({ homeTimeZone: value })}
+          />
+          <SaveError message={errors.homeTimeZone} />
         </section>
         <section aria-labelledby="additional-clocks-title">
           <h3 id="additional-clocks-title">Additional clocks</h3>
@@ -116,24 +102,24 @@ export function TimeAndCalendarSection() {
             {[...additionalTimeZones, ...(pendingSlot ? [''] : [])].map(
               (zone, index) => (
                 <div className={styles.clockRow} key={index}>
-                  <PreferencesSelect
-                    ref={zone ? undefined : focusNewClock}
-                    aria-label={`Additional clock ${index + 1}`}
+                  <TimeZonePicker
+                    label={`Additional clock ${index + 1}`}
+                    options={zoneOptions(zone, [
+                      homeTimeZone,
+                      ...additionalTimeZones,
+                    ])}
                     value={zone}
                     disabled={savingClock}
-                    className={styles.wide}
-                    onChange={async (event) => {
+                    onChange={async (value) => {
                       const next = [...additionalTimeZones];
-                      next[index] = event.target.value;
+                      next[index] = value;
                       if (
                         (await saveClock({ additionalTimeZones: next })) &&
                         !zone
                       )
                         setAdding(false);
                     }}
-                  >
-                    {zoneOptions(zone, [homeTimeZone, ...additionalTimeZones])}
-                  </PreferencesSelect>
+                  />
                   <button
                     type="button"
                     className={styles.remove}
@@ -165,6 +151,7 @@ export function TimeAndCalendarSection() {
           >
             <KumikoIcon name="add" size={12} /> Add clock
           </button>
+          <SaveError message={errors.additionalTimeZones} />
           <p className={styles.info}>
             <KumikoIcon name="info" size={16} /> Up to 2 more clocks. They show
             next to yours in the today widget, with yours in orange.
@@ -194,8 +181,8 @@ export function TimeAndCalendarSection() {
           <div className={styles.subheading}>
             <h3 id="week-starts-on-title">Week starts on</h3>
             <p>
-              Used by calendars and date pickers. Calendar weeks (CW) always
-              follow ISO and start on Monday.
+              Saved for future calendar layouts and date pickers. ISO calendar
+              weeks (CW) always start on Monday.
             </p>
           </div>
           <div
@@ -221,10 +208,9 @@ export function TimeAndCalendarSection() {
               </label>
             ))}
           </div>
-          <MiniCalendarPreview today={today} weekStartsOn={shownWeekStart} />
+          <SaveError message={errors.weekStartsOn} />
         </section>
       </div>
-      <SaveFeedback status={status} error={error} />
     </>
   );
 }
