@@ -1,0 +1,270 @@
+# Tasks: Project & Feature Registry (F006)
+
+**Branch**: `006-project-feature-registry` | **Date**: 2026-12-11  
+**Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Data Model**: [data-model.md](./data-model.md) · **Contracts**: [contracts/api.md](./contracts/api.md)
+
+## Conventions
+
+- **Status legend**: `[x]` done · `[ ]` pending · `[~]` skipped
+- **Parallel marker**: `[P]` indicates tasks touching distinct files with no shared edits that can run in parallel within the same phase
+- **Phase dependencies**: `01 → 02 → 03 → 04 → 05 → 06` (every phase is additive and leaves the test suite, typecheck, and linter green)
+- **Verification commands**: `npm run test:run` · `npm run lint` · `npm run format:check` · `npm run typecheck` · `npm run build` · `npm run test:visual` · `npm run test:e2e`
+
+## Phase Summary
+
+| Phase | Focus | Task IDs | User Stories |
+|---|---|---|---|
+| **Phase 01** | Pure Domain Rules, 16-Colour Feature Pastel Palette, Zod Schemas & Unit Tests | `T001–T003` | `US1, US2, US3, US4` |
+| **Phase 02** | Drizzle Schema, Migration `0008_project_feature_registry.sql` & Migration/Backup Tests | `T004–T005` | `US1, US2, US4, US5` |
+| **Phase 03** | Registry Application Service, Local HTTP API Routes & Persistence/Contract Tests | `T006–T009` | `US1, US2, US3, US4, US5` |
+| **Phase 04** | Navigation Entry, `/projects` Workspace, Modals, Estimate History & E2E/A11y Suite | `T010–T015` | `US1, US2, US3, US4, US5` |
+| **Phase 05** | Release Prep (Version Sync `0.8.0`, Living Documentation & Quality Gates) | `T016–T020` | `US5` |
+| **Phase 06** | Browser Smoke Test (Real-Browser Verification of Merge State) | `T021–T026` | `US1, US2, US3, US4, US5` |
+
+---
+
+## Phase 01: Pure Domain Rules, 16-Colour Feature Pastel Palette, Zod Schemas & Unit Tests
+
+**Purpose**: Establish pure TypeScript domain contracts, the canonical 16-colour Feature pastel palette, Project hex presets, strict Zod validation schemas, and derived read-model helpers — verified deterministically with Vitest.
+
+- [ ] **T001** `[P]` `[US1, US2, US3, US4]` Create Feature pastel palette, Project colour presets, and registry read-model helpers
+  - **Target files/components**: `src/domain/registry/feature-palette.ts`, `src/domain/registry/read-models.ts`
+  - **Expected behavior**:
+    - `feature-palette.ts`: Export `FEATURE_PASTEL_TOKENS` and `FEATURE_PASTEL_PALETTE` with all 16 predefined pastel entries (original 8 from Handoff §14.2 unchanged: `sky`, `aqua`, `lilac`, `sand`, `rose`, `moss`, `slate`, `clay`; plus 8 extended entries from `A4`: `coral`, `butter`, `mint`, `ice`, `periwinkle`, `orchid`, `tangerine`, `olive` with exact `bg`, `border`, and `swatch` hex values), `DEFAULT_FEATURE_COLOR_TOKEN = 'sky'`, `FEATURE_PASTEL_BY_TOKEN`, `getFeaturePastel(token)`, and `PROJECT_COLOR_PRESETS` (10 preset 6-digit hex swatches: `#2F62C8`, `#2E8B57`, `#C93A3A`, `#E8890C`, `#7A4CC2`, `#11806F`, `#B8407E`, `#3F4148`, `#A39C93`, `#00B0F0`).
+    - `read-models.ts`: Export TypeScript contracts (`RegistryTrainOption`, `RegistryTeamOption`, `RegistryPiOption`, `ProjectSummary`, `EstimateRevisionView`, `FeatureSummary`, `FeatureDetail`, `RegistryView`) and pure helpers `deriveParticipatingTeams(featuresForProject)` (deduplicated, deterministically sorted by name) and `formatHighLevelEstimate(value, unit)` (e.g. `"15 days"`, `"4.5 weeks"`, `"20 SP"`, trimming trailing `.00` where whole).
+  - **Constraints**: Pure TypeScript only; zero DB/React/Next.js imports; zero legacy abbreviated estimate labels (`A2`); never convert `days`/`weeks` to `SP`.
+  - **Validation/test location**: `tests/unit/registry-domain.test.ts` (`T003`).
+  - **Out-of-scope files/components**: Persistence (`Phase 02`), UI (`Phase 04`).
+
+- [ ] **T002** `[P]` `[US1, US2, US4]` Create strict Zod schemas for Projects, Features, and High-Level Estimate revisions
+  - **Target files/components**: `src/domain/registry/schemas.ts`
+  - **Expected behavior**:
+    - Export `.strict()` Zod schemas:
+      - `RegistryQuerySchema`: optional `trainId` UUID.
+      - `CreateProjectSchema`: `trainId` (UUID), `name` (trimmed nonblank, 1–120 chars), optional nullable `description` (trimmed, blank → `null`, max 2000 chars), `color` (`^#[0-9A-Fa-f]{6}$`, normalized uppercase).
+      - `UpdateProjectSchema`: at least one of `name`, `description`, `color` (`trainId` explicitly disallowed so Project ART is immutable in F006).
+      - `HighLevelEstimateInputSchema`: `value` (finite number `> 0`, `<= 99999999.99`, at most 2 decimal places validated via the decimal-string check `/^\d+(\.\d{1,2})?$/` on `String(value)` — NOT `Math.round(v * 100) === v * 100` and NOT a float tolerance check), `unit` (`'days' | 'weeks' | 'sp'`), optional nullable `note` (trimmed, blank → `null`, max 500 chars).
+      - `CreateFeatureSchema`: `projectId` (UUID), `owningTeamId` (UUID), `piId` (UUID), optional nullable `featureKey` (trimmed, blank → `undefined` for auto-generation, else 1–32 chars with no control/newline chars), `name` (trimmed nonblank, 1–160 chars), optional nullable `description` (max 4000 chars), optional nullable `targetDate` (real ISO calendar date `YYYY-MM-DD`, rejecting impossible dates like `2027-02-30`), `colorToken` (enum of the 16 `FEATURE_PASTEL_TOKENS`), optional nullable `initialEstimate` (`HighLevelEstimateInputSchema`).
+      - `UpdateFeatureSchema`: at least one of `featureKey` (nonblank 1–32 chars), `name`, `projectId`, `owningTeamId`, `piId`, `description`, `targetDate`, `colorToken`.
+      - `CreateEstimateRevisionSchema`: alias/wrapper around `HighLevelEstimateInputSchema`.
+    - Export `normalizeKeyForCompare(key)` (`key.trim().toLowerCase()`) and `formatAutoFeatureKey(n)` (`F-${n}`).
+  - **Constraints**: Pure TypeScript + `zod` only; reject unknown fields (including `priority` or `trainId` on Project update).
+  - **Validation/test location**: `tests/unit/registry-domain.test.ts` (`T003`).
+  - **Out-of-scope files/components**: Service/HTTP (`Phase 03`).
+
+- [ ] **T003** `[US1, US2, US3, US4]` Add comprehensive pure domain unit tests (`tests/unit/registry-domain.test.ts`)
+  - **Target files/components**: `tests/unit/registry-domain.test.ts`
+  - **Expected behavior**:
+    - Verify all 16 `FEATURE_PASTEL_PALETTE` tokens match exact `bg`/`border`/`swatch` hex codes from `spec.md` (original 8 Handoff §14.2 + 8 new `A4` tokens) and unknown tokens fail validation.
+    - Verify `CreateProjectSchema` and `UpdateProjectSchema` (valid hex, lowercase hex normalization, blank name rejected, unknown `trainId` rejected on update, empty update rejected).
+    - Verify `CreateFeatureSchema` and `UpdateFeatureSchema` (blank/omitted `featureKey` normalizes for auto-gen, manual key trimmed, `> 32` chars or control chars rejected, `priority` rejected as unknown field, valid ISO `targetDate` accepted, `2027-02-30` and `2027-13-01` rejected).
+    - Verify `HighLevelEstimateInputSchema` (and both `CreateFeatureSchema.initialEstimate` and `CreateEstimateRevisionSchema`): `0`, `-1`, `1.234`, `1.000000000001`, `100000000`, `NaN`, `Infinity`, invalid unit rejected; `0.25`, `0.29`, `1.1`, `1.13`, `4.35`, `4.5`, `15`, `99999999.99` with `days`/`weeks`/`sp` accepted, and `formatHighLevelEstimate` formatting (`"15 days"`, `"4.5 weeks"`, `"20 SP"`).
+    - Verify `deriveParticipatingTeams` deduplicates and sorts Teams deterministically across multi-Team Features and returns `[]` for empty Projects.
+  - **Constraints**: Zero DB/network/React imports; deterministic inputs.
+  - **Validation/test location**: `npm run test:run`, `npm run lint`, `npm run typecheck` exit `0`.
+  - **Out-of-scope files/components**: Integration/E2E suites (`Phase 02`–`04`).
+
+---
+
+## Phase 02: Drizzle Schema, Migration `0008_project_feature_registry.sql` & Migration/Backup Tests
+
+**Purpose**: Add `projects`, `feature_key_sequences`, `features`, and `feature_estimate_revisions` via additive migration `0008_project_feature_registry.sql` and verify `0007 → 0008` upgrades, SQL constraints, and CLI `db:backup`/`db:restore` round-trips.
+
+- [ ] **T004** `[US1, US2, US4, US5]` Add Registry Drizzle schema and commit additive migration `0008_project_feature_registry.sql`
+  - **Target files/components**: `src/persistence/schema/registry.ts`, `src/persistence/schema/index.ts`, `src/persistence/migrations/0008_project_feature_registry.sql`, `src/persistence/migrations/meta/_journal.json`, `src/persistence/migrations/meta/0008_snapshot.json`
+  - **Expected behavior**:
+    - `registry.ts`: Define `projects`, `featureKeySequences`, `features`, and `featureEstimateRevisions` matching `data-model.md` exactly:
+      - `projects`: `auditColumns()`, `trainId` FK → `trains.id` (`ON DELETE RESTRICT`), `name` nonblank check, `description`, `color` 6-digit hex check, `projects_train_name_unique` on `(train_id, lower(trim(name)))`, `projects_train_idx`.
+      - `feature_key_sequences`: `trainId` PK/FK → `trains.id` (`ON DELETE CASCADE` so an empty ART can still be deleted after issuing auto keys), `lastNumber` integer `>= 0` default `0`, plus `created_at`/`updated_at`/`created_by`/`updated_by`.
+      - `features`: `auditColumns()`, `trainId` / `projectId` / `owningTeamId` / `piId` FKs (`ON DELETE RESTRICT`), `featureKey` nonblank check, `name` nonblank check, `description`, `targetDate` ISO regex check, `colorToken` 16-token `IN (...)` check, `features_train_key_unique` on `(train_id, lower(trim(feature_key)))`, and ART-scoped indexes. No `priority` column.
+      - `feature_estimate_revisions`: `auditColumns()`, `featureId` FK → `features.id` (`ON DELETE CASCADE`), `revisionNumber` integer `>= 1`, `estimateValue` `numeric(10, 2)` `> 0`, `estimateUnit` `IN ('days', 'weeks', 'sp')`, `note`, `feature_estimate_revisions_feature_rev_unique` on `(feature_id, revision_number)`.
+    - Export `registry` from `src/persistence/schema/index.ts`.
+    - Generate/commit reviewed `0008_project_feature_registry.sql`, update `_journal.json`, and commit `0008_snapshot.json`.
+    - Update `tests/integration/settings-persistence.test.ts` and `tests/integration/preferences-migration-backup.test.ts` where they assert the latest migration tag (`0007_preferences` → `0008_project_feature_registry`).
+  - **Constraints**: Never modify `0000`–`0007` migrations; zero changes to existing M0/F020/F021 tables.
+  - **Validation/test location**: `tests/integration/registry-migration-backup.test.ts` (`T005`).
+  - **Out-of-scope files/components**: `APP_VERSION` bump (`Phase 05`).
+
+- [ ] **T005** `[US5]` Add upgrade migration, SQL constraint & CLI backup/restore integration tests (`tests/integration/registry-migration-backup.test.ts`)
+  - **Target files/components**: `tests/integration/registry-migration-backup.test.ts`
+  - **Expected behavior**:
+    - Upgrade a populated `0007_preferences` PGlite cluster through `0008_project_feature_registry.sql` and verify 100% of existing M0, F020, and F021 records survive intact.
+    - Verify SQL constraints: case-insensitive per-ART unique Project name and Feature key, invalid hex/pastel token/estimate unit/`estimate_value <= 0`/`revision_number < 1` rejected, `ON DELETE RESTRICT` blocks deleting a Project with Features, `ON DELETE CASCADE` deletes `feature_estimate_revisions` when a Feature is deleted, and `feature_key_sequences.train_id` `ON DELETE CASCADE` allows deleting an ART after deleting its Feature(s) and Project(s).
+    - Populate all 4 tables and verify CLI `db:backup` → `db:restore` round-trips every row (including `feature_key_sequences.last_number`) cleanly.
+  - **Constraints**: Real PGlite in isolated temp directory; clean up temp dirs.
+  - **Validation/test location**: `npm run test:run`, `npm run lint`, `npm run typecheck` exit `0`.
+  - **Out-of-scope files/components**: Service/HTTP routes (`Phase 03`).
+
+---
+
+## Phase 03: Registry Application Service, Local HTTP API Routes & Persistence/Contract Tests
+
+**Purpose**: Implement transactional registry business logic and `/api/registry/*` HTTP route adapters with full real-PGlite service and API contract tests.
+
+- [ ] **T006** `[US1, US2, US3, US4, US5]` Implement `src/application/registry/registry-service.ts` and add Project/Feature delete guards to `organization-service.ts` and `cadence-service.ts`
+  - **Target files/components**: `src/application/registry/registry-service.ts`, `src/application/organization/organization-service.ts`, `src/application/organization/cadence-service.ts`
+  - **Expected behavior**:
+    - `getRegistryView(db, query)` (**read-only**): Lists active ARTs, resolves `selectedTrainId` (explicit active ART, or first active ART, or `null` if none; `404` if missing, `409` via `requireActive` if archived), loads Projects with derived `featureCount` and `participatingTeams`, loads Features with resolved Project/Team/PI labels (including `(Archived)` status for any archived Team/PI still referenced by an existing Feature) and `currentEstimate` + `estimateRevisionCount`.
+    - `createProject(db, input)`: Validates `CreateProjectSchema`, verifies ART exists (`404`) and is active (`409` via `requireActive`), wraps insert in `writeOrganization` (mapping duplicate name `23505` to `ConflictError`).
+    - `updateProject(db, id, input)`: Validates `UpdateProjectSchema`, verifies Project exists (`404`) and parent ART is active (`409` via `requireActive`), updates only `name`, `description`, `color`, `updated_at`, `updated_by` (`train_id` immutable) via `writeOrganization`.
+    - `deleteProject(db, id)`: Inside `writeOrganization`, verifies Project exists (`404`) and parent ART is active (`409` via `requireActive`), checks child Feature count (`409 CONFLICT` with clear count message if `> 0`), deletes permanently.
+    - `getFeatureDetail(db, id)`: Verifies Feature exists (`404`) and parent ART is active (`409` via `requireActive`, consistent with `getRegistryView`), and returns full Feature summary plus ordered `estimateHistory` (`revision_number ASC`, Revision 1, 2, …) with `createdAt`/`createdBy`.
+    - `createFeature(db, input)`: Inside `writeOrganization`: validates `CreateFeatureSchema`, verifies Project, Team, and PI exist (`404`), all belong to the **same ART** (`400 VALIDATION_ERROR` on mismatch), and ART/Team/PI are all active (`409 CONFLICT` via `requireActive`); generates monotonic `F-<n>` via `feature_key_sequences` (skipping any `F-<n>` already claimed case-insensitively by a manual key and saving the final `last_number`) when `featureKey` is omitted/blank, or validates manual key uniqueness (`409 CONFLICT`); inserts Feature and optional `Revision 1` High-Level Estimate.
+    - `updateFeature(db, id, input)`: Inside `writeOrganization`: validates `UpdateFeatureSchema`, verifies Feature exists (`404`) and parent ART is active (`409` via `requireActive`), enforces that `projectId`/`owningTeamId`/`piId` all match the Feature's **persisted `train_id`** (`400 VALIDATION_ERROR` even if all three are switched to another ART together), allows keeping an already-archived Team/PI unchanged while rejecting reassignment to a different archived Team/PI (`409` via `requireActive`), enforces case-insensitive per-ART key uniqueness (`409`) without altering `id`, and updates audit metadata.
+    - `deleteFeature(db, id)`: Inside `writeOrganization` (which maps SQLSTATE `23505`/`23503`/`23001` to `409 CONFLICT`), verifies Feature exists (`404`) and parent ART is active (`409` via `requireActive`), deletes Feature (cascading `feature_estimate_revisions`), and preserves `feature_key_sequences.last_number`.
+    - `addFeatureEstimateRevision(db, featureId, input)`: Inside `writeOrganization`, verifies Feature exists (`404`) and parent ART is active (`409` via `requireActive`), computes `nextRevision = max(revision_number) + 1` (or `1`), appends row to `feature_estimate_revisions` without modifying prior rows, and returns `{ revision, feature }`.
+    - Upstream delete guards: add explicit `$count(projects)` / `$count(features)` checks in `deleteTrain` and `deleteTeam` (`organization-service.ts`) and `deletePi` (`cadence-service.ts`) throwing `ConflictError` with accurate messages mentioning Projects/Features before executing `DELETE`.
+  - **Constraints**: Reuse `OrganizationError` subclasses, `requireActive()`, `writeOrganization()`, and `resolveActor()`; zero modifications to `PlanVersion`/commitment/capacity/calendar tables; no `update`/`delete` methods for individual estimate revisions.
+  - **Validation/test location**: `tests/integration/registry-service.test.ts` (`T008`).
+  - **Out-of-scope files/components**: HTTP routes (`T007`), UI (`Phase 04`).
+
+- [ ] **T007** `[US1, US2, US3, US4, US5]` Implement `/api/registry/*` HTTP route handlers
+  - **Target files/components**: `src/app/api/registry/route.ts`, `src/app/api/registry/projects/route.ts`, `src/app/api/registry/projects/[id]/route.ts`, `src/app/api/registry/features/route.ts`, `src/app/api/registry/features/[id]/route.ts`, `src/app/api/registry/features/[id]/estimates/route.ts`
+  - **Expected behavior**:
+    - Wire all 9 endpoints exactly as specified in `contracts/api.md`, reusing `src/app/api/organization/http.ts` (`readQuery`, `readBody`, `readId`, `requireNoQuery`, `organizationDb`, `organizationResponse`) with `Cache-Control: no-store`, `201` on `POST` creates, `200` on `GET`/`PATCH`/`DELETE`, and standard error envelopes (`400`/`404`/`409`/`503`).
+  - **Constraints**: No `PATCH` or `DELETE` route for estimate revisions.
+  - **Validation/test location**: `tests/integration/registry-api.test.ts` (`T009`).
+  - **Out-of-scope files/components**: UI (`Phase 04`).
+
+- [ ] **T008** `[P]` `[US1, US2, US3, US4, US5]` Add real-PGlite service integration tests (`tests/integration/registry-service.test.ts`)
+  - **Target files/components**: `tests/integration/registry-service.test.ts`
+  - **Expected behavior**:
+    - Build deterministic fixtures matching Brief §8: one ART with multiple Projects, one Project with Features from different Teams and across different PIs, a Feature with multiple High-Level Estimate revisions, invalid cross-ART ownership, and empty Projects/Features.
+    - Verify automatic key monotonicity (`F-1`, `F-2`), manual key override + collision skipping (`F-3` entered manually → next auto key is `F-4`), key editing preserving immutable `id` and updating `updated_at`/`updated_by`, case-insensitive per-ART uniqueness (while allowing the same key in another ART), cross-ART move rejection when `updateFeature` changes `projectId`, `owningTeamId`, and `piId` simultaneously to valid `ART B` IDs (`400`), archived ART/Team/PI rejection (`409` across `getRegistryView`, `getFeatureDetail`, `createProject`, `updateProject`, `deleteProject`, `createFeature`, `updateFeature`, `deleteFeature`, and `addFeatureEstimateRevision`) vs allowing unrelated edits on an existing Feature whose Team/PI was archived later, append-only Estimate History preserving earlier revisions and audit fields, blocked Project deletion (`409`), blocked Feature deletion using a **test-only** dependent table (`CREATE TABLE probe (feature_id text REFERENCES features(id) ON DELETE RESTRICT)`) asserting `409` and confirming the Feature, its `feature_estimate_revisions`, and `feature_key_sequences.last_number` remain unchanged (never adding `probe` to schema or migrations), unreferenced Feature deletion cascading estimates while never reusing deleted automatic keys, deleting Feature → Project → ART succeeding after auto-key issuance (verifying `feature_key_sequences` cascade), and accurate `409` messages from `deleteTrain`, `deleteTeam`, and `deletePi` when referenced by Projects/Features.
+  - **Constraints**: Isolated temp PGlite per test file.
+  - **Validation/test location**: `npm run test:run` exits `0`.
+  - **Out-of-scope files/components**: UI tests (`Phase 04`).
+
+- [ ] **T009** `[P]` `[US1, US2, US3, US4, US5]` Add HTTP contract tests (`tests/integration/registry-api.test.ts`)
+  - **Target files/components**: `tests/integration/registry-api.test.ts`
+  - **Expected behavior**:
+    - Exercise every endpoint in `contracts/api.md` covering `200`, `201` (including float-sensitive estimates `0.29`, `1.1`, `1.13`, `4.35`), `400 VALIDATION_ERROR` (cross-ART mismatch including `PATCH` switching `projectId`, `owningTeamId`, and `piId` together to `ART B`, invalid estimate precision/unit including `1.000000000001`, invalid calendar date, unknown fields like `trainId` on Project `PATCH` or `priority` on Feature), `404 NOT_FOUND`, `409 CONFLICT` (archived ART on `GET /api/registry`, `GET /api/registry/features/[id]`, `DELETE /api/registry/projects/[id]`, `DELETE /api/registry/features/[id]`, and all `POST`/`PATCH` writes; archived Team/PI via `requireActive`; duplicate Project name; duplicate Feature key; deleting non-empty Project), `503 DB_UNAVAILABLE`, and `Cache-Control: no-store`.
+  - **Constraints**: Verify response JSON matches `contracts/api.md` shapes.
+  - **Validation/test location**: `npm run test:run`, `npm run lint`, `npm run typecheck` exit `0`.
+  - **Out-of-scope files/components**: UI (`Phase 04`).
+
+---
+
+## Phase 04: Navigation Entry, `/projects` Workspace, Modals, Estimate History & E2E/A11y Suite
+
+**Purpose**: Expose **Projects & features** (`/projects`) under the **PI** navigation group, implement the lightweight Azusa v3 registry workspace and modals, and verify all user stories + accessibility in Playwright.
+
+- [ ] **T010** `[US1]` Add **Projects & features** (`/projects`) to the **PI** navigation group, refactor placeholder lookups by `href`, and update shell tests
+  - **Target files/components**: `src/ui/shell/nav-config.ts`, `src/app/{page,program-board,pi-brief,backlog,sprint-planning,iteration,dashboard}/page.tsx`, `tests/e2e/foundation-smoke.spec.ts`, `tests/visual/shell-fidelity.spec.ts`
+  - **Expected behavior**:
+    - Insert `{ group: 'PI', title: 'Projects & features', href: '/projects', icon: 'legend', milestone: 'M1', feature: 'F006' }` as the **4th entry** (index 3, immediately after `Team PI brief`) in `destinations` in `src/ui/shell/nav-config.ts`, and export `getDestinationByHref(href)`.
+    - Update all 7 placeholder pages (`src/app/{page,program-board,pi-brief,backlog,sprint-planning,iteration,dashboard}/page.tsx`) to look up their nav entry via `getDestinationByHref(...)` instead of positional `destinations[N]` indexing.
+    - Update `tests/e2e/foundation-smoke.spec.ts` (menu order and treating `/projects` as an implemented route alongside `/capacity` and `/calendar`, not a placeholder) and `tests/visual/shell-fidelity.spec.ts` (`toHaveCount(10)` and skipping placeholder assertions for `/projects`).
+    - Leave `FloatingHeader.tsx`, `OrganizationContext.tsx`, and F021 Preferences (`Open on launch`) untouched (`A5`).
+  - **Constraints**: Reuse existing canonical Kumiko icon `'legend'`; zero changes to `kumiko-icons.ts`.
+  - **Validation/test location**: `npm run test:run`, `npm run test:visual`, and `tests/e2e/foundation-smoke.spec.ts` exit `0`.
+  - **Out-of-scope files/components**: `src/app/preferences/`, `src/ui/preferences/`.
+
+- [ ] **T011** `[US1, US3]` Build `/projects` route, `RegistryWorkspace`, `ProjectsPanel`, and `FeaturesPanel`
+  - **Target files/components**: `src/app/projects/page.tsx`, `src/ui/registry/RegistryWorkspace.tsx`, `src/ui/registry/ProjectsPanel.tsx`, `src/ui/registry/FeaturesPanel.tsx`, `src/ui/registry/registry.module.css`
+  - **Expected behavior**:
+    - `page.tsx`: Set `metadata = { title: 'Projects & features · Azusa' }` and render page `<h1>Projects & features</h1>` hosting `RegistryWorkspace`.
+    - `RegistryWorkspace`: Waits for `OrganizationContext.loading === false` (which already waits for `preferencesSettled`), then initializes local `selectedTrainId` from `OrganizationContext.selected.train?.id` (falling back to the first active ART if none is active), fetches `GET /api/registry?trainId=...`, allows switching active ARTs in local component state (no `?art=` URL query param) without mutating global header Team/PI/Sprint (`A5`), and renders actionable empty states (no active ARTs → link to `/settings/organization/arts-and-teams`; no Projects; no Features; no filter matches with reset button).
+    - `ProjectsPanel`: Displays `"All projects"` option + ART-scoped Project list showing colour swatch, Project name, description preview, Feature count, derived participating Teams pills, and Create / Edit / Delete actions.
+    - `FeaturesPanel`: Displays search input (key or title) + Project, Team, and PI filter dropdowns, Feature rows with pastel swatch/key (monospace tabular), title, Project badge, owning Team (with `(Archived)` badge when applicable), PI (with `(Archived)` badge when applicable), optional Target date, **Current High-Level Estimate** (or `"No estimate"`), and Create / Inspect & Edit / Delete actions.
+    - Style using Azusa v3 warm-light tokens, `14px` white cards, `#EFEAE3` hairlines, `#E07F24` focus rings, and clean responsive layout across `1440px`, `1024px`, and `768px`.
+  - **Constraints**: No kanban boards, timelines, dashboards, or Story Point roll-ups; no legacy abbreviated estimate labels.
+  - **Validation/test location**: `tests/e2e/project-feature-registry.spec.ts` (`T015`).
+  - **Out-of-scope files/components**: Modals (`T012`–`T014`).
+
+- [ ] **T012** `[P]` `[US1, US5]` Build `ProjectModal` and `DeleteConfirmModal`
+  - **Target files/components**: `src/ui/registry/ProjectModal.tsx`, `src/ui/registry/DeleteConfirmModal.tsx`
+  - **Expected behavior**:
+    - `ProjectModal`: Compact Create/Edit Project modal displaying current ART context read-only, Name input, optional Description textarea, and Colour picker (`PROJECT_COLOR_PRESETS` rounded-square swatches `role="radiogroup"` + native `<input type="color">` custom hex picker), with inline validation and server error handling.
+    - `DeleteConfirmModal`: Reusable confirmation dialog explicitly warning that deletion is permanent and cannot be undone, displaying any `409 CONFLICT` message cleanly if blocked by dependent records.
+  - **Constraints**: Keyboard-accessible (`Escape` closes, focus management, proper `role="dialog"` / `aria-modal="true"` / `aria-labelledby`).
+  - **Validation/test location**: `tests/e2e/project-feature-registry.spec.ts` (`T015`).
+  - **Out-of-scope files/components**: Feature modals (`T013`–`T014`).
+
+- [ ] **T013** `[P]` `[US2, US4]` Build `FeatureModal` (Create Feature with auto/manual key, 16-pastel picker & optional initial High-Level Estimate)
+  - **Target files/components**: `src/ui/registry/FeatureModal.tsx`
+  - **Expected behavior**:
+    - Compact modal scoped to the registry's selected ART: Project selector (defaults to currently selected Project if any), Owning Team selector (active Teams in ART only), PI selector (active PIs in ART only), Title input, optional Feature key input with helper copy explaining automatic `F-<n>` generation when left blank, optional Description, optional Target date (`<input type="date">`), 16-colour Feature pastel picker (`role="radiogroup"` with `role="radio"` and `aria-checked`, defaulting to `'sky'`, rendering each swatch's `bg`/`border`/`swatch` and accessible token label), and optional collapsible/inline **Initial High-Level Estimate** fields (value, unit `days`/`weeks`/`SP`, optional note).
+    - When the selected ART has no active Teams or no active PIs, show an actionable inline notice linking to Settings rather than permitting an invalid submit.
+  - **Constraints**: Zero `priority` field; zero custom hex Feature colour input (`A4`); strict canonical terminology (`A2`).
+  - **Validation/test location**: `tests/e2e/project-feature-registry.spec.ts` (`T015`).
+  - **Out-of-scope files/components**: Feature inspect/edit & Estimate History (`T014`).
+
+- [ ] **T014** `[US2, US3, US4]` Build `FeatureDetailModal` (Inspect/Edit Feature + Append-Only Estimate History)
+  - **Target files/components**: `src/ui/registry/FeatureDetailModal.tsx`
+  - **Expected behavior**:
+    - Loads `GET /api/registry/features/[id]` to display full Feature details (ART, Project, Owning Team, PI, Feature key, Name, Description, Target date, 16-colour pastel swatch, creation/update audit metadata) with inline edit form calling `PATCH /api/registry/features/[id]`.
+    - If the Feature's current Owning Team or PI is archived, display it as the current selected option labeled `(Archived)` so unrelated edits succeed while keeping other selectable options restricted to active Teams/PIs.
+    - Displays **Current High-Level Estimate** summary and chronological **Estimate History** (`Revision 1`, `Revision 2`, …) with numeric value, unit (`days`/`weeks`/`SP`), optional note, timestamp, and actor — strictly read-only with zero edit/delete buttons on past revisions.
+    - Includes an **Add Estimate Revision** form (`POST /api/registry/features/[id]/estimates`) that appends `Revision N+1`, refreshes history immediately, and shows clear inline validation/server errors on invalid input.
+  - **Constraints**: Consistent terminology (**High-Level Estimate**, **Estimate History**, **Revision N**, **Current High-Level Estimate**); no unit conversion to `SP`.
+  - **Validation/test location**: `tests/e2e/project-feature-registry.spec.ts` (`T015`).
+  - **Out-of-scope files/components**: Stories, Bugs, Dependencies (`F007`+).
+
+- [ ] **T015** `[US1, US2, US3, US4, US5]` Add Playwright E2E and accessibility test suite (`tests/e2e/project-feature-registry.spec.ts`)
+  - **Target files/components**: `tests/e2e/project-feature-registry.spec.ts`
+  - **Expected behavior**:
+    - Walk US1–US5 end-to-end: navigate via **PI → Projects & features** (`/projects`), verify direct navigation to `/projects` defaults to the global header Team's ART even when that ART is **not** the first ART in the list, verify ART selector isolation from global header, create/edit Project (preset + custom colour), create multi-Team and multi-PI Features under one Project (verifying auto-key `F-1`/`F-2`, manual key override, key edit, 16-colour pastel swatches defaulting to `'sky'`, and derived participating Teams), test ART-wide search and Project/Team/PI filters, record initial and subsequent High-Level Estimate revisions (verifying Revision 1 preservation and canonical terminology), verify blocked Project deletion when Features exist, delete unreferenced Feature and verify key non-reuse on next auto-generated Feature, delete empty Project, verify reload persistence, and run `@axe-core/playwright` zero-violation checks at `1440px`, `1024px`, and `768px`.
+    - Clean up all test-created records in `afterAll` so shared Playwright DB state stays clean.
+  - **Constraints**: Never import helpers from another `.spec.ts` file; follow existing `tests/e2e/` isolation conventions.
+  - **Validation/test location**: `npm run test:e2e`, `npm run lint`, `npm run typecheck` exit `0`.
+  - **Out-of-scope files/components**: Existing F001–F021 E2E specs (except `T010` nav count update if needed).
+
+---
+
+## Phase 05: Release Prep (MANDATORY)
+
+**Purpose**: Synchronize version (`0.8.0`) and all affected living documentation per Constitution Principle VI and the Definition of Done, then verify all repository quality gates.
+
+- [ ] **T016** `[US5]` Bump application version to `0.8.0`
+  - **Target files/components**: `package.json`, `package-lock.json` (root `version` and `packages[""].version`), `src/persistence/version.ts` (`APP_VERSION = '0.8.0'`), plus update any version assertion in existing unit/integration tests
+  - **Expected behavior**: All version surfaces consistently report `0.8.0` without altering any dependency versions.
+  - **Constraints**: Zero new dependencies; `npm run test:run` green.
+  - **Validation/test location**: `npm run test:run` and `/api/about` / `/api/health` version check.
+
+- [ ] **T017** `[P]` `[US5]` Update architecture & operations documentation and add ADR 0007
+  - **Target files/components**: `docs/architecture/domain-model.md`, `docs/architecture/data-dictionary.md`, `docs/architecture/overview.md`, `docs/operations/database-and-recovery.md`, `docs/architecture/decisions/0007-project-feature-registry.md`
+  - **Expected behavior**:
+    - `domain-model.md`: Reflect F006 implementation status, canonical High-Level Estimate terminology (replacing any legacy abbreviated estimate terms), 16-colour Feature pastel palette, and safe permanent deletion rules.
+    - `data-dictionary.md`: Document `projects`, `feature_key_sequences`, `features`, `feature_estimate_revisions`, and migration `0008_project_feature_registry.sql` under `0.8.0`.
+    - `overview.md`: Add F006 `/projects` registry route, `/api/registry/*`, and `src/domain/registry/` + `src/application/registry/` boundaries.
+    - `database-and-recovery.md`: Update version to `0.8.0` and latest migration to `0008_project_feature_registry`.
+    - `0007-project-feature-registry.md`: Record F006 architectural decisions (`A1`–`A5`: monotonic non-reused per-ART keys with `ON DELETE CASCADE` on `feature_key_sequences.train_id`, High-Level Estimate terminology & append-only history, safe permanent deletion without archival UI, 16-colour shared pastel palette, ART-scoped `/projects` isolation, and reusing the canonical `legend` Kumiko icon because the 47-icon set has no dedicated project icon).
+  - **Constraints**: Explain why/what/where concisely; avoid duplicating full spec prose.
+  - **Validation/test location**: `tests/unit/docs-completeness.test.ts` (`T019`).
+
+- [ ] **T018** `[P]` `[US5]` Update `README.md`, `docs/REPO_MAP.md`, `docs/features/006-project-feature-registry.md`, `docs/feature-roadmap.md`, and `CHANGELOG.md`
+  - **Target files/components**: `README.md`, `docs/REPO_MAP.md`, `docs/features/006-project-feature-registry.md`, `docs/feature-roadmap.md`, `CHANGELOG.md`
+  - **Expected behavior**:
+    - `README.md`: Update implemented feature summary (`F001–F006`, `F020`, `F021`, `0.8.0`) and `/projects` route description.
+    - `docs/REPO_MAP.md`: Add F006 entry points (`src/app/projects/`, `src/ui/registry/`, `src/app/api/registry/`, `src/domain/registry/`, `src/application/registry/`, `src/persistence/schema/registry.ts`, `0008_project_feature_registry.sql`, `specs/006-project-feature-registry/`).
+    - `docs/features/006-project-feature-registry.md`: Replace the draft brief's legacy abbreviated estimate labels (`EEv1`/`EEv2`/`EEv3`) with canonical `Revision 1 / 2 / 3` and `High-Level Estimate` per `A2`.
+    - `docs/feature-roadmap.md`: Link `docs/features/006-project-feature-registry.md` and `specs/006-project-feature-registry/tasks.md` (leave `[ ]` unticked until explicit operator UAT acceptance per roadmap rule, or tick when operator confirms UAT).
+    - `CHANGELOG.md`: Add `0.8.0` entry summarizing F006 Project & Feature Registry additions.
+  - **Constraints**: Accurate relative links; no broken markdown links.
+  - **Validation/test location**: `tests/unit/docs-completeness.test.ts` (`T019`).
+
+- [ ] **T019** `[US5]` Docs sanity check
+  - **Target files/components**: All updated docs in `T017`–`T018` and `tests/unit/docs-completeness.test.ts`
+  - **Expected behavior**: Verify zero stale references, zero broken links, consistent `0.8.0` version references, and zero legacy abbreviated estimate labels in F006 docs/UI/code.
+  - **Constraints**: `npx vitest run tests/unit/docs-completeness.test.ts` passes.
+  - **Validation/test location**: `npm run test:run`.
+
+- [ ] **T020** `[US5]` Run all repository quality gates
+  - **Target files/components**: Full repository
+  - **Expected behavior**: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:run`, `npm run build`, `npm run test:visual`, and `npm run test:e2e` all exit `0`.
+  - **Constraints**: Fix any regression before proceeding to Phase 06.
+  - **Validation/test location**: CLI exit codes (`0` for every gate).
+
+---
+
+## Phase 06: Browser Smoke Test (MANDATORY)
+
+**Purpose**: Walk each user story's **Independent Test** in a real browser against the to-be-merged `0.8.0` state. Ordered AFTER Release Prep so it exercises the actual merge state.
+
+- [ ] **T021** `[US1]` Walk US1 Independent Test in a real browser (PI navigation → `/projects`, ART selector isolation from global header, Project create/edit with preset & custom colour, empty Project validity, duplicate name rejection); record result.
+- [ ] **T022** `[US2]` Walk US2 Independent Test in a real browser (multi-Team & multi-PI Features under one Project, auto-key `F-1`/`F-2` + manual override + key edit, 16-colour pastel picker, derived participating Teams, ART-scoped Team/PI selectors); record result.
+- [ ] **T023** `[US3]` Walk US3 Independent Test in a real browser (`"All projects"` view, search by key/title, Project/Team/PI filters, empty filter reset, Feature inspect view); record result.
+- [ ] **T024** `[US4]` Walk US4 Independent Test in a real browser (Feature with no estimate → **Revision 1** → **Revision 2**, verify **Revision 1** preserved with audit metadata, **Current High-Level Estimate** updates, canonical terminology, no unit conversion to `SP`, reload persistence); record result.
+- [ ] **T025** `[US5]` Walk US5 Independent Test in a real browser (blocked Project delete when Features exist, unreferenced Feature permanent delete + key non-reuse on next auto-generated Feature, empty Project permanent delete, full reload persistence); record result.
+- [ ] **T026** `[US1, US2, US3, US4, US5]` Confirm empty, loading, and error states, keyboard navigation (Tab, Enter, Escape on modals and swatch radiogroups), non-colour status cues, and clean responsive rendering at `1440px`, `1024px`, and `768px`; record result.
