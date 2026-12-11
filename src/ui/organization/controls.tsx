@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -330,9 +331,10 @@ export function MutationDialog({
 }) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
+    // Close before React removes the dialog so the browser can restore focus.
     return () => element.close();
   }, []);
   return (
@@ -401,6 +403,12 @@ export function Editor({
       </form>
     </MutationDialog>
   );
+}
+
+export function closeActionDisclosure(details: HTMLDetailsElement | null) {
+  if (!details) return;
+  details.open = false;
+  details.querySelector('summary')?.focus();
 }
 
 export function useDismissActionDisclosure(
@@ -476,7 +484,7 @@ export function RecordActions({
   const statusAction = archived ? 'Reactivate' : 'Archive';
 
   function select(callback: () => void) {
-    if (menu.current) menu.current.open = false;
+    closeActionDisclosure(menu.current);
     writes.clearError();
     callback();
   }

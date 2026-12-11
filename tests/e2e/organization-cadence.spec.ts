@@ -204,8 +204,15 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   const iterations = section(page, 'Iterations');
   await newOrganizationRecord(arts, 'ART');
   await save(page, 'New ART', { Name: draftArt });
+  await expect(
+    arts.locator('summary').filter({ hasText: '+ New' }),
+  ).toBeFocused();
   await pick(arts, 'ART', draftArt);
-  await runRecordAction(group(arts, draftArt), 'Rename');
+  const draftArtActions = group(arts, draftArt);
+  await runRecordAction(draftArtActions, 'Rename');
+  await action(page.getByRole('dialog'), 'Cancel').click();
+  await expect(draftArtActions.locator('summary')).toBeFocused();
+  await runRecordAction(draftArtActions, 'Rename');
   await save(page, 'Rename ART', { Name: paymentsArt });
   await page.reload();
   await pick(arts, 'ART', paymentsArt);

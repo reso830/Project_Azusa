@@ -17,7 +17,7 @@ Projects serve as lightweight, long-lived containers for related work. Features 
 
 F006 introduces the creation, management, and association of these entities before Stories, Bugs, and planning boards are implemented.
 
-**User outcome:** As a Scrum Master, I can create Projects, register Features under them, assign each Feature to a Team and PI, maintain its identifying information and effort estimate history, and inspect the resulting structure for future planning.
+**User outcome:** As a Scrum Master, I can create Projects, register Features under them, assign each Feature to a Team and PI, maintain its identifying information and Estimate History, and inspect the resulting structure for future planning.
 
 This feature provides the necessary organizational foundation without introducing comprehensive Project management functionality.
 
@@ -83,7 +83,7 @@ Implement a Feature entity with the following attributes:
 | Description | Optional explanation of the deliverable |
 | Target date | Optional expected delivery date |
 | Colour | Visual identifier for future boards and cards |
-| Effort estimates | Versioned estimate history |
+| High-Level Estimate | Append-only Estimate History |
 
 Rules:
 
@@ -125,7 +125,7 @@ Requirements:
 - Revision records retain appropriate creation and audit information.
 - Do not silently overwrite earlier revisions when an estimate changes.
 
-The exact estimate value representation and permitted units should be specified consistently with the existing conceptual data model. Do not assume a Feature effort estimate is equivalent to completed Story Points or Sprint capacity.
+A High-Level Estimate stores a positive value with up to two decimal places in days, weeks, or SP. It is independent of completed Story Points and Sprint capacity.
 
 F006 does not perform capacity forecasting or automatically distribute estimates across Sprints.
 
@@ -216,7 +216,7 @@ A practical initial structure is:
 - Owning Team.
 - PI.
 - Target date.
-- Latest effort estimate, when available.
+- Current High-Level Estimate, when available.
 - Create Feature action.
 - Edit or inspect Feature action.
 
@@ -236,7 +236,7 @@ Suggested interactions:
 - Edit Project: compact modal.
 - Create Feature: modal with Project, Team, PI, and metadata.
 - Edit Feature: modal or lightweight detail view.
-- Estimate history: inspect revisions and add a new revision without overwriting previous entries.
+- Estimate History: inspect revisions and add a new revision without overwriting previous entries.
 
 The application should make the current ART, Project, and Feature context obvious.
 
@@ -313,7 +313,7 @@ Given a Project in one ART, selecting a Team or PI from another ART is prevented
 
 Given existing Features, the operator can find, inspect, and edit their metadata and associations while preserving valid ownership constraints.
 
-**AC07 — Estimate revision history**
+**AC07 — Estimate History**
 
 Given an existing Feature estimate, recording another estimate creates a new revision while preserving the earlier revision and its audit information.
 

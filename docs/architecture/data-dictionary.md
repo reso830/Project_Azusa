@@ -1,6 +1,6 @@
 # Physical data dictionary
 
-F001–F005 and F020–F021 / application 0.7.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
+F001–F006 and F020–F021 / application 0.8.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
 
 ## `app_metadata` and `auditColumns()`
 
@@ -20,7 +20,7 @@ Timestamps represent UTC instants and serialize as ISO strings (`Z`) in generate
 
 | Key                     | `value` payload                                                                                                           | Write semantics                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.7.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
+| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.8.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
 | `local_operator_member_id` | `memberId` (Member ID) | Written after explicit selection of an active Member and removed on unlink. The JSON value has no foreign key. The service detects missing or archived Members on read. |
 | `diagnostic.last_check` | `note` nonempty string up to 280 characters, `checkCount` nonnegative integer, `checkedAt` ISO datetime                   | Strict request trims note, defaults to `Manual diagnostic check`; blank/unknown fields rejected. First count 1; SQL-side increment on subsequent writes preserves ID/creation audit. |
 
@@ -108,6 +108,17 @@ For a calendar window, the service loads holidays whose effective date or refere
 | `startup_screen` | Required nonblank text. Defaults to `capacity`. Writes accept `capacity` and `calendar`. Existing unsupported values resolve to Capacity Planner. |
 | `default_team_id` | Nullable indexed Team reference with `ON DELETE SET NULL`. The service checks that both the selected Team and its ART are active and derives the ART from the Team. |
 
+## F006 Project & Feature Registry
+
+[Registry schema](../../src/persistence/schema/registry.ts) and [migration `0008_project_feature_registry.sql`](../../src/persistence/migrations/0008_project_feature_registry.sql) add these tables in 0.8.0. Each table has audit timestamps and actors.
+
+| Table | Fields and rules |
+| --- | --- |
+| `projects` | Shared ID, ART (`train_id`), name, optional description, and six-digit hex colour. Trimmed names are case-insensitively unique within an ART. The ART foreign key restricts deletion. |
+| `feature_key_sequences` | ART primary key, nonnegative `last_number` counter defaulting to zero. The row survives Feature deletion and cascades when the ART is deleted. |
+| `features` | Shared ID, ART, Project, owning Team, PI, key, name, optional description and ISO target date, and one of 16 colour tokens. Trimmed keys are case-insensitively unique within the ART. Foreign keys restrict parent deletion. The service enforces same-ART assignments and checks calendar dates. |
+| `feature_estimate_revisions` | Shared ID, Feature reference, positive revision number unique within the Feature, positive `numeric(10,2)` value, unit (`days`, `weeks`, or `sp`), and optional note. Feature deletion cascades to its revisions. The service appends revisions and derives the Current High-Level Estimate from the highest revision number. |
+
 ## Migration structures
 
 - `src/persistence/migrations/0000_foundation_init.sql`: initial table and constraints.
@@ -118,6 +129,7 @@ For a calendar window, the service loads holidays whose effective date or refere
 - `src/persistence/migrations/0005_settings_m0_alignment.sql` and `meta/0005_snapshot.json`: Team configuration, defaults and review tables, PI allocation backfill, Training colour update, and overtime kind. Upgrade review seeding records `f020.capacity_review_seed` in `app_metadata`.
 - `src/persistence/migrations/0006_sprint_archive.sql`: Adds Sprint archival status, defaulting existing rows to `active`.
 - `src/persistence/migrations/0007_preferences.sql`: Adds Member preferences. Existing clusters start unlinked.
+- `src/persistence/migrations/0008_project_feature_registry.sql`: Adds the four F006 registry tables and their constraints.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.

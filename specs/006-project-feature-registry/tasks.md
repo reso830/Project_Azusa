@@ -101,7 +101,7 @@
 
 **Purpose**: Implement transactional registry business logic and `/api/registry/*` HTTP route adapters with full real-PGlite service and API contract tests.
 
-- [ ] **T006** `[US1, US2, US3, US4, US5]` Implement `src/application/registry/registry-service.ts` and add Project/Feature delete guards to `organization-service.ts` and `cadence-service.ts`
+- [x] **T006** `[US1, US2, US3, US4, US5]` Implement `src/application/registry/registry-service.ts` and add Project/Feature delete guards to `organization-service.ts` and `cadence-service.ts`
   - **Target files/components**: `src/application/registry/registry-service.ts`, `src/application/organization/organization-service.ts`, `src/application/organization/cadence-service.ts`
   - **Expected behavior**:
     - `getRegistryView(db, query)` (**read-only**): Lists active ARTs, resolves `selectedTrainId` (explicit active ART, or first active ART, or `null` if none; `404` if missing, `409` via `requireActive` if archived), loads Projects with derived `featureCount` and `participatingTeams`, loads Features with resolved Project/Team/PI labels (including `(Archived)` status for any archived Team/PI still referenced by an existing Feature) and `currentEstimate` + `estimateRevisionCount`.
@@ -118,7 +118,7 @@
   - **Validation/test location**: `tests/integration/registry-service.test.ts` (`T008`).
   - **Out-of-scope files/components**: HTTP routes (`T007`), UI (`Phase 04`).
 
-- [ ] **T007** `[US1, US2, US3, US4, US5]` Implement `/api/registry/*` HTTP route handlers
+- [x] **T007** `[US1, US2, US3, US4, US5]` Implement `/api/registry/*` HTTP route handlers
   - **Target files/components**: `src/app/api/registry/route.ts`, `src/app/api/registry/projects/route.ts`, `src/app/api/registry/projects/[id]/route.ts`, `src/app/api/registry/features/route.ts`, `src/app/api/registry/features/[id]/route.ts`, `src/app/api/registry/features/[id]/estimates/route.ts`
   - **Expected behavior**:
     - Wire all 9 endpoints exactly as specified in `contracts/api.md`, reusing `src/app/api/organization/http.ts` (`readQuery`, `readBody`, `readId`, `requireNoQuery`, `organizationDb`, `organizationResponse`) with `Cache-Control: no-store`, `201` on `POST` creates, `200` on `GET`/`PATCH`/`DELETE`, and standard error envelopes (`400`/`404`/`409`/`503`).
@@ -126,7 +126,7 @@
   - **Validation/test location**: `tests/integration/registry-api.test.ts` (`T009`).
   - **Out-of-scope files/components**: UI (`Phase 04`).
 
-- [ ] **T008** `[P]` `[US1, US2, US3, US4, US5]` Add real-PGlite service integration tests (`tests/integration/registry-service.test.ts`)
+- [x] **T008** `[P]` `[US1, US2, US3, US4, US5]` Add real-PGlite service integration tests (`tests/integration/registry-service.test.ts`)
   - **Target files/components**: `tests/integration/registry-service.test.ts`
   - **Expected behavior**:
     - Build deterministic fixtures matching Brief §8: one ART with multiple Projects, one Project with Features from different Teams and across different PIs, a Feature with multiple High-Level Estimate revisions, invalid cross-ART ownership, and empty Projects/Features.
@@ -135,7 +135,7 @@
   - **Validation/test location**: `npm run test:run` exits `0`.
   - **Out-of-scope files/components**: UI tests (`Phase 04`).
 
-- [ ] **T009** `[P]` `[US1, US2, US3, US4, US5]` Add HTTP contract tests (`tests/integration/registry-api.test.ts`)
+- [x] **T009** `[P]` `[US1, US2, US3, US4, US5]` Add HTTP contract tests (`tests/integration/registry-api.test.ts`)
   - **Target files/components**: `tests/integration/registry-api.test.ts`
   - **Expected behavior**:
     - Exercise every endpoint in `contracts/api.md` covering `200`, `201` (including float-sensitive estimates `0.29`, `1.1`, `1.13`, `4.35`), `400 VALIDATION_ERROR` (cross-ART mismatch including `PATCH` switching `projectId`, `owningTeamId`, and `piId` together to `ART B`, invalid estimate precision/unit including `1.000000000001`, invalid calendar date, unknown fields like `trainId` on Project `PATCH` or `priority` on Feature), `404 NOT_FOUND`, `409 CONFLICT` (archived ART on `GET /api/registry`, `GET /api/registry/features/[id]`, `DELETE /api/registry/projects/[id]`, `DELETE /api/registry/features/[id]`, and all `POST`/`PATCH` writes; archived Team/PI via `requireActive`; duplicate Project name; duplicate Feature key; deleting non-empty Project), `503 DB_UNAVAILABLE`, and `Cache-Control: no-store`.
@@ -149,7 +149,7 @@
 
 **Purpose**: Expose **Projects & features** (`/projects`) under the **PI** navigation group, implement the lightweight Azusa v3 registry workspace and modals, and verify all user stories + accessibility in Playwright.
 
-- [ ] **T010** `[US1]` Add **Projects & features** (`/projects`) to the **PI** navigation group, refactor placeholder lookups by `href`, and update shell tests
+- [x] **T010** `[US1]` Add **Projects & features** (`/projects`) to the **PI** navigation group, refactor placeholder lookups by `href`, and update shell tests
   - **Target files/components**: `src/ui/shell/nav-config.ts`, `src/app/{page,program-board,pi-brief,backlog,sprint-planning,iteration,dashboard}/page.tsx`, `tests/e2e/foundation-smoke.spec.ts`, `tests/visual/shell-fidelity.spec.ts`
   - **Expected behavior**:
     - Insert `{ group: 'PI', title: 'Projects & features', href: '/projects', icon: 'legend', milestone: 'M1', feature: 'F006' }` as the **4th entry** (index 3, immediately after `Team PI brief`) in `destinations` in `src/ui/shell/nav-config.ts`, and export `getDestinationByHref(href)`.
@@ -160,7 +160,7 @@
   - **Validation/test location**: `npm run test:run`, `npm run test:visual`, and `tests/e2e/foundation-smoke.spec.ts` exit `0`.
   - **Out-of-scope files/components**: `src/app/preferences/`, `src/ui/preferences/`.
 
-- [ ] **T011** `[US1, US3]` Build `/projects` route, `RegistryWorkspace`, `ProjectsPanel`, and `FeaturesPanel`
+- [x] **T011** `[US1, US3]` Build `/projects` route, `RegistryWorkspace`, `ProjectsPanel`, and `FeaturesPanel`
   - **Target files/components**: `src/app/projects/page.tsx`, `src/ui/registry/RegistryWorkspace.tsx`, `src/ui/registry/ProjectsPanel.tsx`, `src/ui/registry/FeaturesPanel.tsx`, `src/ui/registry/registry.module.css`
   - **Expected behavior**:
     - `page.tsx`: Set `metadata = { title: 'Projects & features · Azusa' }` and render page `<h1>Projects & features</h1>` hosting `RegistryWorkspace`.
@@ -172,7 +172,7 @@
   - **Validation/test location**: `tests/e2e/project-feature-registry.spec.ts` (`T015`).
   - **Out-of-scope files/components**: Modals (`T012`–`T014`).
 
-- [ ] **T012** `[P]` `[US1, US5]` Build `ProjectModal` and `DeleteConfirmModal`
+- [x] **T012** `[P]` `[US1, US5]` Build `ProjectModal` and `DeleteConfirmModal`
   - **Target files/components**: `src/ui/registry/ProjectModal.tsx`, `src/ui/registry/DeleteConfirmModal.tsx`
   - **Expected behavior**:
     - `ProjectModal`: Compact Create/Edit Project modal displaying current ART context read-only, Name input, optional Description textarea, and Colour picker (`PROJECT_COLOR_PRESETS` rounded-square swatches `role="radiogroup"` + native `<input type="color">` custom hex picker), with inline validation and server error handling.
@@ -181,7 +181,7 @@
   - **Validation/test location**: `tests/e2e/project-feature-registry.spec.ts` (`T015`).
   - **Out-of-scope files/components**: Feature modals (`T013`–`T014`).
 
-- [ ] **T013** `[P]` `[US2, US4]` Build `FeatureModal` (Create Feature with auto/manual key, 16-pastel picker & optional initial High-Level Estimate)
+- [x] **T013** `[P]` `[US2, US4]` Build `FeatureModal` (Create Feature with auto/manual key, 16-pastel picker & optional initial High-Level Estimate)
   - **Target files/components**: `src/ui/registry/FeatureModal.tsx`
   - **Expected behavior**:
     - Compact modal scoped to the registry's selected ART: Project selector (defaults to currently selected Project if any), Owning Team selector (active Teams in ART only), PI selector (active PIs in ART only), Title input, optional Feature key input with helper copy explaining automatic `F-<n>` generation when left blank, optional Description, optional Target date (`<input type="date">`), 16-colour Feature pastel picker (`role="radiogroup"` with `role="radio"` and `aria-checked`, defaulting to `'sky'`, rendering each swatch's `bg`/`border`/`swatch` and accessible token label), and optional collapsible/inline **Initial High-Level Estimate** fields (value, unit `days`/`weeks`/`SP`, optional note).
@@ -190,7 +190,7 @@
   - **Validation/test location**: `tests/e2e/project-feature-registry.spec.ts` (`T015`).
   - **Out-of-scope files/components**: Feature inspect/edit & Estimate History (`T014`).
 
-- [ ] **T014** `[US2, US3, US4]` Build `FeatureDetailModal` (Inspect/Edit Feature + Append-Only Estimate History)
+- [x] **T014** `[US2, US3, US4]` Build `FeatureDetailModal` (Inspect/Edit Feature + Append-Only Estimate History)
   - **Target files/components**: `src/ui/registry/FeatureDetailModal.tsx`
   - **Expected behavior**:
     - Loads `GET /api/registry/features/[id]` to display full Feature details (ART, Project, Owning Team, PI, Feature key, Name, Description, Target date, 16-colour pastel swatch, creation/update audit metadata) with inline edit form calling `PATCH /api/registry/features/[id]`.
@@ -201,7 +201,7 @@
   - **Validation/test location**: `tests/e2e/project-feature-registry.spec.ts` (`T015`).
   - **Out-of-scope files/components**: Stories, Bugs, Dependencies (`F007`+).
 
-- [ ] **T015** `[US1, US2, US3, US4, US5]` Add Playwright E2E and accessibility test suite (`tests/e2e/project-feature-registry.spec.ts`)
+- [x] **T015** `[US1, US2, US3, US4, US5]` Add Playwright E2E and accessibility test suite (`tests/e2e/project-feature-registry.spec.ts`)
   - **Target files/components**: `tests/e2e/project-feature-registry.spec.ts`
   - **Expected behavior**:
     - Walk US1–US5 end-to-end: navigate via **PI → Projects & features** (`/projects`), verify direct navigation to `/projects` defaults to the global header Team's ART even when that ART is **not** the first ART in the list, verify ART selector isolation from global header, create/edit Project (preset + custom colour), create multi-Team and multi-PI Features under one Project (verifying auto-key `F-1`/`F-2`, manual key override, key edit, 16-colour pastel swatches defaulting to `'sky'`, and derived participating Teams), test ART-wide search and Project/Team/PI filters, record initial and subsequent High-Level Estimate revisions (verifying Revision 1 preservation and canonical terminology), verify blocked Project deletion when Features exist, delete unreferenced Feature and verify key non-reuse on next auto-generated Feature, delete empty Project, verify reload persistence, and run `@axe-core/playwright` zero-violation checks at `1440px`, `1024px`, and `768px`.
@@ -216,13 +216,13 @@
 
 **Purpose**: Synchronize version (`0.8.0`) and all affected living documentation per Constitution Principle VI and the Definition of Done, then verify all repository quality gates.
 
-- [ ] **T016** `[US5]` Bump application version to `0.8.0`
+- [x] **T016** `[US5]` Bump application version to `0.8.0`
   - **Target files/components**: `package.json`, `package-lock.json` (root `version` and `packages[""].version`), `src/persistence/version.ts` (`APP_VERSION = '0.8.0'`), plus update any version assertion in existing unit/integration tests
   - **Expected behavior**: All version surfaces consistently report `0.8.0` without altering any dependency versions.
   - **Constraints**: Zero new dependencies; `npm run test:run` green.
   - **Validation/test location**: `npm run test:run` and `/api/about` / `/api/health` version check.
 
-- [ ] **T017** `[P]` `[US5]` Update architecture & operations documentation and add ADR 0007
+- [x] **T017** `[P]` `[US5]` Update architecture & operations documentation and add ADR 0007
   - **Target files/components**: `docs/architecture/domain-model.md`, `docs/architecture/data-dictionary.md`, `docs/architecture/overview.md`, `docs/operations/database-and-recovery.md`, `docs/architecture/decisions/0007-project-feature-registry.md`
   - **Expected behavior**:
     - `domain-model.md`: Reflect F006 implementation status, canonical High-Level Estimate terminology (replacing any legacy abbreviated estimate terms), 16-colour Feature pastel palette, and safe permanent deletion rules.
@@ -233,7 +233,7 @@
   - **Constraints**: Explain why/what/where concisely; avoid duplicating full spec prose.
   - **Validation/test location**: `tests/unit/docs-completeness.test.ts` (`T019`).
 
-- [ ] **T018** `[P]` `[US5]` Update `README.md`, `docs/REPO_MAP.md`, `docs/features/006-project-feature-registry.md`, `docs/feature-roadmap.md`, and `CHANGELOG.md`
+- [x] **T018** `[P]` `[US5]` Update `README.md`, `docs/REPO_MAP.md`, `docs/features/006-project-feature-registry.md`, `docs/feature-roadmap.md`, and `CHANGELOG.md`
   - **Target files/components**: `README.md`, `docs/REPO_MAP.md`, `docs/features/006-project-feature-registry.md`, `docs/feature-roadmap.md`, `CHANGELOG.md`
   - **Expected behavior**:
     - `README.md`: Update implemented feature summary (`F001–F006`, `F020`, `F021`, `0.8.0`) and `/projects` route description.
@@ -244,17 +244,22 @@
   - **Constraints**: Accurate relative links; no broken markdown links.
   - **Validation/test location**: `tests/unit/docs-completeness.test.ts` (`T019`).
 
-- [ ] **T019** `[US5]` Docs sanity check
+- [x] **T019** `[US5]` Docs sanity check
   - **Target files/components**: All updated docs in `T017`–`T018` and `tests/unit/docs-completeness.test.ts`
   - **Expected behavior**: Verify zero stale references, zero broken links, consistent `0.8.0` version references, and zero legacy abbreviated estimate labels in F006 docs/UI/code.
   - **Constraints**: `npx vitest run tests/unit/docs-completeness.test.ts` passes.
   - **Validation/test location**: `npm run test:run`.
 
-- [ ] **T020** `[US5]` Run all repository quality gates
+- [x] **T020** `[US5]` Run all repository quality gates
   - **Target files/components**: Full repository
   - **Expected behavior**: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:run`, `npm run build`, `npm run test:visual`, and `npm run test:e2e` all exit `0`.
   - **Constraints**: Fix any regression before proceeding to Phase 06.
   - **Validation/test location**: CLI exit codes (`0` for every gate).
+
+### Phase 05 verification (2026-12-11)
+
+- Lint, formatting, typecheck, and the production build passed. Vitest passed all 283 tests. On the isolated instance, About and the database healthy marker reported `0.8.0`, and `/api/health` reported `0008_project_feature_registry` as the latest migration.
+- Both Playwright projects (`test:visual` and `test:e2e`) ran together on the isolated database and exited `0` after 17.1 minutes. All 30 visual tests and 25 end-to-end tests passed on the first attempt in that run. The remaining end-to-end test, F020 Team defaults, passed on retry after a navigation timeout. The run used one worker and a temporary 15-second assertion timeout. The checked-in Playwright configuration was unchanged.
 
 ---
 
@@ -262,9 +267,22 @@
 
 **Purpose**: Walk each user story's **Independent Test** in a real browser against the to-be-merged `0.8.0` state. Ordered AFTER Release Prep so it exercises the actual merge state.
 
-- [ ] **T021** `[US1]` Walk US1 Independent Test in a real browser (PI navigation → `/projects`, ART selector isolation from global header, Project create/edit with preset & custom colour, empty Project validity, duplicate name rejection); record result.
-- [ ] **T022** `[US2]` Walk US2 Independent Test in a real browser (multi-Team & multi-PI Features under one Project, auto-key `F-1`/`F-2` + manual override + key edit, 16-colour pastel picker, derived participating Teams, ART-scoped Team/PI selectors); record result.
-- [ ] **T023** `[US3]` Walk US3 Independent Test in a real browser (`"All projects"` view, search by key/title, Project/Team/PI filters, empty filter reset, Feature inspect view); record result.
-- [ ] **T024** `[US4]` Walk US4 Independent Test in a real browser (Feature with no estimate → **Revision 1** → **Revision 2**, verify **Revision 1** preserved with audit metadata, **Current High-Level Estimate** updates, canonical terminology, no unit conversion to `SP`, reload persistence); record result.
-- [ ] **T025** `[US5]` Walk US5 Independent Test in a real browser (blocked Project delete when Features exist, unreferenced Feature permanent delete + key non-reuse on next auto-generated Feature, empty Project permanent delete, full reload persistence); record result.
-- [ ] **T026** `[US1, US2, US3, US4, US5]` Confirm empty, loading, and error states, keyboard navigation (Tab, Enter, Escape on modals and swatch radiogroups), non-colour status cues, and clean responsive rendering at `1440px`, `1024px`, and `768px`; record result.
+- [x] **T021** `[US1]` Walk US1 Independent Test in a real browser (PI navigation → `/projects`, ART selector isolation from global header, Project create/edit with preset & custom colour, empty Project validity, duplicate name rejection); record result.
+- [x] **T022** `[US2]` Walk US2 Independent Test in a real browser (multi-Team & multi-PI Features under one Project, auto-key `F-1`/`F-2` + manual override + key edit, 16-colour pastel picker, derived participating Teams, ART-scoped Team/PI selectors); record result.
+- [x] **T023** `[US3]` Walk US3 Independent Test in a real browser (`"All projects"` view, search by key/title, Project/Team/PI filters, empty filter reset, Feature inspect view); record result.
+- [x] **T024** `[US4]` Walk US4 Independent Test in a real browser (Feature with no estimate → **Revision 1** → **Revision 2**, verify **Revision 1** preserved with audit metadata, **Current High-Level Estimate** updates, canonical terminology, no unit conversion to `SP`, reload persistence); record result.
+- [x] **T025** `[US5]` Walk US5 Independent Test in a real browser (blocked Project delete when Features exist, unreferenced Feature permanent delete + key non-reuse on next auto-generated Feature, empty Project permanent delete, full reload persistence); record result.
+- [x] **T026** `[US1, US2, US3, US4, US5]` Confirm empty, loading, and error states, keyboard navigation (Tab, Enter, Escape on modals and swatch radiogroups), non-colour status cues, and clean responsive rendering at `1440px`, `1024px`, and `768px`; record result.
+
+### Phase 06 verification (2026-12-11)
+
+Chromium (Playwright) drove a production `0.8.0` build on an isolated, freshly migrated database. Two ARTs were seeded through the organization API. The global header was set to a Team in the ART that sorts second, so the registry's default ART could be told apart from the first ART.
+
+- **T021 (US1):** Passed. The registry opened on the header's ART, not the first ART. Switching ARTs on the page left the header, the stored context, and the URL unchanged. Projects were created with a preset colour and edited with a custom colour, and an empty Project stayed valid. A blank name was blocked, and a duplicate name differing only in case and spacing returned `409`. Changes persisted after reload.
+- **T022 (US2):** Passed. Owning Team and PI selectors listed only the ART's active records. The colour picker offered 16 swatches, defaulted to `sky`, and responded to the arrow, Home, and End keys. Keys were issued as `F-1`, `F-2`, manual `F-3`, then automatic `F-4`, skipping the manual key. A duplicate `f-1` returned `409`. Changing a key kept the Feature's ID and estimate. Participating Teams were derived from the Project's Features.
+- **T023 (US3):** Passed. All projects, case-insensitive search by key or title, and combined Project, Team, and PI filters worked. The no-match state offered a reset that also cleared the Project selection, and filters survived the inspect view.
+- **T024 (US4):** Passed. A Feature went from "No estimate" to Revision 1 (15 days) to Revision 2 (4.5 weeks). Revision 1 kept its value, timestamp, and actor after Revision 2 and after reload. Revisions have no edit or delete control, and the API returned `405`/`404` for those methods. `0`, `-5`, `1.234`, `hours`, and `SP` returned `400`, and the browser also blocked invalid values.
+- **T025 (US5):** Passed. Deleting a Project with Features was blocked with a count of its Features. Deleting a Team, PI, or ART with registry references returned `409` with specific messages. Deleting Features removed their revisions. The next automatic key was `F-6` after `F-5` was deleted. The empty Project was deleted, and every change persisted after reload.
+- **T026:** Passed. The loading, empty, error (with Retry and Use default ART), and no-match states rendered. Archived Teams showed "(Archived)" in rows and filters, stayed selected in Feature details so unrelated edits saved, and were excluded from Create Feature. Selected states have non-colour cues. No viewport showed horizontal overflow at `1440px`, `1024px`, or `768px`.
+- **Fixes after the first walk:** The Create Feature fields now span the 620px dialog instead of a narrow grid column. Revision labels read "Revision 1 15 days" rather than running together. Dialogs and action menus return focus to the control that opened them, in the registry and in Settings. Project presets have colour names. About reads the build ID from the configured build directory. A rebuilt production build confirmed each fix in the browser.
+- The loading and error states used intercepted requests rather than a real database failure. No screen reader was used. Vitest and both Playwright projects have not been rerun after the shared dialog and About fixes.

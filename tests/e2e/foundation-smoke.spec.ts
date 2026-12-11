@@ -78,10 +78,10 @@ async function accessible(page: Page, state: string) {
   ).toEqual([]);
 }
 
-test('keyboard-only shell navigation reaches all nine destinations', async ({
+test('keyboard-only shell navigation reaches all ten destinations', async ({
   page,
 }) => {
-  test.setTimeout(90000); // Includes navigation and compilation across nine routes.
+  test.setTimeout(90000); // Includes navigation and compilation across ten routes.
   // Compile the routes before testing keyboard navigation in the browser.
   for (const { href } of destinations) {
     const response = await page.request.get(href);
@@ -147,6 +147,10 @@ test('keyboard-only shell navigation reaches all nine destinations', async ({
       await expect(
         page.getByRole('main').getByRole('link', { name: 'Sprint planning' }),
       ).toHaveAttribute('href', '/sprint-planning');
+    } else if (destination.href === '/projects') {
+      await expect(page.getByRole('main')).not.toContainText(
+        'This feature is not yet implemented.',
+      );
     } else {
       await expect(page.locator('main')).toContainText(
         `${destination.milestone} · ${destination.feature}`,

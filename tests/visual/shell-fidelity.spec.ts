@@ -390,7 +390,7 @@ for (const width of [1440, 1024, 768]) {
     await nav.click();
     const menu = page.locator('#azusa-navigation');
     expect((await bounds(menu)).width).toBe(290);
-    await expect(menu.locator('a')).toHaveCount(9);
+    await expect(menu.locator('a')).toHaveCount(10);
     await expect(menu.getByRole('link', { name: 'Settings' })).toHaveCount(0);
     await expect(
       menu.getByRole('link', { name: 'Team PI board', exact: true }),
@@ -661,10 +661,10 @@ for (const width of [1440, 1024, 768]) {
   });
 }
 
-test('all nine destinations render with their intended screen', async ({
+test('all ten destinations render with their intended screen', async ({
   page,
 }) => {
-  test.setTimeout(90000); // Includes cold compilation across nine routes.
+  test.setTimeout(90000); // Includes cold compilation across ten routes.
   await freezeClock(page);
   for (const destination of destinations) {
     await page.goto(destination.href);
@@ -685,6 +685,12 @@ test('all nine destinations render with their intended screen', async ({
       await expect(
         page.getByRole('main').getByRole('link', { name: 'Sprint planning' }),
       ).toHaveAttribute('href', '/sprint-planning');
+      continue;
+    }
+    if (destination.href === '/projects') {
+      await expect(page.getByRole('main')).not.toContainText(
+        'This feature is not yet implemented.',
+      );
       continue;
     }
     await expect(page.locator('main')).toContainText(

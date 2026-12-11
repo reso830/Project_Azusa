@@ -1,10 +1,12 @@
 # Azusa
 
-Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.7.0** runs locally with Next.js 16, React 19, strict TypeScript, embedded PGlite/PostgreSQL with Drizzle, and bundled fonts. No cloud services, credentials, paid APIs, or external runtime fonts are required.
+Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.8.0** runs locally with Next.js 16, React 19, strict TypeScript, embedded PGlite/PostgreSQL with Drizzle, and bundled fonts. No cloud services, credentials, paid APIs, or external runtime fonts are required.
 
 Open **Settings** from the profile menu to manage **ARTs and teams**, **Iterations**, **Locations and holidays**, **Work categories**, **Planning and capacity**, and **Backup and data**. The shell uses the 47-icon Kumiko set. **About** shows the live app version and build, database path, and latest backup. Bookmarks to `/organization` and `/calendar/holidays` redirect to their Settings sections.
 
 Open **Preferences** from the profile menu or at `/preferences`. Choose an active Member to link as the local operator. **Profile** edits display name, short name, initials, and avatar colour. **Time and calendar** lets you search for the home time zone and up to two extra clocks, and save a Monday/Sunday week start for future calendar layouts. **Start-up** chooses Capacity Planner or Team Calendar on launch and an optional default Team. Edits autosave. **Not you? Unlink** lets you choose another Member while keeping the first Member’s saved preferences.
+
+Implemented features include F001–F006, F020, and F021. Open **PI → Projects & features** at `/projects` to manage ART-scoped Projects and Features, filter by Project, Team, or PI, and record High-Level Estimate revisions. The page’s ART picker leaves the global Team, PI, and Sprint selection in place.
 
 Open **Capacity Planner** at `/capacity` to inspect Sprint development capacity and forecast SP, edit or reset PI allocations, override PI velocity, and apply overhead deductions. Team workday, velocity seed, deduction mode, and defaults are under **Settings → Planning and capacity**.
 
@@ -95,13 +97,14 @@ Start with the repository map to find relevant modules before making changes.
 | [Changelog](CHANGELOG.md)                                                                | Application history, separate from PI Plan Versions                   |
 | [Architecture overview](docs/architecture/overview.md)                                   | Runtime, startup state machine, data flow                             |
 | [Conceptual domain model](docs/architecture/domain-model.md)                             | Data Model v0.6 blueprint; future business capabilities               |
-| [Physical data dictionary](docs/architecture/data-dictionary.md)                         | Implemented fields and constraints through F021                       |
+| [Physical data dictionary](docs/architecture/data-dictionary.md)                         | Implemented fields and constraints including the registry             |
 | [ADR 0001](docs/architecture/decisions/0001-local-first-nextjs-pglite-foundation.md)     | Foundation decision, alternatives, consequences                       |
 | [ADR 0002](docs/architecture/decisions/0002-organization-cadence-and-holiday-seeding.md) | Cadence, membership history, and holiday seeding                      |
 | [ADR 0003](docs/architecture/decisions/0003-work-categories-and-allocation.md)           | Category ownership, lifecycle, and allocation rules                   |
 | [ADR 0004](docs/architecture/decisions/0004-capacity-engine-and-planner.md)              | Capacity math, deduction storage, velocity, and planner decisions     |
 | [ADR 0005](docs/architecture/decisions/0005-team-calendar-and-availability.md)           | Team Calendar, post-FTE capacity, and holiday operations              |
 | [ADR 0006](docs/architecture/decisions/0006-local-operator-preferences.md)               | Local operator binding and per-Member preferences                     |
+| [ADR 0007](docs/architecture/decisions/0007-project-feature-registry.md)                 | Registry keys, Estimate History, deletion, palette, and ART selection |
 | [Database and recovery](docs/operations/database-and-recovery.md)                        | Initialization, migration, backup, restore, cleanup                   |
 | [Feature roadmap](docs/feature-roadmap.md)                                               | M0–M4 roadmap and acceptance checklist for all 21 features            |
 | [F001 feature brief](docs/features/001-application-foundations.md)                       | Foundation scope and acceptance criteria                              |

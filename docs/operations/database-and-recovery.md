@@ -1,6 +1,6 @@
 # Database and recovery runbook
 
-F021 / 0.7.0. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
+F006 / 0.8.0. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
 
 ## Initialize and migrate
 
@@ -19,7 +19,9 @@ F021 / 0.7.0. Run commands from the repository root. Defaults are active `.azusa
 
 `0007_preferences.sql` adds `member_preferences`. Upgraded clusters retain Member identity and organization data. The first Preferences visit prompts the operator to choose a Member and records that choice in `app_metadata.local_operator_member_id`.
 
-After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.7.0`) in `.azusa-last-healthy.json`.
+`0008_project_feature_registry.sql` adds the four Project & Feature Registry tables and preserves existing data. Backups and restores include Projects, Features, the per-ART Feature key counters, and every High-Level Estimate revision.
+
+After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.8.0`) in `.azusa-last-healthy.json`.
 
 For schema work, edit `src/persistence/schema/`, run `npx drizzle-kit generate --name <description>`, review the generated SQL plus journal/snapshot, and test fresh/upgrade paths before applying to valued data. Commit generation metadata with SQL; do not hand-edit migration timestamps or discard the baseline snapshot. The low-level runner does not arrange ownership or backups: use `db:migrate` for operational migration.
 

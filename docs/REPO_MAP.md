@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.7.0 includes F001–F005, F020 Settings Consolidation & M0 Alignment, and F021 Preferences. Start here, then read the current feature's task slice. The roadmap identifies future ownership.
+Azusa 0.8.0 includes F001–F006, F020 Settings Consolidation & M0 Alignment, and F021 Preferences. Start here, then read the current feature's task slice. The roadmap identifies future ownership.
 
 ## Entry points and boundaries
 
@@ -72,6 +72,16 @@ Request flow: `app adapter → application service → domain validation + persi
 | [Capacity service](../src/application/capacity/capacity-service.ts) and [breakdown popover](../src/ui/capacity/BreakdownPopover.tsx) | Load the same calendar inputs for `/capacity` and surface informational events, planned overtime, and post-FTE capacity warnings. |
 | [F005 spec package](../specs/005-team-calendar-availability/) | Spec, plan, tasks, and contracts. Calendar unit, integration, visual, and end-to-end specs cover the calculation and operational workflows. |
 
+## F006 Project & Feature Registry
+
+| Entry point | Responsibility |
+| --- | --- |
+| [Registry page](../src/app/projects/) and [registry UI](../src/ui/registry/) | ART-scoped workspace, Project and Feature forms, and Estimate History. |
+| [Registry API](../src/app/api/registry/) and [application service](../src/application/registry/) | HTTP adapters and transactional ownership, key, revision, and deletion rules. |
+| [Registry domain](../src/domain/registry/) | Validation, shared colour palette, and read-model helpers. |
+| [Registry schema](../src/persistence/schema/registry.ts) and [migration `0008`](../src/persistence/migrations/0008_project_feature_registry.sql) | Project, Feature, sequence, and revision tables. |
+| [F006 spec package](../specs/006-project-feature-registry/) | Requirements, plan, API contract, and verification. |
+
 ## F020 Settings and M0 alignment
 
 | Entry point | Responsibility |
@@ -101,7 +111,7 @@ Request flow: `app adapter → application service → domain validation + persi
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | F002 organization/cadence; F003 categories                                     | Domain model/validation → application use cases → schema/migrations → owning configuration UI and tests. Read conceptual rules before designing tables.           |
 | F004 capacity; F005 calendar                                                   | Start with pure calculations and canonical golden fixtures; add persistence/application adapters and owning routes. Keep calculations authoritative across views. |
-| F006 registry; F007 work items; F008 backlog                                   | Domain → service → schema/migration → UI. Preserve Story/Bug differences, rank, ownership, and audit/history.                                                     |
+| F007 work items; F008 backlog                                   | Domain → service → schema/migration → UI. Preserve Story/Bug differences, rank, ownership, and audit/history.                                                     |
 | F009 Team PI board; F010 dependencies; F011 brief; F012 versions/PI commitment | Planning use cases and persistence remain separate from board coordinates; distinguish full planning versions from immutable official commitments.                |
 | F013 Sprint Planning/Start; F014 execution; F015 closure                       | Lifecycle tests → commitment/Actuals persistence → screen adapters. Preserve scheduled/effective/action dates and transition history.                             |
 | F016 metrics; F017 Team dashboard; F018 ART reporting                          | Test pure metrics against the correct commitment/history sources before charts/exports. Chart-library selection belongs to F016.                                  |

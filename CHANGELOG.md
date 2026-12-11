@@ -2,6 +2,19 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.8.0] - 2026-12-11
+
+### Added
+
+- **PI → Projects & features** (`/projects`) with an independent ART selector, Project and Feature forms, and search and filters by Project, Team, and PI.
+- Per-ART automatic Feature keys, manual key editing, 16 shared Feature pastels, and append-only High-Level Estimate revisions.
+- Migration `0008_project_feature_registry.sql` and registry API routes. Permanent deletion requires confirmation, and references protect Projects and organization records.
+
+### Fixed
+
+- Dialogs and action menus now return keyboard focus to the control that opened them.
+- About now reads the build ID from the configured Next.js build directory.
+
 ## [0.7.0] - 2026-12-09
 
 The operator accepted F021 on 2026-12-11. See the [Phase 07 verification record](specs/021-preferences/tasks.md#phase-07-verification).

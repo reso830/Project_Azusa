@@ -16,7 +16,19 @@ const documents = [
   'docs/architecture/decisions/0003-work-categories-and-allocation.md',
   'docs/architecture/decisions/0004-capacity-engine-and-planner.md',
   'docs/architecture/decisions/0005-team-calendar-and-availability.md',
+  'docs/architecture/decisions/0007-project-feature-registry.md',
   'docs/operations/database-and-recovery.md',
+];
+const registryDocuments = [
+  'docs/REPO_MAP.md',
+  'CHANGELOG.md',
+  'docs/architecture/overview.md',
+  'docs/architecture/domain-model.md',
+  'docs/architecture/data-dictionary.md',
+  'docs/architecture/decisions/0007-project-feature-registry.md',
+  'docs/operations/database-and-recovery.md',
+  'docs/features/006-project-feature-registry.md',
+  'docs/feature-roadmap.md',
 ];
 const read = (file: string) => readFile(path.resolve(file), 'utf8');
 
@@ -39,26 +51,29 @@ function descendants(node: MarkdownNode): MarkdownNode[] {
   return [node, ...(node.children ?? []).flatMap(descendants)];
 }
 
-it('resolves every local README Markdown link and indexes all documentation artifacts', async () => {
+async function localLinkTargets(file: string, content: string) {
   const ast: MarkdownNode = await parsers.markdown.parse(
-    await read('README.md'),
+    content,
     {} as ParserOptions,
   );
-  const targets = descendants(ast).flatMap((node) =>
-    node.url ? [node.url] : [],
-  );
-  expect(targets.length).toBeGreaterThan(0);
   const linked = new Set<string>();
-  for (const target of targets) {
-    if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(target)) continue;
-    const relative = decodeURIComponent(target.split(/[?#]/)[0] ?? '');
-    const resolved = path.resolve(relative || 'README.md');
+  for (const { url } of descendants(ast)) {
+    if (!url || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(url)) continue;
+    const relative = decodeURIComponent(url.split(/[?#]/)[0] ?? '');
+    const resolved = relative
+      ? path.resolve(path.dirname(file), relative)
+      : path.resolve(file);
     await expect(
       stat(resolved),
-      `Broken README link: ${target}`,
+      `Broken link in ${file}: ${url}`,
     ).resolves.toBeDefined();
     linked.add(resolved);
   }
+  return linked;
+}
+
+it('resolves every local README Markdown link and indexes all documentation artifacts', async () => {
+  const linked = await localLinkTargets('README.md', await read('README.md'));
   const required = new Set(documents.filter((file) => file !== 'README.md'));
   async function collect(dir: string) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -79,6 +94,15 @@ it('resolves every local README Markdown link and indexes all documentation arti
       true,
     );
 });
+
+it.each(registryDocuments)(
+  '%s uses current registry terminology and valid local links',
+  async (file) => {
+    const content = await read(file);
+    expect(content).not.toMatch(/\bEEv[123]\b/);
+    await localLinkTargets(file, content);
+  },
+);
 
 it('retains the twenty-one-feature roadmap across five milestones without accepting later features', async () => {
   const features: { id: string; milestone: string; checked: string }[] = [];
