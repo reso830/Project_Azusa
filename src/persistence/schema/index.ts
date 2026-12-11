@@ -4,3 +4,4 @@ export * from './calendar';
 export * from './categories';
 export * from './capacity';
 export * from './preferences';
+export * from './registry';

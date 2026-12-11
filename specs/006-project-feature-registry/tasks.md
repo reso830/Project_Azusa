@@ -70,7 +70,7 @@
 
 **Purpose**: Add `projects`, `feature_key_sequences`, `features`, and `feature_estimate_revisions` via additive migration `0008_project_feature_registry.sql` and verify `0007 → 0008` upgrades, SQL constraints, and CLI `db:backup`/`db:restore` round-trips.
 
-- [ ] **T004** `[US1, US2, US4, US5]` Add Registry Drizzle schema and commit additive migration `0008_project_feature_registry.sql`
+- [x] **T004** `[US1, US2, US4, US5]` Add Registry Drizzle schema and commit additive migration `0008_project_feature_registry.sql`
   - **Target files/components**: `src/persistence/schema/registry.ts`, `src/persistence/schema/index.ts`, `src/persistence/migrations/0008_project_feature_registry.sql`, `src/persistence/migrations/meta/_journal.json`, `src/persistence/migrations/meta/0008_snapshot.json`
   - **Expected behavior**:
     - `registry.ts`: Define `projects`, `featureKeySequences`, `features`, and `featureEstimateRevisions` matching `data-model.md` exactly:
@@ -85,7 +85,7 @@
   - **Validation/test location**: `tests/integration/registry-migration-backup.test.ts` (`T005`).
   - **Out-of-scope files/components**: `APP_VERSION` bump (`Phase 05`).
 
-- [ ] **T005** `[US5]` Add upgrade migration, SQL constraint & CLI backup/restore integration tests (`tests/integration/registry-migration-backup.test.ts`)
+- [x] **T005** `[US5]` Add upgrade migration, SQL constraint & CLI backup/restore integration tests (`tests/integration/registry-migration-backup.test.ts`)
   - **Target files/components**: `tests/integration/registry-migration-backup.test.ts`
   - **Expected behavior**:
     - Upgrade a populated `0007_preferences` PGlite cluster through `0008_project_feature_registry.sql` and verify 100% of existing M0, F020, and F021 records survive intact.
