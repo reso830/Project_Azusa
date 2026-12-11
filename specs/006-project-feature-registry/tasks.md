@@ -27,7 +27,7 @@
 
 **Purpose**: Establish pure TypeScript domain contracts, the canonical 16-colour Feature pastel palette, Project hex presets, strict Zod validation schemas, and derived read-model helpers — verified deterministically with Vitest.
 
-- [ ] **T001** `[P]` `[US1, US2, US3, US4]` Create Feature pastel palette, Project colour presets, and registry read-model helpers
+- [x] **T001** `[P]` `[US1, US2, US3, US4]` Create Feature pastel palette, Project colour presets, and registry read-model helpers
   - **Target files/components**: `src/domain/registry/feature-palette.ts`, `src/domain/registry/read-models.ts`
   - **Expected behavior**:
     - `feature-palette.ts`: Export `FEATURE_PASTEL_TOKENS` and `FEATURE_PASTEL_PALETTE` with all 16 predefined pastel entries (original 8 from Handoff §14.2 unchanged: `sky`, `aqua`, `lilac`, `sand`, `rose`, `moss`, `slate`, `clay`; plus 8 extended entries from `A4`: `coral`, `butter`, `mint`, `ice`, `periwinkle`, `orchid`, `tangerine`, `olive` with exact `bg`, `border`, and `swatch` hex values), `DEFAULT_FEATURE_COLOR_TOKEN = 'sky'`, `FEATURE_PASTEL_BY_TOKEN`, `getFeaturePastel(token)`, and `PROJECT_COLOR_PRESETS` (10 preset 6-digit hex swatches: `#2F62C8`, `#2E8B57`, `#C93A3A`, `#E8890C`, `#7A4CC2`, `#11806F`, `#B8407E`, `#3F4148`, `#A39C93`, `#00B0F0`).
@@ -36,7 +36,7 @@
   - **Validation/test location**: `tests/unit/registry-domain.test.ts` (`T003`).
   - **Out-of-scope files/components**: Persistence (`Phase 02`), UI (`Phase 04`).
 
-- [ ] **T002** `[P]` `[US1, US2, US4]` Create strict Zod schemas for Projects, Features, and High-Level Estimate revisions
+- [x] **T002** `[P]` `[US1, US2, US4]` Create strict Zod schemas for Projects, Features, and High-Level Estimate revisions
   - **Target files/components**: `src/domain/registry/schemas.ts`
   - **Expected behavior**:
     - Export `.strict()` Zod schemas:
@@ -52,7 +52,7 @@
   - **Validation/test location**: `tests/unit/registry-domain.test.ts` (`T003`).
   - **Out-of-scope files/components**: Service/HTTP (`Phase 03`).
 
-- [ ] **T003** `[US1, US2, US3, US4]` Add comprehensive pure domain unit tests (`tests/unit/registry-domain.test.ts`)
+- [x] **T003** `[US1, US2, US3, US4]` Add comprehensive pure domain unit tests (`tests/unit/registry-domain.test.ts`)
   - **Target files/components**: `tests/unit/registry-domain.test.ts`
   - **Expected behavior**:
     - Verify all 16 `FEATURE_PASTEL_PALETTE` tokens match exact `bg`/`border`/`swatch` hex codes from `spec.md` (original 8 Handoff §14.2 + 8 new `A4` tokens) and unknown tokens fail validation.
