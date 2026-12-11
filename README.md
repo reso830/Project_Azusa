@@ -109,6 +109,7 @@ Start with the repository map to find relevant modules before making changes.
 | [F003 feature brief](docs/features/003-work-categories-allocation.md)                    | Work categories and allocation scope and acceptance criteria          |
 | [F004 feature brief](docs/features/004-capacity-engine-planner.md)                       | Capacity engine and planner scope and acceptance criteria             |
 | [F005 feature brief](docs/features/005-team-calendar-availability.md)                    | Team calendar and availability scope and acceptance criteria          |
+| [F006 feature brief](docs/features/006-project-feature-registry.md)                      | Project and Feature registry scope and acceptance criteria            |
 | [F020 feature brief](docs/features/020-settings-m0-alignment.md)                         | Settings consolidation and M0 alignment scope and acceptance criteria |
 | [F021 feature brief](docs/features/021-preferences.md)                                   | Preferences scope and acceptance criteria                             |
 | [Design handoff v3.1](docs/handoffs/azusa-handoff-v3.1.zip)                              | Settings, Calendar, and Preferences prototypes and design decisions   |
