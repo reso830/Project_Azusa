@@ -115,6 +115,7 @@ Start with the repository map to find relevant modules before making changes.
 | [F006 feature brief](docs/features/006-project-feature-registry.md)                      | Project and Feature registry scope and acceptance criteria            |
 | [F020 feature brief](docs/features/020-settings-m0-alignment.md)                         | Settings consolidation and M0 alignment scope and acceptance criteria |
 | [F021 feature brief](docs/features/021-preferences.md)                                   | Preferences scope and acceptance criteria                             |
+| [Design handoff v4.0](docs/handoffs/azusa-handoff-v4.0.zip)                              | Updated prototype, design notes, and assets                           |
 | [Design handoff v3.2](docs/handoffs/azusa-handoff-v3.2.zip)                              | Project & Feature Registry boards and amendments                      |
 | [Design handoff v3.1](docs/handoffs/azusa-handoff-v3.1.zip)                              | Settings, Calendar, and Preferences prototypes and design decisions   |
 | [Design handoff v3](docs/handoffs/azusa-handoff-v3.zip)                                  | Earlier F020 Settings, Calendar, and Capacity design reference        |
