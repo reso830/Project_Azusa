@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 21 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 7 / 21 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006–F019 remain planned.
+**Progress:** 7 / 21 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F007–F019 remain planned.
 
 ---
 
@@ -76,7 +76,7 @@ The roadmap contains **5 milestones and 21 features**. Feature checkboxes should
 
 - [ ] **F006 — Project & Feature Registry**
   - Lightweight Project and Feature management. A Project is a long-lived umbrella for Features and may span PIs and Teams. A Feature belongs to exactly one Project, one owning Team, and one PI. Provide basic list/create/edit flows and association visibility, including the Feature metadata already defined by the domain model (key/name, target date, estimate revisions, and colour); do not build a Project workspace, progress dashboard, cross-Team workbench, or analytics.
-  - No dedicated prototype is required; define the minimal registry/form UI during this feature.
+  - Available in 0.8.0 at **PI → Projects & features**. Operator UAT is pending. See the [feature brief](features/006-project-feature-registry.md) and [F006 tasks and verification](../specs/006-project-feature-registry/tasks.md).
   - Dependencies: F002, F020, F021.
 
 - [ ] **F007 — Work Item Management**

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
@@ -403,13 +403,22 @@ it('serves Backup and Data and About on a health problem and returns 503 for an 
       nextSteps: failure.recoveryHint,
     },
   });
-  expect(await json(await readAbout(), 200)).toEqual({
-    appVersion: APP_VERSION,
-    buildId: expect.any(String),
-    tagline: 'SAFe planning for Scrum Masters',
-    databasePath: dbDir,
-    lastBackup: null,
-  });
+  vi.stubEnv('AZUSA_NEXT_DIST_DIR', root);
+  try {
+    expect(await json(await readAbout(), 200)).toMatchObject({
+      buildId: 'development',
+    });
+    await writeFile(path.join(root, 'BUILD_ID'), 'isolated-build\n');
+    expect(await json(await readAbout(), 200)).toEqual({
+      appVersion: APP_VERSION,
+      buildId: 'isolated-build',
+      tagline: 'SAFe planning for Scrum Masters',
+      databasePath: dbDir,
+      lastBackup: null,
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
   expect(getDbContext).not.toHaveBeenCalled();
   expect(getCachedDbError).not.toHaveBeenCalled();
 

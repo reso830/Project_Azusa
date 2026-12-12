@@ -10,6 +10,7 @@ import {
   Picker,
   RecordActions,
   RowsState,
+  closeActionDisclosure,
   optionsFor,
   useDismissActionDisclosure,
   useRows,
@@ -458,7 +459,7 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
               <button
                 type="button"
                 onClick={() => {
-                  if (newMenu.current) newMenu.current.open = false;
+                  closeActionDisclosure(newMenu.current);
                   open({ type: 'art' });
                 }}
               >
@@ -468,7 +469,7 @@ export function TeamsAndMembersPanel({ onMutated }: PanelProps) {
                 type="button"
                 disabled={!art || art.recordStatus === 'archived'}
                 onClick={() => {
-                  if (newMenu.current) newMenu.current.open = false;
+                  closeActionDisclosure(newMenu.current);
                   open({ type: 'team' });
                 }}
               >

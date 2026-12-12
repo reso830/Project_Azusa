@@ -2,6 +2,20 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.8.0] - 2026-12-11
+
+### Added
+
+- **PI → Projects & features** (`/projects`) with the dedicated Kumiko `projects` icon, an independent ART switcher in the header, and a sortable Features table. The workspace and dialogs follow v3.2 Boards 4f and 4f.1, with inline autosave in Feature details.
+- Per-ART automatic Feature keys, a next-key preview, and 16 Project colour presets drawn from the shared Feature palette, with a custom hex option.
+- High-Level Estimate History with audit details and editing for the latest revision. Adding another revision makes the previous one read-only.
+- Migration `0008_project_feature_registry.sql` and registry API routes. A Project that still has Features offers to move them all to another Project in the same ART before deletion.
+
+### Fixed
+
+- Dialogs and action menus now return keyboard focus to the control that opened them.
+- About now reads the build ID from the configured Next.js build directory.
+
 ## [0.7.0] - 2026-12-09
 
 The operator accepted F021 on 2026-12-11. See the [Phase 07 verification record](specs/021-preferences/tasks.md#phase-07-verification).

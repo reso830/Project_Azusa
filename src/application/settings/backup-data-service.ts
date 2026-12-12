@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { listCompletedBackups } from '../../persistence/backup';
 import { APP_VERSION } from '../../persistence/version';
 import { getFoundationHealth } from '../health/health-service';
@@ -45,8 +46,12 @@ export async function getBackupAndDataView(options?: HealthOptions) {
 }
 
 async function readBuildId() {
+  const buildIdPath = path.join(
+    process.env.AZUSA_NEXT_DIST_DIR || '.next',
+    'BUILD_ID',
+  );
   try {
-    return (await readFile('.next/BUILD_ID', 'utf8')).trim() || 'development';
+    return (await readFile(buildIdPath, 'utf8')).trim() || 'development';
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
       return 'development';

@@ -30,6 +30,7 @@ import {
 } from '../../domain/organization/schemas';
 import {
   absences,
+  features,
   locations,
   members,
   memberTeamAssignments as assignments,
@@ -41,6 +42,7 @@ import {
   sprintCeremonies,
   overheadDeductions,
   pis,
+  projects,
   teams,
   teamPiVelocityOverrides,
   trains,
@@ -140,11 +142,19 @@ export async function deleteTrain(db: PgliteDatabase, trainId: string) {
   const { id } = validate(IdPathSchema, { id: trainId });
   return writeOrganization(
     db,
-    async (tx) =>
-      requireRecord(
+    async (tx) => {
+      if (
+        (await tx.$count(projects, eq(projects.trainId, id))) ||
+        (await tx.$count(features, eq(features.trainId, id)))
+      )
+        throw new ConflictError(
+          'Remove the ART’s Projects and Features before deleting it.',
+        );
+      return requireRecord(
         await tx.delete(trains).where(eq(trains.id, id)).returning(),
         'ART',
-      ),
+      );
+    },
     'Remove the ART’s Teams, PIs, and Categories before deleting it.',
   );
 }
@@ -316,6 +326,10 @@ export async function deleteTeam(
   return writeOrganization(
     db,
     async (tx) => {
+      if (await tx.$count(features, eq(features.owningTeamId, id)))
+        throw new ConflictError(
+          'Reassign or remove this Team’s Features before deleting it.',
+        );
       if (
         await tx.$count(overheadDeductions, eq(overheadDeductions.teamId, id))
       )

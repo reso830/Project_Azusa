@@ -33,6 +33,14 @@ export const destinations: Destination[] = [
     feature: 'F011',
   },
   {
+    group: 'PI',
+    title: 'Projects & features',
+    href: '/projects',
+    icon: 'projects',
+    milestone: 'M1',
+    feature: 'F006',
+  },
+  {
     group: 'Capacity',
     title: 'Team calendar',
     href: '/calendar',
@@ -81,3 +89,9 @@ export const destinations: Destination[] = [
     feature: 'F017',
   },
 ];
+
+export function getDestinationByHref(href: string): Destination {
+  const destination = destinations.find((item) => item.href === href);
+  if (!destination) throw new Error(`Unknown navigation destination: ${href}`);
+  return destination;
+}

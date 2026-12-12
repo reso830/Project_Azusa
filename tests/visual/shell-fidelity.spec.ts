@@ -390,7 +390,7 @@ for (const width of [1440, 1024, 768]) {
     await nav.click();
     const menu = page.locator('#azusa-navigation');
     expect((await bounds(menu)).width).toBe(290);
-    await expect(menu.locator('a')).toHaveCount(9);
+    await expect(menu.locator('a')).toHaveCount(10);
     await expect(menu.getByRole('link', { name: 'Settings' })).toHaveCount(0);
     await expect(
       menu.getByRole('link', { name: 'Team PI board', exact: true }),
@@ -661,10 +661,10 @@ for (const width of [1440, 1024, 768]) {
   });
 }
 
-test('all nine destinations render with their intended screen', async ({
+test('all ten destinations render with their intended screen', async ({
   page,
 }) => {
-  test.setTimeout(90000); // Includes cold compilation across nine routes.
+  test.setTimeout(90000); // Includes cold compilation across ten routes.
   await freezeClock(page);
   for (const destination of destinations) {
     await page.goto(destination.href);
@@ -687,6 +687,12 @@ test('all nine destinations render with their intended screen', async ({
       ).toHaveAttribute('href', '/sprint-planning');
       continue;
     }
+    if (destination.href === '/projects') {
+      await expect(page.getByRole('main')).not.toContainText(
+        'This feature is not yet implemented.',
+      );
+      continue;
+    }
     await expect(page.locator('main')).toContainText(
       `${destination.milestone} · ${destination.feature}`,
     );
@@ -701,14 +707,14 @@ test('all nine destinations render with their intended screen', async ({
   await expect(page).toHaveURL('/settings/organization/arts-and-teams');
 });
 
-test('all 47 Kumiko icons preserve wrapper geometry and size ramp', async ({
+test('all 48 Kumiko icons preserve wrapper geometry and size ramp', async ({
   page,
 }, info) => {
   const names = Object.keys(kumikoIcons) as KumikoIconName[];
   await page.setContent(
     `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:20px;background:#F4F1EC;padding:30px">${names.map((name) => `<div>${renderToStaticMarkup(createElement(KumikoIcon, { name, size: 40, label: name }))}<p>${name}</p></div>`).join('')}</div>`,
   );
-  await expect(page.locator('svg')).toHaveCount(47);
+  await expect(page.locator('svg')).toHaveCount(48);
   for (const icon of await page.locator('svg').all()) {
     await expect(icon).toHaveAttribute('viewBox', '0 0 24 24');
     await expect(icon).toHaveAttribute('fill', 'none');

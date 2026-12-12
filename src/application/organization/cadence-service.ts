@@ -19,6 +19,7 @@ import {
   UpdatePiSchema,
 } from '../../domain/organization/schemas';
 import {
+  features,
   iterations,
   overheadDeductions,
   pis,
@@ -245,6 +246,10 @@ export async function deletePi(
   return writeOrganization(
     db,
     async (tx) => {
+      if (await tx.$count(features, eq(features.piId, id)))
+        throw new ConflictError(
+          'Reassign or remove this PI’s Features before deleting it.',
+        );
       if (
         await tx.$count(
           teamPiVelocityOverrides,

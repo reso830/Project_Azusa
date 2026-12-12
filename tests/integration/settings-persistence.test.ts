@@ -337,7 +337,7 @@ it('exposes database health and About metadata even when the active database fai
   expect(await getBackupAndDataView(options)).toMatchObject({
     database: {
       status: 'healthy',
-      schemaVersion: '0007_preferences',
+      schemaVersion: '0008_project_feature_registry',
       issue: null,
       nextSteps: null,
     },
