@@ -194,6 +194,54 @@ test('uses the registry workspace, edits the latest estimates and moves Features
   await expect(
     detail.getByRole('textbox', { name: 'Feature title' }),
   ).toHaveValue('One-page checkout', timeout);
+  await expect(detail.locator('select, input[type="date"]')).toHaveCount(0);
+  await detail.getByLabel('Team: Palawan', { exact: true }).click();
+  await detail.getByRole('button', { name: 'Cebu', exact: true }).click();
+  await expect(detail.getByLabel('Team: Cebu', { exact: true })).toBeVisible(
+    timeout,
+  );
+  await detail.getByLabel('PI: PI-2027.1', { exact: true }).click();
+  await detail.getByRole('button', { name: 'PI-2027.2', exact: true }).click();
+  await expect(detail.getByLabel('PI: PI-2027.2', { exact: true })).toBeVisible(
+    timeout,
+  );
+  await detail.getByLabel('Project: Checkout Revamp', { exact: true }).click();
+  await detail
+    .getByRole('button', { name: 'Platform Hygiene', exact: true })
+    .click();
+  await expect(
+    detail.getByLabel('Project: Platform Hygiene', { exact: true }),
+  ).toBeVisible(timeout);
+  await detail.getByLabel('Project: Platform Hygiene', { exact: true }).click();
+  await detail
+    .getByRole('button', { name: 'Checkout Revamp', exact: true })
+    .click();
+  await expect(
+    detail.getByLabel('Project: Checkout Revamp', { exact: true }),
+  ).toBeVisible(timeout);
+  const noDate = detail.getByLabel('Target date: No target date', {
+    exact: true,
+  });
+  await noDate.click();
+  await page.keyboard.press('Escape');
+  await expect(noDate).toBeFocused();
+  await expect(detail).toBeVisible();
+  await noDate.press('Enter');
+  await detail.getByRole('button', { name: 'Next month' }).click();
+  const calendarDays = detail
+    .getByRole('group', { name: 'Days of the month' })
+    .getByRole('button');
+  const dayName = await calendarDays.nth(1).getAttribute('aria-label');
+  await calendarDays.first().press('ArrowRight');
+  await expect(calendarDays.nth(1)).toBeFocused();
+  await calendarDays.nth(1).press('Enter');
+  const selectedDate = detail.getByLabel(`Target date: ${dayName}`, {
+    exact: true,
+  });
+  await expect(selectedDate).toBeVisible(timeout);
+  await selectedDate.click();
+  await detail.getByRole('button', { name: 'Clear target date' }).click();
+  await expect(noDate).toBeVisible(timeout);
   await detail
     .getByRole('textbox', { name: 'Feature title' })
     .fill('Checkout in one page');

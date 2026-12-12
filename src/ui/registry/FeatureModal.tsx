@@ -17,11 +17,14 @@ import {
 import { RegistryErrorBox } from './RegistryErrorBox';
 import styles from './registry.module.css';
 
-export const featureColours = FEATURE_PASTEL_PALETTE.map((pastel) => ({
-  ...pastel,
-  value: pastel.token,
-  label: pastel.token[0]!.toUpperCase() + pastel.token.slice(1),
-}));
+export const featureColours = FEATURE_PASTEL_PALETTE.map(
+  ({ token, bg, swatch }) => ({
+    bg,
+    border: swatch,
+    value: token,
+    label: token[0]!.toUpperCase() + token.slice(1),
+  }),
+);
 
 export function FeatureModal({
   view,

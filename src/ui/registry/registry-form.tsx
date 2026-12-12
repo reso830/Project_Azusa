@@ -3,7 +3,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { HighLevelEstimateUnit } from '@/domain/registry/schemas';
 import type { EstimateRevisionView } from '@/domain/registry/read-models';
-import { KumikoIcon } from '../icons/KumikoIcon';
 import styles from './registry.module.css';
 
 export function useRegistryAction() {
@@ -111,7 +110,6 @@ type Swatch<T> = {
   label: string;
   bg: string;
   border: string;
-  swatch: string;
 };
 
 export function RegistryPalette<T extends string>({
@@ -176,18 +174,7 @@ export function RegistryPalette<T extends string>({
             style={{ backgroundColor: colour.bg, borderColor: colour.border }}
             onClick={() => onChange(colour.value)}
             onKeyDown={(event) => move(event, index)}
-          >
-            <span
-              className={styles.swatchDot}
-              style={{ backgroundColor: colour.swatch }}
-              aria-hidden="true"
-            />
-            {index === selected && (
-              <span className={styles.swatchCheck}>
-                <KumikoIcon name="check" size={13} />
-              </span>
-            )}
-          </button>
+          />
         ))}
       </div>
     </div>

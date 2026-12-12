@@ -22,6 +22,7 @@ import {
   WorkItemHeading,
   WorkItemMeta,
 } from './WorkItemModalLayout';
+import { WorkItemDatePicker, WorkItemSelect } from './WorkItemPickers';
 import styles from './registry.module.css';
 
 type Field =
@@ -103,6 +104,7 @@ export function FeatureDetailModal({
   }
 
   const selectedEstimate = feature?.currentEstimate;
+  const pastel = feature ? getFeaturePastel(feature.colorToken) : undefined;
   const colourLabel = featureColours.find(
     (colour) => colour.value === feature?.colorToken,
   )?.label;
@@ -143,7 +145,7 @@ export function FeatureDetailModal({
         {feature && (
           <>
             <WorkItemHeading
-              stripe={getFeaturePastel(feature.colorToken).swatch}
+              stripe={pastel!.swatch}
               identity={
                 <span className={styles.mono}>{feature.featureKey}</span>
               }
@@ -187,79 +189,32 @@ export function FeatureDetailModal({
               }
             />
             <WorkItemMeta>
-              <label>
-                Project
-                <span className={styles.metaProject}>
-                  <i
-                    aria-hidden="true"
-                    style={{ backgroundColor: feature.projectColor }}
-                  />
-                  <select
-                    aria-label="Project"
-                    value={feature.projectId}
-                    disabled={action.busy}
-                    onChange={(event) =>
-                      void save('projectId', event.target.value)
-                    }
-                  >
-                    {view.projects.map(({ id, name }) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </span>
-              </label>
-              <label>
-                Team
-                <select
-                  aria-label="Team"
-                  value={feature.owningTeamId}
-                  disabled={action.busy}
-                  onChange={(event) =>
-                    void save('owningTeamId', event.target.value)
-                  }
-                >
-                  {activeOptions(view.teams, feature.owningTeamId).map(
-                    ({ id, name, recordStatus }) => (
-                      <option key={id} value={id}>
-                        {name}
-                        {recordStatus === 'archived' && ' (Archived)'}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </label>
-              <label>
-                PI
-                <select
-                  aria-label="PI"
-                  value={feature.piId}
-                  disabled={action.busy}
-                  onChange={(event) => void save('piId', event.target.value)}
-                >
-                  {activeOptions(view.pis, feature.piId).map(
-                    ({ id, name, recordStatus }) => (
-                      <option key={id} value={id}>
-                        {name}
-                        {recordStatus === 'archived' && ' (Archived)'}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </label>
-              <label>
-                Target date
-                <input
-                  type="date"
-                  aria-label="Target date"
-                  value={feature.targetDate ?? ''}
-                  disabled={action.busy}
-                  onChange={(event) =>
-                    void save('targetDate', event.target.value || null)
-                  }
-                />
-              </label>
+              <WorkItemSelect
+                label="Project"
+                value={feature.projectId}
+                options={view.projects}
+                disabled={action.busy}
+                onChange={(value) => void save('projectId', value)}
+              />
+              <WorkItemSelect
+                label="Team"
+                value={feature.owningTeamId}
+                options={activeOptions(view.teams, feature.owningTeamId)}
+                disabled={action.busy}
+                onChange={(value) => void save('owningTeamId', value)}
+              />
+              <WorkItemSelect
+                label="PI"
+                value={feature.piId}
+                options={activeOptions(view.pis, feature.piId)}
+                disabled={action.busy}
+                onChange={(value) => void save('piId', value)}
+              />
+              <WorkItemDatePicker
+                value={feature.targetDate}
+                disabled={action.busy}
+                onChange={(value) => void save('targetDate', value)}
+              />
               <div>
                 <abbr title="The Current High-Level Estimate, from the latest revision below. Days and weeks are never converted to story points.">
                   High-Level Estimate
@@ -444,8 +399,17 @@ export function FeatureDetailModal({
                     <RegistryMenu
                       label={`Feature colour: ${colourLabel}`}
                       className={styles.colourMenu}
+                      disabled={action.busy}
                       trigger={
                         <>
+                          <i
+                            aria-hidden="true"
+                            className={styles.pickerSwatch}
+                            style={{
+                              backgroundColor: pastel?.bg,
+                              borderColor: pastel?.swatch,
+                            }}
+                          />
                           {colourLabel}
                           <KumikoIcon name="chevron" size={13} />
                         </>
@@ -472,15 +436,16 @@ export function FeatureDetailModal({
                 <div>
                   <dt>Created</dt>
                   <dd>
-                    <AuditTime value={feature.createdAt} /> ·{' '}
-                    {feature.createdBy}
+                    <span>
+                      <AuditTime value={feature.createdAt} /> ·{' '}
+                      {feature.createdBy}
+                    </span>
                   </dd>
                 </div>
                 <div>
                   <dt>Updated</dt>
                   <dd>
-                    <AuditTime value={feature.updatedAt} /> ·{' '}
-                    {feature.updatedBy}
+                    <AuditTime value={feature.updatedAt} />
                   </dd>
                 </div>
               </WorkItemDetails>

@@ -15,7 +15,6 @@ const colours = PROJECT_COLOR_PRESETS.map((hex) => ({
   label: projectColorLabel(hex),
   bg: hex,
   border: hex,
-  swatch: hex,
 }));
 
 export function ProjectModal({

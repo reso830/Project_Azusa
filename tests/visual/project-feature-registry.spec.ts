@@ -163,6 +163,13 @@ test('registry dialogs match Board 4f.1 width and feedback geometry', async ({
   await showNew('feature');
   dialog = page.getByRole('dialog', { name: 'New feature' });
   expect(await width(dialog)).toBe(540);
+  const sky = dialog.getByRole('radio', { name: 'Sky', exact: true });
+  await expect(sky).toHaveAttribute('aria-checked', 'true');
+  await expect(sky).toBeEmpty();
+  await expect(sky).toHaveCSS(
+    'box-shadow',
+    'rgb(255, 255, 255) 0px 0px 0px 2px, rgb(26, 27, 34) 0px 0px 0px 4px',
+  );
   await page.screenshot({ path: info.outputPath('new-feature.png') });
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await page
@@ -172,6 +179,21 @@ test('registry dialogs match Board 4f.1 width and feedback geometry', async ({
   expect(await width(dialog)).toBe(960);
   await expect(
     dialog.getByRole('heading', { name: 'Estimate History' }),
+  ).toBeVisible();
+  const detailsRows = dialog
+    .getByRole('region', { name: 'Details' })
+    .locator('dl > div');
+  expect(
+    await detailsRows.evaluateAll((rows) =>
+      rows.every((row) => {
+        const label = row.querySelector('dt')!.getBoundingClientRect();
+        const value = row.querySelector('dd')!.getBoundingClientRect();
+        return label.top === value.top && label.height === value.height;
+      }),
+    ),
+  ).toBe(true);
+  await expect(
+    dialog.getByLabel('Target date: Mar 26, 2027', { exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath('feature-detail.png') });
   for (const viewport of [1024, 768]) {
