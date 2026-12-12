@@ -36,7 +36,7 @@ export const destinations: Destination[] = [
     group: 'PI',
     title: 'Projects & features',
     href: '/projects',
-    icon: 'legend',
+    icon: 'projects',
     milestone: 'M1',
     feature: 'F006',
   },

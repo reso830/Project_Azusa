@@ -322,7 +322,7 @@ export function MutationDialog({
   close,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   subtitle?: string;
   className?: string;
   busy: boolean;

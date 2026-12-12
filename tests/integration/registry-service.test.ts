@@ -106,6 +106,7 @@ it('returns an empty snapshot when no ART is active, then defaults to the first 
   expect(await registry.getRegistryView(db)).toEqual({
     trains: [],
     selectedTrainId: null,
+    nextFeatureKey: null,
     teams: [],
     pis: [],
     projects: [],
@@ -434,6 +435,113 @@ it('preserves ownership, audit history, counters, and deletion guards across reg
       .where(eq(featureKeySequences.trainId, artB)),
   ).toEqual([]);
 }, 30000);
+
+it('previews keys without consuming them and preserves audit and history on edits and moves', async () => {
+  await seedOrganization();
+  const add = (trainId: string, name: string) =>
+    registry.createProject(db, { trainId, name, color: '#4A7FD4' });
+  const source = await add(artA, 'Checkout');
+  const target = await add(artA, 'Wallet');
+  const foreign = await add(artB, 'Foreign');
+  const input = {
+    projectId: source.id,
+    owningTeamId: palawan,
+    piId: piA,
+    name: 'Cards',
+    colorToken: 'sky',
+  };
+  const manual = await registry.createFeature(db, {
+    ...input,
+    featureKey: 'f-1',
+  });
+  expect(
+    (await registry.getRegistryView(db, { trainId: artA })).nextFeatureKey,
+  ).toBe('F-2');
+  expect(await db.select().from(featureKeySequences)).toEqual([]);
+  const auto = await registry.createFeature(
+    db,
+    { ...input, initialEstimate: { value: 1, unit: 'weeks' } },
+    { actor: 'creator' },
+  );
+  const first = auto.currentEstimate!;
+  expect(auto.featureKey).toBe('F-2');
+  await expect(
+    registry.updateLatestEstimateRevision(db, manual.id, first.id, {
+      note: 'x',
+    }),
+  ).rejects.toMatchObject({ status: 404 });
+  const edited = await registry.updateLatestEstimateRevision(
+    db,
+    auto.id,
+    first.id,
+    { note: 'Updated' },
+    { actor: 'editor' },
+  );
+  expect(edited.revision).toEqual({
+    ...first,
+    note: 'Updated',
+    editedAt: expect.any(String),
+    editedBy: 'editor',
+  });
+  expect(edited.feature.updatedBy).toBe('editor');
+  const appended = await registry.addFeatureEstimateRevision(db, auto.id, {
+    value: 5,
+    unit: 'sp',
+  });
+  await expect(
+    registry.updateLatestEstimateRevision(db, auto.id, first.id, {
+      note: 'Older',
+    }),
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(
+    registry.moveProjectFeatures(db, source.id, {
+      targetProjectId: foreign.id,
+    }),
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(
+    registry.moveProjectFeatures(db, source.id, { targetProjectId: source.id }),
+  ).rejects.toMatchObject({ status: 400 });
+  await db
+    .update(trains)
+    .set({ recordStatus: 'archived' })
+    .where(eq(trains.id, artA));
+  await expect(
+    registry.updateLatestEstimateRevision(db, auto.id, appended.revision.id, {
+      note: 'Archived',
+    }),
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(
+    registry.moveProjectFeatures(db, source.id, { targetProjectId: target.id }),
+  ).rejects.toMatchObject({ status: 409 });
+  await db
+    .update(trains)
+    .set({ recordStatus: 'active' })
+    .where(eq(trains.id, artA));
+  expect(
+    await registry.moveProjectFeatures(
+      db,
+      source.id,
+      { targetProjectId: target.id },
+      { actor: 'mover' },
+    ),
+  ).toMatchObject({
+    moved: 2,
+    project: { featureCount: 0 },
+    target: { featureCount: 2 },
+  });
+  expect(await registry.getFeatureDetail(db, auto.id)).toMatchObject({
+    id: auto.id,
+    projectId: target.id,
+    featureKey: auto.featureKey,
+    owningTeamId: palawan,
+    piId: piA,
+    updatedBy: 'mover',
+    estimateHistory: appended.feature.estimateHistory,
+  });
+  expect(await registry.deleteProject(db, source.id)).toEqual({
+    deletedId: source.id,
+  });
+});
 
 it('lists Feature keys in numeric order regardless of creation order', async () => {
   await seedOrganization();

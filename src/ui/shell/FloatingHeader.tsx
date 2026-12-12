@@ -42,6 +42,7 @@ export function FloatingHeader() {
     pathname === '/preferences' || pathname.startsWith('/preferences/');
   const hideContext = organization || preferences;
   const calendar = pathname === '/calendar';
+  const registry = pathname === '/projects';
   return (
     <header className={styles.header}>
       <div aria-hidden="true" className={styles.headerFade}>
@@ -53,19 +54,28 @@ export function FloatingHeader() {
       />
       {!hideContext && (
         <>
-          <HeaderContextSelector
-            open={
-              overlay === 'team' ||
-              overlay === 'pi' ||
-              (calendar && overlay === 'sprint')
-                ? overlay
-                : null
-            }
-            showSprint={calendar}
-            onTeamOpenChange={team}
-            onPiOpenChange={pi}
-            onSprintOpenChange={sprint}
-          />
+          {registry ? (
+            <nav
+              aria-label="Context"
+              id="registry-art-slot"
+              className={styles.registryContext}
+              inert={overlay !== null}
+            />
+          ) : (
+            <HeaderContextSelector
+              open={
+                overlay === 'team' ||
+                overlay === 'pi' ||
+                (calendar && overlay === 'sprint')
+                  ? overlay
+                  : null
+              }
+              showSprint={calendar}
+              onTeamOpenChange={team}
+              onPiOpenChange={pi}
+              onSprintOpenChange={sprint}
+            />
+          )}
           <TodayWidget hiddenForSearchOverlap={overlay === 'search'} />
         </>
       )}

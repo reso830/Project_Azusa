@@ -1,6 +1,8 @@
 # Pre-Implementation Plan Review Checklist: Project & Feature Registry (F006)
 
 **Gate result**: PASS
+
+This record covers the original v3.1 plan. For the amended rules, see the [v3.2 specification](../spec.md).
 **Review date**: 2026-12-11 (final re-review)
 
 Check numbers follow current worksheet order from 01 to 27. The initial review used 26 checks.

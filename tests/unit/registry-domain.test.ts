@@ -6,6 +6,7 @@ import {
   FEATURE_PASTEL_TOKENS,
   PROJECT_COLOR_PRESETS,
   getFeaturePastel,
+  projectColorLabel,
 } from '@/domain/registry/feature-palette';
 import {
   deriveCurrentHighLevelEstimate,
@@ -18,7 +19,9 @@ import {
   CreateFeatureSchema,
   CreateProjectSchema,
   HighLevelEstimateInputSchema,
+  MoveProjectFeaturesSchema,
   RegistryQuerySchema,
+  UpdateEstimateRevisionSchema,
   UpdateFeatureSchema,
   UpdateProjectSchema,
   formatAutoFeatureKey,
@@ -81,23 +84,40 @@ describe('registry palettes', () => {
     });
   });
 
-  it('provides the ten Project swatches', () => {
-    expect(PROJECT_COLOR_PRESETS).toEqual([
-      '#2F62C8',
-      '#2E8B57',
-      '#C93A3A',
-      '#E8890C',
-      '#7A4CC2',
-      '#11806F',
-      '#B8407E',
-      '#3F4148',
-      '#A39C93',
-      '#00B0F0',
-    ]);
+  it('derives the sixteen Project swatches from the Feature palette', () => {
+    expect(PROJECT_COLOR_PRESETS).toEqual(
+      FEATURE_PASTEL_PALETTE.map(({ swatch }) => swatch),
+    );
+    expect(projectColorLabel('#4a7fd4')).toBe('Sky');
+    expect(projectColorLabel('#123456')).toBe('Custom');
+    expect(
+      CreateProjectSchema.parse({ ...projectInput, color: '#123456' }).color,
+    ).toBe('#123456');
   });
 });
 
 describe('registry request schemas', () => {
+  it('validates estimate revisions and move targets as strict partial updates and UUID references', () => {
+    expect(UpdateEstimateRevisionSchema.parse({ note: '' })).toEqual({
+      note: null,
+    });
+    for (const input of [
+      {},
+      { value: 1.234 },
+      { unit: 'hours' },
+      { note: null, revisionNumber: 2 },
+    ])
+      expect(UpdateEstimateRevisionSchema.safeParse(input).success).toBe(false);
+    const input = { targetProjectId: featureInput.projectId };
+    expect(MoveProjectFeaturesSchema.parse(input)).toEqual(input);
+    expect(
+      MoveProjectFeaturesSchema.safeParse({ ...input, count: 2 }).success,
+    ).toBe(false);
+    expect(
+      MoveProjectFeaturesSchema.safeParse({ targetProjectId: 'invalid' })
+        .success,
+    ).toBe(false);
+  });
   it('accepts an optional ART query and rejects invalid IDs or extra fields', () => {
     expect(RegistryQuerySchema.parse({})).toEqual({});
     expect(
@@ -269,6 +289,9 @@ describe('High-Level Estimates', () => {
     expect(formatHighLevelEstimate(15, 'days')).toBe('15 days');
     expect(formatHighLevelEstimate(4.5, 'weeks')).toBe('4.5 weeks');
     expect(formatHighLevelEstimate(20, 'sp')).toBe('20 SP');
+    expect(formatHighLevelEstimate(1, 'days')).toBe('1 day');
+    expect(formatHighLevelEstimate(1, 'weeks')).toBe('1 week');
+    expect(formatHighLevelEstimate(1, 'sp')).toBe('1 SP');
   });
 
   it('derives the current estimate by revision number even if history is unordered', () => {
@@ -280,6 +303,8 @@ describe('High-Level Estimates', () => {
       note: null,
       createdAt: '2026-12-11T09:00:00.000Z',
       createdBy: 'local:sm',
+      editedAt: null,
+      editedBy: null,
     };
     const second: EstimateRevisionView = {
       ...first,

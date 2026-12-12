@@ -32,15 +32,13 @@ export function getFeaturePastel(token: FeatureColorToken): FeaturePastel {
   return FEATURE_PASTEL_BY_TOKEN[token];
 }
 
-export const PROJECT_COLOR_PRESETS = [
-  '#2F62C8',
-  '#2E8B57',
-  '#C93A3A',
-  '#E8890C',
-  '#7A4CC2',
-  '#11806F',
-  '#B8407E',
-  '#3F4148',
-  '#A39C93',
-  '#00B0F0',
-] as const;
+export const PROJECT_COLOR_PRESETS = FEATURE_PASTEL_PALETTE.map(
+  ({ swatch }) => swatch,
+);
+
+export function projectColorLabel(color: string) {
+  const token = FEATURE_PASTEL_PALETTE.find(
+    ({ swatch }) => swatch === color.toUpperCase(),
+  )?.token;
+  return token ? token[0]!.toUpperCase() + token.slice(1) : 'Custom';
+}

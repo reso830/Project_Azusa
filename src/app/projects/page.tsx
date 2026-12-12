@@ -7,7 +7,6 @@ export const dynamic = 'force-dynamic';
 export default function Page() {
   return (
     <div className={styles.workspace}>
-      <h1>Projects &amp; features</h1>
       <RegistryWorkspace />
     </div>
   );

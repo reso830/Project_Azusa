@@ -42,6 +42,8 @@ export type EstimateRevisionView = {
   note: string | null;
   createdAt: string;
   createdBy: string;
+  editedAt: string | null;
+  editedBy: string | null;
 };
 
 export type FeatureSummary = RegistryAudit & {
@@ -72,6 +74,7 @@ export type FeatureDetail = FeatureSummary & {
 export type RegistryView = {
   trains: RegistryTrainOption[];
   selectedTrainId: string | null;
+  nextFeatureKey: string | null;
   teams: RegistryTeamOption[];
   pis: RegistryPiOption[];
   projects: ProjectSummary[];
@@ -114,5 +117,6 @@ export function formatHighLevelEstimate(
   value: number,
   unit: HighLevelEstimateUnit,
 ): string {
-  return `${value} ${unit === 'sp' ? 'SP' : unit}`;
+  const label = unit === 'sp' ? 'SP' : value === 1 ? unit.slice(0, -1) : unit;
+  return `${value} ${label}`;
 }

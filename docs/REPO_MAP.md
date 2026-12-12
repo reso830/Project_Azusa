@@ -78,8 +78,11 @@ Request flow: `app adapter → application service → domain validation + persi
 | --- | --- |
 | [Registry page](../src/app/projects/) and [registry UI](../src/ui/registry/) | ART-scoped workspace, Project and Feature forms, and Estimate History. |
 | [Registry API](../src/app/api/registry/) and [application service](../src/application/registry/) | HTTP adapters and transactional ownership, key, revision, and deletion rules. |
+| [Edit latest revision](../src/app/api/registry/features/%5Bid%5D/estimates/%5BrevisionId%5D/route.ts) and [move all Features](../src/app/api/registry/projects/%5Bid%5D/move-features/route.ts) | Update the latest estimate revision and move a Project's Features within one ART. |
+| [Estimate revision modal](../src/ui/registry/EstimateRevisionModal.tsx) and [work-item modal layout](../src/ui/registry/WorkItemModalLayout.tsx) | Add and edit revisions, and provide reusable header, metadata, and Details sections. |
 | [Registry domain](../src/domain/registry/) | Validation, shared colour palette, and read-model helpers. |
 | [Registry schema](../src/persistence/schema/registry.ts) and [migration `0008`](../src/persistence/migrations/0008_project_feature_registry.sql) | Project, Feature, sequence, and revision tables. |
+| [Registry visual tests](../tests/visual/project-feature-registry.spec.ts) | Responsive workspace and dialog geometry for Boards 4f and 4f.1. |
 | [F006 spec package](../specs/006-project-feature-registry/) | Requirements, plan, API contract, and verification. |
 
 ## F020 Settings and M0 alignment

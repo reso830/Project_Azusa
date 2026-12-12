@@ -12,6 +12,8 @@ import * as project from '@/app/api/registry/projects/[id]/route';
 import * as features from '@/app/api/registry/features/route';
 import * as feature from '@/app/api/registry/features/[id]/route';
 import * as estimates from '@/app/api/registry/features/[id]/estimates/route';
+import { PATCH as patchRevision } from '@/app/api/registry/features/[id]/estimates/[revisionId]/route';
+import { POST as moveFeatures } from '@/app/api/registry/projects/[id]/move-features/route';
 import {
   FoundationError,
   getCachedDbError,
@@ -210,6 +212,8 @@ it('serves all nine registry operations with strict, ART-scoped response contrac
       note: null,
       createdAt: expect.any(String),
       createdBy: 'registry-tester',
+      editedAt: null,
+      editedBy: null,
     },
     estimateHistory: [saved.currentEstimate],
   });
@@ -224,6 +228,7 @@ it('serves all nine registry operations with strict, ART-scoped response contrac
       { id: artB, name: 'Platform', recordStatus: 'active' },
     ],
     selectedTrainId: artA,
+    nextFeatureKey: 'F-2',
     teams: [{ id: teamA, name: 'Palawan', recordStatus: 'active' }],
     pis: [
       {
@@ -406,6 +411,119 @@ it('serves all nine registry operations with strict, ART-scoped response contrac
   expect(
     await json(await project.DELETE(request('DELETE'), projectContext), 200),
   ).toEqual({ deletedId: created.id });
+});
+
+it('edits only the latest revision and moves Features only within their active ART', async () => {
+  const addProject = async (trainId: string, name: string) =>
+    (
+      await json(
+        await projects.POST(
+          request('POST', '', { trainId, name, color: '#4A7FD4' }),
+        ),
+        201,
+      )
+    ).project;
+  await db
+    .update(trains)
+    .set({ recordStatus: 'active' })
+    .where(eq(trains.id, artA));
+  try {
+    const source = await addProject(artA, 'Move source');
+    const target = await addProject(artA, 'Move target');
+    const foreign = await addProject(artB, 'Other ART target');
+    const row = (
+      await json(
+        await features.POST(
+          request('POST', '', {
+            projectId: source.id,
+            owningTeamId: teamA,
+            piId: piA,
+            name: 'Revise checkout',
+            colorToken: 'sky',
+            initialEstimate: { value: 1, unit: 'days' },
+          }),
+        ),
+        201,
+      )
+    ).feature;
+    const revision = row.currentEstimate;
+    const edit = (revisionId: string, input: unknown) =>
+      patchRevision(request('PATCH', '', input), {
+        params: Promise.resolve({ id: row.id, revisionId }),
+      });
+    const move = (targetProjectId: string) =>
+      moveFeatures(
+        request('POST', '', { targetProjectId }),
+        context(source.id),
+      );
+    await failure(await edit(missing, { note: null }), 404, 'NOT_FOUND');
+    await failure(
+      await edit(revision.id, { value: 0 }),
+      400,
+      'VALIDATION_ERROR',
+    );
+    await failure(await move(source.id), 400, 'VALIDATION_ERROR');
+    await failure(await move(foreign.id), 400, 'VALIDATION_ERROR');
+    await failure(await move(missing), 404, 'NOT_FOUND');
+    const updated = await json(
+      await edit(revision.id, { value: 4.5, unit: 'weeks' }),
+      200,
+    );
+    expect(updated.revision).toEqual({
+      ...revision,
+      estimateValue: 4.5,
+      estimateUnit: 'weeks',
+      editedAt: expect.any(String),
+      editedBy: expect.any(String),
+    });
+    expect(updated.feature.currentEstimate).toEqual(updated.revision);
+    const newer = await json(
+      await estimates.POST(
+        request('POST', '', { value: 3, unit: 'sp' }),
+        context(row.id),
+      ),
+      201,
+    );
+    await failure(await edit(revision.id, { note: 'Older' }), 409, 'CONFLICT');
+    await db
+      .update(trains)
+      .set({ recordStatus: 'archived' })
+      .where(eq(trains.id, artA));
+    await failure(
+      await edit(newer.revision.id, { note: 'Archived' }),
+      409,
+      'CONFLICT',
+    );
+    await failure(await move(target.id), 409, 'CONFLICT');
+    await db
+      .update(trains)
+      .set({ recordStatus: 'active' })
+      .where(eq(trains.id, artA));
+    expect(await json(await move(target.id), 200)).toMatchObject({
+      moved: 1,
+      project: { id: source.id, featureCount: 0 },
+      target: { id: target.id, featureCount: 1 },
+    });
+    expect(
+      (await json(await feature.GET(request('GET'), context(row.id)), 200))
+        .feature,
+    ).toMatchObject({
+      projectId: target.id,
+      featureKey: row.featureKey,
+      owningTeamId: teamA,
+      piId: piA,
+      estimateHistory: newer.feature.estimateHistory,
+    });
+    await json(
+      await project.DELETE(request('DELETE'), context(source.id)),
+      200,
+    );
+  } finally {
+    await db
+      .update(trains)
+      .set({ recordStatus: 'archived' })
+      .where(eq(trains.id, artA));
+  }
 });
 
 it('validates requests before opening the database and reports an unavailable database', async () => {

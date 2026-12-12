@@ -2,6 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { HighLevelEstimateUnit } from '@/domain/registry/schemas';
+import type { EstimateRevisionView } from '@/domain/registry/read-models';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import styles from './registry.module.css';
 
@@ -43,35 +44,63 @@ export function estimateInput(data: FormData) {
   };
 }
 
-export function EstimateFields() {
+export function EstimateFields({
+  revision,
+  errorId,
+}: {
+  revision?: EstimateRevisionView;
+  errorId?: string;
+}) {
   return (
     <div className={styles.estimateFields}>
       <label>
-        Estimate value
+        High-Level Estimate
         <input
+          aria-label="Estimate value"
+          aria-describedby={errorId}
+          aria-invalid={errorId ? true : undefined}
           name="estimateValue"
           type="number"
+          defaultValue={revision?.estimateValue}
           min="0.01"
           max="99999999.99"
           step="0.01"
           required
         />
       </label>
-      <label>
-        Estimate unit
-        <select
-          name="estimateUnit"
-          aria-label="Estimate unit"
-          defaultValue="days"
-        >
-          <option value="days">Days</option>
-          <option value="weeks">Weeks</option>
-          <option value="sp">SP</option>
-        </select>
-      </label>
+      <div
+        className={styles.segments}
+        role="radiogroup"
+        aria-label="Estimate unit"
+      >
+        {(
+          [
+            ['days', 'Days'],
+            ['weeks', 'Weeks'],
+            ['sp', 'SP'],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value}>
+            <input
+              className={styles.visuallyHidden}
+              type="radio"
+              name="estimateUnit"
+              value={value}
+              defaultChecked={value === (revision?.estimateUnit ?? 'days')}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
       <label className={styles.fullField}>
-        Revision note (optional)
-        <textarea name="estimateNote" rows={2} maxLength={500} />
+        Note · optional
+        <textarea
+          name="estimateNote"
+          rows={2}
+          maxLength={500}
+          defaultValue={revision?.note ?? ''}
+          placeholder="e.g. Fraud checks added after review"
+        />
       </label>
     </div>
   );
@@ -87,11 +116,13 @@ type Swatch<T> = {
 
 export function RegistryPalette<T extends string>({
   label,
+  caption = label,
   colours,
   value,
   onChange,
 }: {
   label: string;
+  caption?: string;
   colours: readonly Swatch<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -126,7 +157,7 @@ export function RegistryPalette<T extends string>({
   }
   return (
     <div>
-      <span className={styles.fieldLabel}>{label}</span>
+      <span className={styles.fieldLabel}>{caption}</span>
       <div
         ref={group}
         className={styles.swatches}

@@ -37,7 +37,8 @@ This document captures the technical research and architectural decisions made d
   - `numeric(10, 2)` enforces exact decimal storage up to 2 decimal places in PostgreSQL/PGlite, eliminating binary floating-point rounding artifacts (e.g., `4.1` vs `4.099999999`).
   - Zod validates finite numbers `> 0`, `<= 99999999.99`, with at most 2 decimal places using the decimal-string check `/^\d+(\.\d{1,2})?$/` on `String(value)` — NOT `Math.round(v * 100) === v * 100` (which rejects `0.29`, `1.1`, `1.13`, `4.35`) and NOT a tolerance check (which would accept excess-precision values like `1.000000000001`).
   - `estimate_unit` stores lowercase canonical tokens (`'days' | 'weeks' | 'sp'`) and formats `'SP'` in uppercase in UI display (`"15 days"`, `"4.5 weeks"`, `"20 SP"`).
-  - Strictly append-only: no `PATCH` or `DELETE` service methods or routes exist for individual estimate revisions. `revision_number` is `1, 2, 3, …` with `UNIQUE (feature_id, revision_number)`.
+  - Append-only, **except the latest revision, which can be edited until the next one is added** (Handoff v3.2 §1.1): `PATCH /api/registry/features/[id]/estimates/[revisionId]` updates only the latest revision (`409 CONFLICT` on earlier revisions), preserving `revision_number` and `created_*` and updating `updated_at`/`updated_by` (exposed as `editedAt`/`editedBy` when `updated_at !== created_at`). No `DELETE` endpoint exists for individual estimate revisions. `revision_number` is `1, 2, 3, …` with `UNIQUE (feature_id, revision_number)`.
+  - Units display singular at `1` (`"1 day"`, `"1 week"`, `"1 SP"`) and plural otherwise (`"15 days"`, `"4.5 weeks"`, `"20 SP"`).
 
 ---
 
@@ -47,18 +48,18 @@ This document captures the technical research and architectural decisions made d
 - **Rationale**:
   - Storing the semantic token (`color_token`, e.g. `'sky'`, `'coral'`) on `features` guarantees F006, F009 (Team PI Board card feature strips), and F019 (ART Program Board feature bars) always resolve identical `bg`, `border`, and `swatch` hex values from one source of truth.
   - Retains all 8 original Handoff §14.2 tokens (`sky`, `aqua`, `lilac`, `sand`, `rose`, `moss`, `slate`, `clay`) verbatim and adds the 8 approved tokens (`coral`, `butter`, `mint`, `ice`, `periwinkle`, `orchid`, `tangerine`, `olive`).
-  - Projects store a validated 6-digit hex (`^#[0-9A-Fa-f]{6}$`), supporting 10 preset swatches (`#2F62C8`, `#2E8B57`, `#C93A3A`, `#E8890C`, `#7A4CC2`, `#11806F`, `#B8407E`, `#3F4148`, `#A39C93`, `#00B0F0`) plus a native `<input type="color">` picker. Both Project hex swatches and Feature 16-pastel swatches use `role="radiogroup"` with `role="radio"` and `aria-checked` (matching F021 `ProfileSection.tsx`, Azusa's latest v3 swatch convention). Feature creation defaults `colorToken` to `'sky'` (first palette entry) in the UI.
+  - Projects store a validated 6-digit hex (`^#[0-9A-Fa-f]{6}$`), supporting **16 preset swatches derived directly from `FEATURE_PASTEL_PALETTE.map((p) => p.swatch)`** (Handoff v3.2 §1.2, so there is one palette definition, not two) plus a **Custom colour…** native `<input type="color">` picker. Both Project hex swatches and Feature 16-pastel swatches use `role="radiogroup"` with `role="radio"` and `aria-checked` in an 8 × 2 grid. Feature creation defaults `colorToken` to `'sky'` (first palette entry) in the UI.
 
 ---
 
-## 5. Navigation Icon, Shell Integration & Default ART (`A5`)
+## 5. Navigation Icon, Shell Integration & Default ART (`A5`, Handoff v3.2 §2.1)
 
-- **Decision**: Add `{ group: 'PI', title: 'Projects & features', href: '/projects', icon: 'legend', milestone: 'M1', feature: 'F006' }` as the **4th entry** (index 3, immediately after `Team PI brief`) in `src/ui/shell/nav-config.ts`, and add `getDestinationByHref(href)` so placeholder pages no longer index `destinations[N]` by array position.
+- **Decision**: Add `{ group: 'PI', title: 'Projects & features', href: '/projects', icon: 'projects', milestone: 'M1', feature: 'F006' }` as the **4th entry** (index 3, immediately after `Team PI brief`) in `src/ui/shell/nav-config.ts`, add `projects` to `src/ui/icons/kumiko-icons.ts` from `azusa-handoff-v3.2/icons/svg/projects.svg`, and add `getDestinationByHref(href)` so placeholder pages no longer index `destinations[N]` by array position.
 - **Rationale**:
-  - Reuses an existing canonical Kumiko icon (`legend`) from the 47-icon v3 set without modifying `kumiko-icons.ts`. Note for ADR 0007: `legend` is also used by F009's board Legend toggle, because the canonical set has no dedicated project icon.
-  - `FloatingHeader.tsx` keeps the standard shell header intact on `/projects`. The `/projects` page waits for `OrganizationContext.loading === false` (which already waits for `preferencesSettled`), then reads `OrganizationContext.selected.train?.id` once to initialize local `selectedTrainId` (no `?art=` URL query parameter). Subsequent page-level ART changes stay local to `RegistryWorkspace` and never invoke `OrganizationContext.setTeamId` or `setSelection`, preserving global Team/PI/Sprint state (`A5`).
+  - Handoff v3.2 supplies the dedicated canonical Kumiko `projects` icon (`icons/svg/projects.svg`), replacing the temporary `legend` icon used prior to v3.2.
+  - `FloatingHeader.tsx` hosts a page-specific context pill slot on `/projects` for the ART switcher (`Payments ART ⌄`, persimmon tint `#FCEFE2` when browsing another ART), replacing the page-level `artBar`. The `/projects` page waits for `OrganizationContext.loading === false` (which already waits for `preferencesSettled`), then reads `OrganizationContext.selected.train?.id` once to initialize local `selectedTrainId` (no `?art=` URL query parameter). Subsequent ART switcher changes stay local to `/projects` and never invoke `OrganizationContext.setTeamId` or `setSelection`, preserving global Team/PI/Sprint state (`A5`).
   - Active PIs (`record_status = 'active'`) with `lifecycle_status = 'closed'` remain selectable in the PI picker, matching existing F002/F004/F020 active-record conventions.
-  - Existing shell tests (`tests/e2e/foundation-smoke.spec.ts` and `tests/visual/shell-fidelity.spec.ts`) are updated in `T010` for 10 destinations and `/projects` being implemented rather than a placeholder.
+  - Existing shell tests (`tests/e2e/foundation-smoke.spec.ts` and `tests/visual/shell-fidelity.spec.ts`) are updated for 10 destinations and `/projects` being implemented rather than a placeholder.
 
 ---
 

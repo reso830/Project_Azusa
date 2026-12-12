@@ -108,7 +108,7 @@ Planned deliverable owned by one Team within one PI under one Project. Single co
 
 ### 4. `feature_estimate_revisions`
 
-Append-only **High-Level Estimate** revision history for a Feature (`Revision 1`, `Revision 2`, …).
+Audited **High-Level Estimate** revision history with editing limited to the latest revision for a Feature (`Revision 1`, `Revision 2`, …).
 
 | Column | SQL Type | Drizzle Property | Constraints |
 |---|---|---|---|
@@ -128,7 +128,7 @@ Append-only **High-Level Estimate** revision history for a Feature (`Revision 1`
 - `feature_estimate_revisions_feature_idx`: `INDEX (feature_id)`
 
 **Domain Invariants**:
-- Strictly append-only during a Feature's lifetime; past revisions are never updated or individually deleted.
+- Append-only during a Feature's lifetime, **except the latest revision, which can be edited until the next revision is added** (Handoff v3.2 §1.1). Editing the latest revision preserves `revision_number`, `created_at`, and `created_by`, and updates `updated_at` and `updated_by`. A revision counts as **edited** when `updated_at` differs from `created_at` (exposed as `editedAt` / `editedBy` in the read model, `null` when unedited). Earlier revisions are read-only (`409 CONFLICT`), and individual revisions are never deleted.
 - The row with the maximum `revision_number` for a `feature_id` is the **Current High-Level Estimate**.
 - Never converted automatically to Story Points; never used to compute Planned, Committed, or Actual SP or Sprint capacity.
 

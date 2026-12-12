@@ -119,6 +119,8 @@ For a calendar window, the service loads holidays whose effective date or refere
 | `features` | Shared ID, ART, Project, owning Team, PI, key, name, optional description and ISO target date, and one of 16 colour tokens. Trimmed keys are case-insensitively unique within the ART. Foreign keys restrict parent deletion. The service enforces same-ART assignments and checks calendar dates. |
 | `feature_estimate_revisions` | Shared ID, Feature reference, positive revision number unique within the Feature, positive `numeric(10,2)` value, unit (`days`, `weeks`, or `sp`), and optional note. Feature deletion cascades to its revisions. The service appends revisions and derives the Current High-Level Estimate from the highest revision number. |
 
+Only the latest estimate revision can be edited. An edit preserves `revision_number`, `created_at`, and `created_by`. When `updated_at` differs from `created_at`, the read model exposes `updated_at` and `updated_by` as `editedAt` and `editedBy`. Both are `null` when the timestamps are equal. Earlier revisions are read-only.
+
 ## Migration structures
 
 - `src/persistence/migrations/0000_foundation_init.sql`: initial table and constraints.

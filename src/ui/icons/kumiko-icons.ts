@@ -1,4 +1,6 @@
 export const kumikoIcons = {
+  projects:
+    '<path d="M6.5 11.5H10.5V15.5H6.5Z" fill="#E07F24" stroke="none"></path><path d="M3 5H9.5L11.5 7.5H21V19.5H3Z"></path><path d="M13.5 11.5H17.5V15.5H13.5Z"></path>',
   'team-board':
     '<path d="M9 4.5H15V12H9Z" fill="#E07F24" stroke="none"></path><path d="M3 4.5H21V19.5H3Z"></path><path d="M9 4.5V19.5M15 4.5V19.5M3 12H21"></path>',
   'art-board':

@@ -1,17 +1,12 @@
 'use client';
-
 import { useState } from 'react';
-import Link from 'next/link';
 import {
   DEFAULT_FEATURE_COLOR_TOKEN,
   FEATURE_PASTEL_PALETTE,
   type FeatureColorToken,
 } from '@/domain/registry/feature-palette';
-import type {
-  FeatureDetail,
-  RegistryView,
-} from '@/domain/registry/read-models';
-import { api, Editor, MutationDialog } from '../organization/controls';
+import type { RegistryView } from '@/domain/registry/read-models';
+import { api, Editor } from '../organization/controls';
 import {
   EstimateFields,
   estimateInput,
@@ -19,256 +14,169 @@ import {
   RegistryPalette,
   useRegistryAction,
 } from './registry-form';
+import { RegistryErrorBox } from './RegistryErrorBox';
 import styles from './registry.module.css';
 
-const colours = FEATURE_PASTEL_PALETTE.map((entry) => ({
-  ...entry,
-  value: entry.token,
-  label: entry.token,
+export const featureColours = FEATURE_PASTEL_PALETTE.map((pastel) => ({
+  ...pastel,
+  value: pastel.token,
+  label: pastel.token[0]!.toUpperCase() + pastel.token.slice(1),
 }));
 
-export function featureInput(form: FormData, colorToken: FeatureColorToken) {
-  return {
-    projectId: field(form, 'projectId'),
-    owningTeamId: field(form, 'owningTeamId'),
-    piId: field(form, 'piId'),
-    name: field(form, 'name'),
-    featureKey: field(form, 'featureKey'),
-    description: field(form, 'description') || null,
-    targetDate: field(form, 'targetDate') || null,
-    colorToken,
-  };
-}
-
-export function FeatureFields({
-  view,
-  project,
-  feature,
-  colour,
-  onColour,
-}: {
-  view: RegistryView;
-  project?: string;
-  feature?: FeatureDetail;
-  colour: FeatureColorToken;
-  onColour: (colour: FeatureColorToken) => void;
-}) {
-  return (
-    <div className={styles.featureFields}>
-      <label className={styles.fullField}>
-        Project
-        <select
-          name="projectId"
-          aria-label="Project"
-          required
-          defaultValue={feature?.projectId ?? project ?? ''}
-        >
-          <option value="" disabled>
-            Select a Project
-          </option>
-          {view.projects.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Owning Team
-        <select
-          name="owningTeamId"
-          aria-label="Owning Team"
-          required
-          defaultValue={feature?.owningTeamId ?? ''}
-        >
-          <option value="" disabled>
-            Select a Team
-          </option>
-          {view.teams
-            .filter(
-              (item) =>
-                item.recordStatus === 'active' ||
-                item.id === feature?.owningTeamId,
-            )
-            .map(({ id, name, recordStatus }) => (
-              <option key={id} value={id}>
-                {name}
-                {recordStatus === 'archived' ? ' (Archived)' : ''}
-              </option>
-            ))}
-        </select>
-      </label>
-      <label>
-        PI
-        <select
-          name="piId"
-          aria-label="PI"
-          required
-          defaultValue={feature?.piId ?? ''}
-        >
-          <option value="" disabled>
-            Select a PI
-          </option>
-          {view.pis
-            .filter(
-              (item) =>
-                item.recordStatus === 'active' || item.id === feature?.piId,
-            )
-            .map(({ id, name, recordStatus }) => (
-              <option key={id} value={id}>
-                {name}
-                {recordStatus === 'archived' ? ' (Archived)' : ''}
-              </option>
-            ))}
-        </select>
-      </label>
-      <label className={styles.fullField}>
-        Title
-        <input
-          name="name"
-          required
-          maxLength={160}
-          defaultValue={feature?.name}
-        />
-      </label>
-      <label>
-        Feature key{!feature && ' (optional)'}
-        <input
-          name="featureKey"
-          required={!!feature}
-          maxLength={32}
-          defaultValue={feature?.featureKey}
-        />
-        {!feature && (
-          <small>
-            Leave blank to assign the next automatic key, such as F-1.
-          </small>
-        )}
-      </label>
-      <label>
-        Target date (optional)
-        <input
-          type="date"
-          name="targetDate"
-          defaultValue={feature?.targetDate ?? ''}
-        />
-      </label>
-      <label className={styles.fullField}>
-        Description (optional)
-        <textarea
-          name="description"
-          rows={2}
-          maxLength={4000}
-          defaultValue={feature?.description ?? ''}
-        />
-      </label>
-      <div className={styles.fullField}>
-        <RegistryPalette
-          label="Feature colour"
-          colours={colours}
-          value={colour}
-          onChange={onColour}
-        />
-      </div>
-    </div>
-  );
-}
-
 export function FeatureModal({
-  artName,
   view,
   project,
   close,
   onSaved,
 }: {
-  artName: string;
   view: RegistryView;
   project: string;
   close: () => void;
-  onSaved: () => void;
+  onSaved: (message: string, key: string) => void;
 }) {
   const [colour, setColour] = useState<FeatureColorToken>(
     DEFAULT_FEATURE_COLOR_TOKEN,
   );
-  const [includeEstimate, setIncludeEstimate] = useState(false);
+  const [estimate, setEstimate] = useState(false);
   const action = useRegistryAction();
-  const hasTeam = view.teams.some((item) => item.recordStatus === 'active');
-  const hasPi = view.pis.some((item) => item.recordStatus === 'active');
-
-  if (!hasTeam || !hasPi) {
-    return (
-      <MutationDialog
-        title="Create Feature"
-        subtitle={`ART · ${artName}`}
-        className={styles.dialog}
-        busy={false}
-        close={close}
-      >
-        <p>A Feature needs an active Team and PI in this ART.</p>
-        <ul>
-          {!hasTeam && (
-            <li>
-              <Link href="/settings/organization/arts-and-teams">
-                Configure Teams in Settings
-              </Link>
-            </li>
-          )}
-          {!hasPi && (
-            <li>
-              <Link href="/settings/organization/iterations">
-                Configure PIs in Settings
-              </Link>
-            </li>
-          )}
-        </ul>
-        <div className={styles.dialogActions}>
-          <button type="button" onClick={close}>
-            Cancel
-          </button>
-        </div>
-      </MutationDialog>
-    );
-  }
-
   async function submit(form: FormData) {
     return Boolean(
       await action.run(async () => {
-        await api('/api/registry/features', undefined, 'POST', {
-          ...featureInput(form, colour),
-          initialEstimate: includeEstimate ? estimateInput(form) : null,
+        const { feature } = await api<{
+          feature: { featureKey: string; name: string };
+        }>('/api/registry/features', undefined, 'POST', {
+          name: field(form, 'name'),
+          projectId: field(form, 'projectId'),
+          owningTeamId: field(form, 'owningTeamId'),
+          piId: field(form, 'piId'),
+          featureKey: field(form, 'featureKey'),
+          targetDate: field(form, 'targetDate') || null,
+          colorToken: colour,
+          description: field(form, 'description') || null,
+          initialEstimate: estimate ? estimateInput(form) : undefined,
         });
-        onSaved();
+        onSaved(`${feature.name} created`, feature.featureKey);
         return true;
       }),
     );
   }
   return (
     <Editor
-      title="Create Feature"
-      subtitle={`ART · ${artName}`}
-      dialogClassName={`${styles.dialog} ${styles.detailDialog}`}
-      submitLabel="Create Feature"
+      title="New feature"
+      dialogClassName={`${styles.dialog} ${styles.createFeature}`}
+      submitLabel="Create feature"
       busy={action.busy}
-      error={action.error}
       close={close}
       submit={submit}
     >
-      <div className={styles.formFields}>
-        <FeatureFields
-          view={view}
-          project={project}
-          colour={colour}
-          onColour={setColour}
-        />
-        <label className={styles.checkbox}>
-          <input
-            type="checkbox"
-            checked={includeEstimate}
-            onChange={(event) => setIncludeEstimate(event.target.checked)}
-          />
-          Initial High-Level Estimate
+      <div className={styles.featureForm}>
+        <label className={styles.fullField}>
+          Name
+          <input name="name" required maxLength={160} />
         </label>
-        {includeEstimate && <EstimateFields />}
+        <label className={styles.fullField}>
+          Project
+          <select
+            aria-label="Project"
+            name="projectId"
+            required
+            defaultValue={
+              project ||
+              (view.projects.length === 1 ? view.projects[0]?.id : '')
+            }
+          >
+            <option value="" disabled>
+              Select a project
+            </option>
+            {view.projects.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Team
+          <select
+            aria-label="Team"
+            name="owningTeamId"
+            required
+            defaultValue=""
+          >
+            <option value="" disabled>
+              Select a team
+            </option>
+            {view.teams
+              .filter((item) => item.recordStatus === 'active')
+              .map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label>
+          PI
+          <select aria-label="PI" name="piId" required defaultValue="">
+            <option value="" disabled>
+              Select a PI
+            </option>
+            {view.pis
+              .filter((item) => item.recordStatus === 'active')
+              .map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label>
+          <abbr title="Leave it blank for the next key in this ART, or type your own. A key is never given out twice.">
+            Key
+          </abbr>
+          <input
+            name="featureKey"
+            maxLength={32}
+            placeholder={
+              view.nextFeatureKey ? `Next: ${view.nextFeatureKey}` : undefined
+            }
+          />
+        </label>
+        <label>
+          Target date
+          <input type="date" name="targetDate" />
+        </label>
+        <div className={styles.fullField}>
+          <RegistryPalette
+            label="Feature colour"
+            caption={`Colour · ${featureColours.find((item) => item.value === colour)?.label}`}
+            colours={featureColours}
+            value={colour}
+            onChange={setColour}
+          />
+        </div>
+        <label className={styles.fullField}>
+          Description
+          <textarea name="description" rows={3} maxLength={4000} />
+        </label>
+        <div className={styles.fullField}>
+          <button
+            type="button"
+            className={styles.linkButton}
+            aria-expanded={estimate}
+            onClick={() => setEstimate(!estimate)}
+          >
+            {estimate
+              ? '− Remove High-Level Estimate'
+              : '+ Add a High-Level Estimate'}
+          </button>
+          {estimate && <EstimateFields />}
+        </div>
+        {action.error && (
+          <div className={styles.fullField}>
+            <RegistryErrorBox message={action.error} />
+          </div>
+        )}
       </div>
     </Editor>
   );

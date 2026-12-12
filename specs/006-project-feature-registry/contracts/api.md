@@ -30,6 +30,7 @@ Read-only ART-scoped registry snapshot for `/projects`.
         { "id": "<uuid>", "name": "Payments ART", "recordStatus": "active" }
       ],
       "selectedTrainId": "<uuid | null>",
+      "nextFeatureKey": "F-17",
       "teams": [
         { "id": "<uuid>", "name": "Team Palawan", "recordStatus": "active" }
       ],
@@ -85,7 +86,9 @@ Read-only ART-scoped registry snapshot for `/projects`.
             "estimateUnit": "weeks",
             "note": "Added tokenization scope",
             "createdAt": "2026-12-11T09:30:00.000Z",
-            "createdBy": "local:sm"
+            "createdBy": "local:sm",
+            "editedAt": null,
+            "editedBy": null
           },
           "estimateRevisionCount": 2,
           "createdAt": "2026-12-11T09:05:00.000Z",
@@ -96,7 +99,7 @@ Read-only ART-scoped registry snapshot for `/projects`.
       ]
     }
     ```
-    *Notes*: `teams` and `pis` include all active records in `selectedTrainId`, plus any archived Team/PI still referenced by an existing Feature in `selectedTrainId` (with `recordStatus: 'archived'`) so UI rows display accurate names and `(Archived)` badges while create/edit selectors filter to `recordStatus === 'active'`.
+    *Notes*: `nextFeatureKey` is a read-only preview of the next unused automatic `F-<n>` key for `selectedTrainId` (computed without incrementing `feature_key_sequences`, or `null` when `selectedTrainId` is `null`), used as the New feature modal's `"Next: F-<n>"` placeholder (v3.2 §4.2). `teams` and `pis` include all active records in `selectedTrainId`, plus any archived Team/PI still referenced by an existing Feature in `selectedTrainId` (with `recordStatus: 'archived'`) so UI rows display accurate names and `(Archived)` badges while create/edit selectors filter to `recordStatus === 'active'`. `editedAt` and `editedBy` on each estimate revision are `null` when `updated_at` equals `created_at`, and populated from `updated_at`/`updated_by` once edited (v3.2 §1.1).
   - `400 VALIDATION_ERROR`: malformed `trainId`.
   - `404 NOT_FOUND`: explicit `trainId` does not exist.
   - `409 CONFLICT`: explicit `trainId` refers to an archived ART (`requireActive`; browsing archived ARTs on `/projects` is out of scope for F006, and all writes under an archived ART also return `409 CONFLICT`).
@@ -158,6 +161,24 @@ Permanently delete an unreferenced Project (must have zero Features).
   - `400 VALIDATION_ERROR`: invalid UUID or unexpected query params.
   - `404 NOT_FOUND`: Project not found.
   - `409 CONFLICT`: parent ART is archived (`requireActive`), or Project still contains one or more Features (or future dependent records).
+
+---
+
+## 4a. `POST /api/registry/projects/[id]/move-features` *(v3.2 §1.3)*
+
+Move all Features belonging to a Project into another active Project in the **same ART** in a single transaction (so the source Project becomes empty and eligible for deletion). Updates only `features.project_id`, `updated_at`, and `updated_by`; Feature keys, owning Teams, PIs, and Estimate History remain untouched.
+
+- **Request Body** (strict JSON):
+  ```json
+  {
+    "targetProjectId": "<uuid>"
+  }
+  ```
+- **Responses**:
+  - `200 OK`: `{ "moved": 5, "project": { ...sourceProject, "featureCount": 0 }, "target": { ...targetProject } }`.
+  - `400 VALIDATION_ERROR`: `targetProjectId` equals source `id`, cross-ART target Project, or invalid UUID.
+  - `404 NOT_FOUND`: source or target Project not found.
+  - `409 CONFLICT`: parent ART is archived (`requireActive`).
 
 ---
 
@@ -252,7 +273,7 @@ Permanently delete an unreferenced Feature, cascading its `feature_estimate_revi
 
 ## 9. `POST /api/registry/features/[id]/estimates`
 
-Append a new **High-Level Estimate** revision (`Revision N+1`) to a Feature's **Estimate History**. No `PATCH` or `DELETE` endpoint exists for individual revisions.
+Append a new **High-Level Estimate** revision (`Revision N+1`) to a Feature's **Estimate History**. Only the latest revision may be edited via `PATCH /api/registry/features/[id]/estimates/[revisionId]` (§9a); no `DELETE` endpoint exists for individual revisions.
 
 - **Request Body** (strict JSON):
   ```json
@@ -270,3 +291,24 @@ Append a new **High-Level Estimate** revision (`Revision N+1`) to a Feature's **
   - `400 VALIDATION_ERROR`: invalid value, precision, unit, or note.
   - `404 NOT_FOUND`: Feature not found.
   - `409 CONFLICT`: parent ART is archived (`requireActive`).
+
+---
+
+## 9a. `PATCH /api/registry/features/[id]/estimates/[revisionId]` *(v3.2 §1.1)*
+
+Edit the **latest** High-Level Estimate revision for a Feature (only permitted until another revision is added). Preserves `revision_number`, `created_at`, and `created_by`; updates `updated_at` and `updated_by` (exposed as `editedAt` and `editedBy` in the read model). Earlier revisions remain strictly read-only.
+
+- **Request Body** (strict JSON, at least one field):
+  ```json
+  {
+    "value": 5,
+    "unit": "weeks",
+    "note": "Fraud checks added after review"
+  }
+  ```
+  - Same validation rules as `POST /api/registry/features/[id]/estimates`.
+- **Responses**:
+  - `200 OK`: `{ "revision": { ... }, "feature": { ...FeatureDetail } }`.
+  - `400 VALIDATION_ERROR`: invalid value, precision, unit, note, UUID, or empty patch.
+  - `404 NOT_FOUND`: Feature not found, or revision not found on that Feature.
+  - `409 CONFLICT`: revision is not the latest for this Feature, or parent ART is archived (`requireActive`).

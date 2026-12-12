@@ -6,9 +6,10 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 
 ### Added
 
-- **PI → Projects & features** (`/projects`) with an independent ART selector, Project and Feature forms, and search and filters by Project, Team, and PI.
-- Per-ART automatic Feature keys, manual key editing, 16 shared Feature pastels, and append-only High-Level Estimate revisions.
-- Migration `0008_project_feature_registry.sql` and registry API routes. Permanent deletion requires confirmation, and references protect Projects and organization records.
+- **PI → Projects & features** (`/projects`) with the dedicated Kumiko `projects` icon, an independent ART switcher in the header, and a sortable Features table. The workspace and dialogs follow v3.2 Boards 4f and 4f.1, with inline autosave in Feature details.
+- Per-ART automatic Feature keys, a next-key preview, and 16 Project colour presets drawn from the shared Feature palette, with a custom hex option.
+- High-Level Estimate History with audit details and editing for the latest revision. Adding another revision makes the previous one read-only.
+- Migration `0008_project_feature_registry.sql` and registry API routes. A Project that still has Features offers to move them all to another Project in the same ART before deletion.
 
 ### Fixed
 

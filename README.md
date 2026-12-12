@@ -2,11 +2,11 @@
 
 Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.8.0** runs locally with Next.js 16, React 19, strict TypeScript, embedded PGlite/PostgreSQL with Drizzle, and bundled fonts. No cloud services, credentials, paid APIs, or external runtime fonts are required.
 
-Open **Settings** from the profile menu to manage **ARTs and teams**, **Iterations**, **Locations and holidays**, **Work categories**, **Planning and capacity**, and **Backup and data**. The shell uses the 47-icon Kumiko set. **About** shows the live app version and build, database path, and latest backup. Bookmarks to `/organization` and `/calendar/holidays` redirect to their Settings sections.
+Open **Settings** from the profile menu to manage **ARTs and teams**, **Iterations**, **Locations and holidays**, **Work categories**, **Planning and capacity**, and **Backup and data**. The shell uses the 48-icon Kumiko set. **About** shows the live app version and build, database path, and latest backup. Bookmarks to `/organization` and `/calendar/holidays` redirect to their Settings sections.
 
 Open **Preferences** from the profile menu or at `/preferences`. Choose an active Member to link as the local operator. **Profile** edits display name, short name, initials, and avatar colour. **Time and calendar** lets you search for the home time zone and up to two extra clocks, and save a Monday/Sunday week start for future calendar layouts. **Start-up** chooses Capacity Planner or Team Calendar on launch and an optional default Team. Edits autosave. **Not you? Unlink** lets you choose another Member while keeping the first Member’s saved preferences.
 
-Implemented features include F001–F006, F020, and F021. Open **PI → Projects & features** at `/projects` to manage ART-scoped Projects and Features, filter by Project, Team, or PI, and record High-Level Estimate revisions. The page’s ART picker leaves the global Team, PI, and Sprint selection in place.
+Implemented features include F001–F006, F020, and F021. Open **PI → Projects & features** at `/projects` to manage ART-scoped Projects and Features, filter by Project, Team, or PI, and record High-Level Estimate revisions. The registry’s header ART picker leaves the global Team, PI, and Sprint selection in place.
 
 Open **Capacity Planner** at `/capacity` to inspect Sprint development capacity and forecast SP, edit or reset PI allocations, override PI velocity, and apply overhead deductions. Team workday, velocity seed, deduction mode, and defaults are under **Settings → Planning and capacity**.
 
@@ -115,6 +115,7 @@ Start with the repository map to find relevant modules before making changes.
 | [F006 feature brief](docs/features/006-project-feature-registry.md)                      | Project and Feature registry scope and acceptance criteria            |
 | [F020 feature brief](docs/features/020-settings-m0-alignment.md)                         | Settings consolidation and M0 alignment scope and acceptance criteria |
 | [F021 feature brief](docs/features/021-preferences.md)                                   | Preferences scope and acceptance criteria                             |
+| [Design handoff v3.2](docs/handoffs/azusa-handoff-v3.2.zip)                              | Project & Feature Registry boards and amendments                      |
 | [Design handoff v3.1](docs/handoffs/azusa-handoff-v3.1.zip)                              | Settings, Calendar, and Preferences prototypes and design decisions   |
 | [Design handoff v3](docs/handoffs/azusa-handoff-v3.zip)                                  | Earlier F020 Settings, Calendar, and Capacity design reference        |
 | [Design handoff v2](docs/handoffs/azusa-handoff-v2.zip)                                  | Earlier prototype, icons, Data Model v0.6, cross-feature decisions    |

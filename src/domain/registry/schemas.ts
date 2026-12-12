@@ -72,6 +72,14 @@ export type HighLevelEstimateUnit = z.infer<
   typeof HighLevelEstimateInputSchema
 >['unit'];
 export const CreateEstimateRevisionSchema = HighLevelEstimateInputSchema;
+export const UpdateEstimateRevisionSchema =
+  HighLevelEstimateInputSchema.partial().refine(
+    hasChanges,
+    'Provide at least one field to update',
+  );
+export const MoveProjectFeaturesSchema = z.strictObject({
+  targetProjectId: uuid,
+});
 
 export const CreateFeatureSchema = z.strictObject({
   ...featureFields,

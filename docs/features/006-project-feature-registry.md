@@ -29,13 +29,13 @@ Use the following references:
 2. `AZUSA_HANDOFF.md` — Project and Feature domain requirements.
 3. `AZUSA_HANDOFF_UPDATE_2026-11-20.md`.
 4. `AZUSA_HANDOFF_UPDATE_v3.md`.
-5. `AZUSA_HANDOFF_UPDATE_v3.1.md` — authoritative wherever revisions conflict.
+5. `AZUSA_HANDOFF_UPDATE_v3.2.md` for F006. Use v3.1 for the rest of Azusa.
 6. `docs/azusa-data-model.md` — conceptual model v0.6, except where superseded.
 7. Repository `docs/architecture/domain-model.md`.
 8. Repository `docs/feature-roadmap.md`.
 9. Current implemented F001–F005, F020, and F021 architecture.
 
-The v3.1 handoff does not provide a dedicated Project & Feature Registry screen. F006 must define a minimal UI consistent with the established Azusa design system.
+The [v3.2 handoff](../handoffs/azusa-handoff-v3.2.zip) defines the registry and dialog designs in Boards 4f and 4f.1. It also specifies the latest-revision edit, shared colour presets, and same-ART move flow for Projects with Features. The [F006 specification](../../specs/006-project-feature-registry/spec.md) records the resulting requirements.
 
 Do not treat screenshots of the Team PI Board or ART Program Board as specifications for a full Project management workspace.
 
@@ -83,7 +83,7 @@ Implement a Feature entity with the following attributes:
 | Description | Optional explanation of the deliverable |
 | Target date | Optional expected delivery date |
 | Colour | Visual identifier for future boards and cards |
-| High-Level Estimate | Append-only Estimate History |
+| High-Level Estimate | Estimate History with latest-revision editing |
 
 Rules:
 
@@ -119,7 +119,7 @@ Requirements:
 
 - A Feature may initially have no estimate.
 - The operator can record an initial estimate and subsequent revisions.
-- Adding a revision must preserve previous estimate values.
+- Adding a revision preserves previous estimate values and makes the former latest revision read-only.
 - The latest valid revision represents the current estimate.
 - The revision history must remain readable and ordered.
 - Revision records retain appropriate creation and audit information.
@@ -265,7 +265,7 @@ Follow the existing Azusa design system:
 
 Feature colours should remain compatible with later Team PI Board cards and ART Program Board visualizations.
 
-No dedicated UI prototype is required before implementation.
+Board 4f is the registry reference and Board 4f.1 is the dialog reference.
 
 ## 5. Domain Invariants
 
@@ -411,7 +411,7 @@ Use deterministic test fixtures covering:
 The following details may be resolved during F006 Specify without reopening the settled domain model:
 
 1. **Feature key convention:** Human-readable identifier generation, uniqueness scope, and editing rules.
-2. **High-Level Estimate format:** Numeric representation, unit, and minimal revision metadata for append-only Estimate History (`Revision 1`, `Revision 2`, …).
+2. **High-Level Estimate format:** Numeric representation, unit, and audit metadata for Estimate History (`Revision 1`, `Revision 2`, …).
 3. **Registry interaction:** Exact `/projects` layout and form organization, keeping the experience lightweight.
 4. **Record deletion:** Minimal safe deletion policy for unreferenced records, consistent with existing application conventions.
 

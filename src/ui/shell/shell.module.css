@@ -685,3 +685,6 @@
     max-width: 120px;
   }
 }
+.registryContext {
+  margin-inline-start: 6px;
+}

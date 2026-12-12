@@ -75,8 +75,8 @@ Future planned SP includes committed and Stretch slice SP and buffer SP. Load di
 
 - A Project belongs to one ART and can span Teams and PIs. Its name is unique within the ART ignoring case, and its participating Teams are derived from its Features. Project colour is stored as a six-digit hex value.
 - A Feature has a stable ID, an ART-unique editable key, and exactly one Project, owning Team, and PI from its ART. Automatic `F-<n>` keys advance monotonically within the ART. Features share a 16-colour pastel palette of eight unchanged v3.1 handoff colours and eight approved additions.
-- The **Current High-Level Estimate** is the latest entry in append-only **Estimate History**. Each revision stores a positive value in days, weeks, or SP, with optional note and audit metadata. These values are independent of planned, committed, and actual Story Points.
-- Permanent deletion requires confirmation. A Project with Features cannot be deleted. Deleting an unreferenced Feature removes its estimate revisions and preserves the ART’s key sequence. An ART, Team, or PI with registry references cannot be deleted.
+- The **Current High-Level Estimate** is the highest-numbered entry in **Estimate History**. Operators can edit that revision until a new one is added. Each revision stores a positive value in days, weeks, or SP, with optional note and audit metadata. These values are independent of planned, committed, and actual Story Points.
+- Permanent deletion requires confirmation. A Project with Features cannot be deleted until it is emptied. The registry can move its Features to another Project in the same ART. Deleting an unreferenced Feature removes its estimate revisions and preserves the ART’s key sequence. An ART, Team, or PI with registry references cannot be deleted.
 
 See [ADR 0007](decisions/0007-project-feature-registry.md) for the design decisions.
 

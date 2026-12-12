@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   getTableColumns,
+  inArray,
   max,
   sql,
   type SQL,
@@ -25,7 +26,10 @@ import {
   CreateFeatureSchema,
   CreateProjectSchema,
   formatAutoFeatureKey,
+  MoveProjectFeaturesSchema,
+  normalizeKeyForCompare,
   RegistryQuerySchema,
+  UpdateEstimateRevisionSchema,
   UpdateFeatureSchema,
   UpdateProjectSchema,
   type HighLevelEstimateUnit,
@@ -116,6 +120,7 @@ function mapAudit({
 }
 
 function mapEstimate(row: Estimate): EstimateRevisionView {
+  const edited = row.updatedAt.getTime() !== row.createdAt.getTime();
   return {
     id: row.id,
     revisionNumber: row.revisionNumber,
@@ -124,6 +129,8 @@ function mapEstimate(row: Estimate): EstimateRevisionView {
     note: row.note,
     createdAt: row.createdAt.toISOString(),
     createdBy: row.createdBy,
+    editedAt: edited ? row.updatedAt.toISOString() : null,
+    editedBy: edited ? row.updatedBy : null,
   };
 }
 
@@ -243,6 +250,7 @@ export function getRegistryView(
       return {
         trains: active,
         selectedTrainId: null,
+        nextFeatureKey: null,
         teams: [],
         pis: [],
         projects: [],
@@ -289,9 +297,20 @@ export function getRegistryView(
       if (owned) owned.push(feature);
       else byProject.set(feature.projectId, [feature]);
     }
+    const [sequence] = await tx
+      .select({ lastNumber: featureKeySequences.lastNumber })
+      .from(featureKeySequences)
+      .where(eq(featureKeySequences.trainId, selected));
+    const usedKeys = new Set(
+      featureList.map(({ featureKey }) => normalizeKeyForCompare(featureKey)),
+    );
+    let number = (sequence?.lastNumber ?? 0) + 1;
+    while (usedKeys.has(normalizeKeyForCompare(formatAutoFeatureKey(number))))
+      number++;
     return {
       trains: active,
       selectedTrainId: selected,
+      nextFeatureKey: formatAutoFeatureKey(number),
       teams: teamRows.filter(
         ({ id, recordStatus }) =>
           recordStatus === 'active' || linkedTeams.has(id),
@@ -384,6 +403,51 @@ export async function deleteProject(db: PgliteDatabase, projectId: string) {
 export async function getFeatureDetail(db: PgliteDatabase, featureId: string) {
   const { id } = validate(IdPathSchema, { id: featureId });
   return db.transaction((tx) => readFeatureDetail(tx, id));
+}
+
+export async function moveProjectFeatures(
+  db: PgliteDatabase,
+  projectId: string,
+  input: unknown,
+  options: ActorOptions = {},
+) {
+  const { id } = validate(IdPathSchema, { id: projectId });
+  const { targetProjectId } = validate(MoveProjectFeaturesSchema, input);
+  if (id === targetProjectId)
+    throw new ValidationError('Choose another Project.');
+  return writeOrganization(db, async (tx) => {
+    const candidates = await tx
+      .select()
+      .from(projects)
+      .where(inArray(projects.id, [id, targetProjectId]))
+      .orderBy(asc(projects.id))
+      .for('update');
+    const project = requireRecord(
+      candidates.filter((row) => row.id === id),
+      'Project',
+    );
+    const target = requireRecord(
+      candidates.filter((row) => row.id === targetProjectId),
+      'Project',
+    );
+    if (project.trainId !== target.trainId)
+      throw new ValidationError('Both Projects must belong to the same ART.');
+    await requireActiveArt(tx, project.trainId);
+    const rows = await tx
+      .update(features)
+      .set({ projectId: target.id, updatedBy: resolveActor(options.actor) })
+      .where(eq(features.projectId, id))
+      .returning({ id: features.id });
+    const owned = await readFeatureSummaries(
+      tx,
+      eq(features.projectId, target.id),
+    );
+    return {
+      moved: rows.length,
+      project: mapProject(project, []),
+      target: mapProject(target, owned),
+    };
+  });
 }
 
 async function nextFeatureKey(
@@ -588,4 +652,61 @@ export async function addFeatureEstimateRevision(
     },
     'The Estimate History changed. Reload the Feature and try again.',
   );
+}
+
+export async function updateLatestEstimateRevision(
+  db: PgliteDatabase,
+  featureId: string,
+  revisionId: string,
+  input: unknown,
+  options: ActorOptions = {},
+) {
+  const { id } = validate(IdPathSchema, { id: featureId });
+  validate(IdPathSchema, { id: revisionId });
+  const { value, unit, note } = validate(UpdateEstimateRevisionSchema, input);
+  const actor = resolveActor(options.actor);
+  return writeOrganization(db, async (tx) => {
+    const current = requireRecord(
+      await tx.select().from(features).where(eq(features.id, id)).for('update'),
+      'Feature',
+    );
+    await requireActiveArt(tx, current.trainId);
+    const filter = eq(featureEstimateRevisions.featureId, id);
+    const existing = requireRecord(
+      await tx
+        .select()
+        .from(featureEstimateRevisions)
+        .where(and(filter, eq(featureEstimateRevisions.id, revisionId))),
+      'Estimate revision',
+    );
+    const [number] = await tx
+      .select({ latest: max(featureEstimateRevisions.revisionNumber) })
+      .from(featureEstimateRevisions)
+      .where(filter);
+    if (existing.revisionNumber !== number?.latest)
+      throw new ConflictError(
+        'Only the latest estimate revision can be edited.',
+      );
+    const [revision] = await tx
+      .update(featureEstimateRevisions)
+      .set({
+        estimateValue: value === undefined ? undefined : String(value),
+        estimateUnit: unit,
+        note,
+        updatedAt: new Date(
+          Math.max(Date.now(), existing.updatedAt.getTime() + 1),
+        ),
+        updatedBy: actor,
+      })
+      .where(eq(featureEstimateRevisions.id, revisionId))
+      .returning();
+    await tx
+      .update(features)
+      .set({ updatedBy: actor })
+      .where(eq(features.id, id));
+    return {
+      revision: mapEstimate(revision!),
+      feature: await readFeatureDetail(tx, id),
+    };
+  });
 }
