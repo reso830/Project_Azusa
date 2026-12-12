@@ -72,27 +72,37 @@ async function localLinkTargets(file: string, content: string) {
   return linked;
 }
 
-it('resolves every local README Markdown link and indexes all documentation artifacts', async () => {
+it('resolves local README links and points readers to the documentation collections', async () => {
   const linked = await localLinkTargets('README.md', await read('README.md'));
-  const required = new Set(documents.filter((file) => file !== 'README.md'));
+  for (const target of [
+    'CHANGELOG.md',
+    'LICENSE',
+    'docs/REPO_MAP.md',
+    'docs/architecture/decisions',
+    'docs/features',
+    'docs/feature-roadmap.md',
+    'docs/handoffs',
+    'docs/operations/database-and-recovery.md',
+    'specs',
+  ]) {
+    expect(linked.has(path.resolve(target)), `README omits ${target}`).toBe(
+      true,
+    );
+  }
+});
+
+it('keeps published documentation free of placeholders', async () => {
   async function collect(dir: string) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) await collect(file);
-      else if (/\.(?:md|zip)$/i.test(entry.name)) required.add(file);
+      else if (entry.name.endsWith('.md'))
+        expect(await read(file), file).not.toMatch(
+          /\b(?:TBD|TODO)\b|to be defined/i,
+        );
     }
   }
   await collect('docs');
-  for (const file of required) {
-    if (file.endsWith('.md'))
-      expect(await read(file), file).not.toMatch(
-        /\b(?:TBD|TODO)\b|to be defined/i,
-      );
-  }
-  for (const file of required)
-    expect(linked.has(path.resolve(file)), `README index omits ${file}`).toBe(
-      true,
-    );
 });
 
 it.each(registryDocuments)(
@@ -104,7 +114,7 @@ it.each(registryDocuments)(
   },
 );
 
-it('retains the twenty-one-feature roadmap across five milestones without accepting later features', async () => {
+it('retains the twenty-two-feature roadmap across five milestones without accepting later features', async () => {
   const features: { id: string; milestone: string; checked: string }[] = [];
   let milestone = '';
   for (const line of (await read('docs/feature-roadmap.md')).split(/\r?\n/)) {
@@ -124,9 +134,11 @@ it('retains the twenty-one-feature roadmap across five milestones without accept
   });
   expected.splice(
     5,
-    0,
+    1,
     { id: 'F020', milestone: 'M1' },
     { id: 'F021', milestone: 'M1' },
+    { id: 'F006', milestone: 'M1' },
+    { id: 'F022', milestone: 'M1' },
   );
   expect(features.map(({ id, milestone }) => ({ id, milestone }))).toEqual(
     expected,

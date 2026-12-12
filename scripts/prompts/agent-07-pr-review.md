@@ -29,7 +29,7 @@ Constitution-specific checks, when the relevant files changed:
 - UI changed → confirm it matches the approved prototype or each deviation is documented with a specific reason and operator acceptance (Principle II); empty / loading / error states are handled, status is not color-only, and the surface is keyboard-navigable (Principle VII).
 
 Final-gate checks — this is the whole-feature review, so verify the mandatory final phases happened:
-- Release Prep: version bumped in `package.json` AND `package-lock.json` root version, `CHANGELOG.md` entry present, `docs/feature_roadmap.md` ticked, `README.md` / `docs/REPO_MAP.md` / `docs/architecture/` / `docs/operations/` updated where applicable.
+- Release Prep: version bumped in `package.json` AND `package-lock.json` root version, `CHANGELOG.md` entry present, `docs/feature-roadmap.md` updated with the feature's status, `README.md` / `docs/REPO_MAP.md` / `docs/architecture/` / `docs/operations/` updated where applicable.
 - Browser Smoke Test: for UI features, each user story's Independent Test was walked against the to-be-merged state.
 
 The first line of your response must be exactly one of:
