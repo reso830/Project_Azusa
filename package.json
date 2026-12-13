@@ -1,6 +1,6 @@
 {
   "name": "azusa",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack --hostname 127.0.0.1",
@@ -12,6 +12,7 @@
     "test:run": "vitest run",
     "test:visual": "playwright test --project=visual",
     "test:e2e": "playwright test --project=e2e",
+    "glossary:formulas": "tsx scripts/glossary/render-formulas.ts",
     "db:migrate": "tsx scripts/db/migrate.ts",
     "db:backup": "tsx scripts/db/backup.ts",
     "db:restore": "tsx scripts/db/restore.ts"
@@ -23,6 +24,7 @@
     "@fontsource/zen-kaku-gothic-new": "^5.3.1",
     "date-holidays": "3.39.2",
     "drizzle-orm": "^0.45.4",
+    "katex": "^0.19.1",
     "next": "^16.4.6",
     "proper-lockfile": "^4.1.2",
     "react": "^19.0.0",
@@ -33,6 +35,7 @@
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/katex": "^0.16.8",
     "@types/node": "^22.0.0",
     "@types/proper-lockfile": "^4.1.4",
     "@types/react": "^19.3.0",

@@ -1,4 +1,5 @@
 'use client';
+import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -193,9 +194,7 @@ export function FeaturesPanel({
               aria-label="Teams on this project"
               role="group"
             >
-              <abbr title="Teams that own a feature in this project. Set on each feature, never by hand.">
-                Teams
-              </abbr>
+              <GlossaryTerm termId="participating-teams">Teams</GlossaryTerm>
               {project.participatingTeams.map((team) => (
                 <span key={team.id}>
                   {team.name}
@@ -319,9 +318,9 @@ export function FeaturesPanel({
                 </th>
               ))}
               <th scope="col" className={styles.estimateColumn}>
-                <abbr title="The latest High-Level Estimate revision.">
+                <GlossaryTerm termId="high-level-estimate">
                   High-Level Estimate
-                </abbr>
+                </GlossaryTerm>
               </th>
               <th scope="col">
                 <span className={styles.visuallyHidden}>Actions</span>

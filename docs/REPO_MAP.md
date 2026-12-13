@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.8.0 includes F001–F006, F020 Settings Consolidation & M0 Alignment, and F021 Preferences. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) identifies future ownership, including [F022](features/022-glossary-contextual-help.md) for the planned Glossary and shared contextual help.
+Azusa 0.9.0 includes F001–F006, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
 
 ## Entry points and boundaries
 
@@ -107,6 +107,19 @@ Request flow: `app adapter → application service → domain validation + persi
 | [Domain rules](../src/domain/preferences/), [clock model](../src/domain/calendar/iso-week.ts), and [Team context resolution](../src/domain/organization/context.ts) | Validation, avatar contrast, UTC offset and clock formatting, launch fallback, and Team selection precedence. |
 | [Preferences provider](../src/ui/shell/PreferencesContext.tsx), [Organization provider](../src/ui/shell/OrganizationContext.tsx), and [startup redirect](../src/ui/shell/StartupRedirect.tsx) | Share the linked Member and saved preferences with the shell, serialize saves, and resolve launch and Team context. |
 | [Preferences schema](../src/persistence/schema/preferences.ts), [migration `0007`](../src/persistence/migrations/0007_preferences.sql), and [F021 spec package](../specs/021-preferences/) | One preference row per Member and the `app_metadata.local_operator_member_id` binding, with the API and verification contracts. |
+
+## F022 Glossary & Contextual Help
+
+| Location | Responsibility |
+| --- | --- |
+| [`src/app/glossary/page.tsx`](../src/app/glossary/page.tsx) and [ProfileMenu](../src/ui/shell/ProfileMenu.tsx) | Route and account menu entry. |
+| [`src/domain/glossary/`](../src/domain/glossary/) | Edit terms in `data/glossary-data.json` and routes in `destinations.ts`. `lookup.ts` handles search, facets, and hash resolution. |
+| [`scripts/glossary/render-formulas.ts`](../scripts/glossary/render-formulas.ts) | Run `npx tsx scripts/glossary/render-formulas.ts` after changing formula sources or KaTeX. Commit the regenerated `rendered-formulas.json`. |
+| [`src/ui/glossary/`](../src/ui/glossary/) | Workspace, article, formula display, and shared `GlossaryTerm` trigger for F007 and later screens. |
+| `tests/unit/glossary-*.test.ts` ([integrity](../tests/unit/glossary-integrity.test.ts), [lookup](../tests/unit/glossary-lookup.test.ts)) | Dataset invariants, formula parity, routes, and search semantics. |
+| [`tests/visual/glossary.spec.ts`](../tests/visual/glossary.spec.ts) and [`tests/e2e/glossary.spec.ts`](../tests/e2e/glossary.spec.ts) | Responsive geometry, dialog placement, keyboard and touch behavior, history, and accessibility. |
+
+See the [F022 package](../specs/022-glossary-contextual-help/) and [ADR 0008](architecture/decisions/0008-glossary-and-contextual-help.md).
 
 ## Common modification paths
 

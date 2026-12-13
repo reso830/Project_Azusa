@@ -1,6 +1,6 @@
 # Architecture overview
 
-Azusa 0.8.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
+Azusa 0.9.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
 
 ## Components and flow
 
@@ -23,6 +23,12 @@ Work categories in Settings manage the ART catalog and defaults. Planning and ca
 The Holidays card links to **Settings → Locations and holidays**. `/calendar/holidays` redirects there. Its Train selector scopes the annual read to Locations used by the selected ART. Holiday writes and suppressions are stored by Location. Refresh regenerates library rows from the bundled calendar data and honors manual overrides and suppressions. See [ADR 0005](decisions/0005-team-calendar-and-availability.md).
 
 `/projects` provides the ART-scoped Project & Feature Registry. The `/api/registry/*` routes delegate writes and reads to [`src/application/registry/`](../../src/application/registry/), which owns transactions, ownership checks, Feature key allocation, and estimate revisions. [`src/domain/registry/`](../../src/domain/registry/) contains pure validation, read-model helpers, and the shared colour palette. The page uses the shell’s ART as its initial scope and keeps subsequent ART picks local. See [ADR 0007](decisions/0007-project-feature-registry.md).
+
+### Glossary and contextual help
+
+F022 owns the [static terminology dataset](../../src/domain/glossary/data/glossary-data.json) and the [destination registry](../../src/domain/glossary/destinations.ts). The page and cards resolve the same stable term IDs. Filtering and fragment navigation run locally without a database, migration, or API. Only implemented destinations have routes.
+
+F007 and later screens can wrap a label in `<GlossaryTerm termId="planned-sp">Planned SP</GlossaryTerm>`. The [shared trigger](../../src/ui/glossary/GlossaryTerm.tsx) handles keyboard, touch, and pointer interaction, including inside native dialogs. The [formula generator](../../scripts/glossary/render-formulas.ts) pre-renders KaTeX HTML and MathML. The client reads those assets with bundled CSS and fonts. [ADR 0008](decisions/0008-glossary-and-contextual-help.md) records the reconciliation and update procedure.
 
 ## Exclusive ownership
 

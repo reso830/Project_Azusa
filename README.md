@@ -1,8 +1,12 @@
 # Azusa
 
-Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.8.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
+Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.9.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
 
-Use **Capacity Planner** and **Team calendar** for capacity and availability, and **PI → Projects & features** for the Project and Feature registry. The profile menu opens **Settings**, **Preferences**, and **About**. The [feature roadmap](docs/feature-roadmap.md) tracks implementation and operator acceptance.
+Use **Capacity Planner** and **Team calendar** for capacity and availability, and **PI → Projects & features** for the Project and Feature registry. The profile menu opens **Preferences**, **Settings**, **Glossary**, and **About**. The [feature roadmap](docs/feature-roadmap.md) tracks implementation and operator acceptance.
+
+Open **Profile → Glossary** (`/glossary`) to search 311 terms and 23 aliases by name, abbreviation, older name, or definition. Filter by topic, source, or status. **Copy link to this term** shares a specific entry, such as `/glossary#normalized-velocity`. The 13 formulas use locally bundled KaTeX (`katex`) styles and fonts and work offline.
+
+In **Projects & features** and **Capacity Planner**, hover over, focus, or tap a dotted label for a definition. Press **Tab** to reach **Open in Glossary** or **Escape** to dismiss the card. Destinations marked **Future** are unavailable.
 
 ## Install and run
 

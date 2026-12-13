@@ -2,6 +2,13 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.9.0] - 2026-12-13
+
+### Added
+
+- **Profile → Glossary** (`/glossary`) with 311 canonical terms, 23 aliases, 13 local KaTeX formulas, filters, older-name search, and shareable term links.
+- Reusable `<GlossaryTerm>` cards on `/projects` and `/capacity`. A shared destination registry links to implemented screens and marks planned destinations **Future**.
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

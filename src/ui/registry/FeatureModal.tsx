@@ -1,4 +1,5 @@
 'use client';
+import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { useState } from 'react';
 import {
   DEFAULT_FEATURE_COLOR_TOKEN,
@@ -133,18 +134,24 @@ export function FeatureModal({
               ))}
           </select>
         </label>
-        <label>
-          <abbr title="Leave it blank for the next key in this ART, or type your own. A key is never given out twice.">
-            Key
-          </abbr>
+        <div className={styles.fieldLabel}>
+          <span id="new-feature-key-label">
+            <GlossaryTerm
+              termId="feature-key"
+              contextNote="Leave it blank for the next key in this ART, or type your own. A key is never given out twice."
+            >
+              Key
+            </GlossaryTerm>
+          </span>
           <input
+            aria-labelledby="new-feature-key-label"
             name="featureKey"
             maxLength={32}
             placeholder={
               view.nextFeatureKey ? `Next: ${view.nextFeatureKey}` : undefined
             }
           />
-        </label>
+        </div>
         <label>
           Target date
           <input type="date" name="targetDate" />

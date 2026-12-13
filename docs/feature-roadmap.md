@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 7 / 22 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 and F007–F019 remain planned.
+**Progress:** 7 / 22 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 is ready for UAT in 0.9.0. F007–F019 remain planned.
 
 ---
 
@@ -80,8 +80,8 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - Dependencies: F002, F020, F021.
 
 - [ ] **F022 — Glossary & Contextual Help**
-  - Provide a searchable Glossary at `/glossary`, a shared terminology dataset, and reusable contextual cards. Reconcile the v4.0 terminology with accepted behavior and add contextual help to the registry and Capacity Planner.
-  - Start specification after F006 acceptance and complete F022 before F007. See the [F022 feature brief](features/022-glossary-contextual-help.md).
+  - **Ready for UAT** in 0.9.0. Open **Profile → Glossary** (`/glossary`) or use dotted labels on Projects & features and Capacity Planner.
+  - F022 owns the canonical terminology dataset, destination registry, and shared contextual cards. F007 and later features extend these resources. See the [feature brief](features/022-glossary-contextual-help.md) and [tasks and verification](../specs/022-glossary-contextual-help/tasks.md).
   - Dependencies: F001, F006, F020, F021.
 
 - [ ] **F007 — Work Item Management**

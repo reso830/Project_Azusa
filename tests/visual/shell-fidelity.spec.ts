@@ -479,6 +479,10 @@ for (const width of [1440, 1024, 768]) {
       profileMenu.getByRole('menuitem', { name: 'Settings' }),
     ).toBeFocused();
     await page.keyboard.press('ArrowDown');
+    const glossary = profileMenu.getByRole('menuitem', { name: 'Glossary' });
+    await expect(glossary).toBeFocused();
+    await expect(glossary).toHaveAttribute('href', '/glossary');
+    await page.keyboard.press('ArrowDown');
     await expect(
       profileMenu.getByRole('menuitem', { name: 'About' }),
     ).toBeFocused();

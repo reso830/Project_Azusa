@@ -95,7 +95,11 @@ for (const width of [1440, 1024, 768]) {
     await expect(
       menu.getByRole('menuitem', { name: /Sign out/ }),
     ).toHaveAttribute('aria-disabled', 'true');
-    if (width === 1440) expect((await bounds(menu)).height).toBe(278);
+    if (width === 1440) {
+      const glossary = menu.getByRole('menuitem', { name: 'Glossary' });
+      expect((await bounds(glossary)).height).toBe(36);
+      expect((await bounds(menu)).height).toBe(316);
+    }
     await expect(menu.getByRole('menuitem', { name: 'Preferences' })).toHaveCSS(
       'background-color',
       'rgb(252, 239, 226)',

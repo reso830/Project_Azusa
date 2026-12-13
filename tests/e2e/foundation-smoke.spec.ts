@@ -204,6 +204,10 @@ test('keyboard-only shell navigation reaches all ten destinations', async ({
   await expect(settings).toHaveAttribute('href', '/settings');
   await visibleFocus(settings);
   await page.keyboard.press('ArrowDown');
+  const glossary = account.getByRole('menuitem', { name: 'Glossary' });
+  await expect(glossary).toBeFocused();
+  await expect(glossary).toHaveAttribute('href', '/glossary');
+  await page.keyboard.press('ArrowDown');
   await expect(account.getByRole('menuitem', { name: 'About' })).toBeFocused();
   await page.keyboard.press('Enter');
   const about = page.getByRole('dialog', { name: 'About', exact: true });
