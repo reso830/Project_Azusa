@@ -1,3 +1,4 @@
+import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { useEffect, useRef } from 'react';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import type { TeamPiCapacityView } from '../../domain/capacity/types';
@@ -51,13 +52,21 @@ export function CapacityKpiStrip({
   return (
     <section className={styles.kpis} aria-label="Capacity summary">
       <article className={styles.planned}>
-        <h2>Planned SP</h2>
+        <h2>
+          <GlossaryTerm termId="planned-sp" surface="dark">
+            Planned SP
+          </GlossaryTerm>
+        </h2>
         <div className={styles.kpiValue}>
           — <small>Not yet available</small>
         </div>
       </article>
       <article>
-        <h2>Development capacity</h2>
+        <h2>
+          <GlossaryTerm termId="development-capacity">
+            Development capacity
+          </GlossaryTerm>
+        </h2>
         <div className={styles.kpiValue}>
           {developmentDays} <small>days</small>
         </div>
@@ -71,7 +80,11 @@ export function CapacityKpiStrip({
         aria-label="Normalized velocity"
       >
         <div className={styles.velocityHeading}>
-          <h2>Normalized velocity</h2>
+          <h2>
+            <GlossaryTerm termId="normalized-velocity">
+              Normalized velocity
+            </GlossaryTerm>
+          </h2>
           {!view.readOnly && (
             <div className={styles.velocityActions}>
               {velocity.piOverrideValue !== null && !editingVelocity && (
@@ -176,7 +189,9 @@ export function CapacityKpiStrip({
         )}
       </article>
       <article>
-        <h2>Forecast SP</h2>
+        <h2>
+          <GlossaryTerm termId="forecast-sp">Forecast SP</GlossaryTerm>
+        </h2>
         <div className={styles.kpiValue}>
           <ForecastBreakdown view={view} label="PI" kpi />
         </div>

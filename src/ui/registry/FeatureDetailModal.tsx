@@ -1,4 +1,5 @@
 'use client';
+import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
   getFeaturePastel,
@@ -216,9 +217,11 @@ export function FeatureDetailModal({
                 onChange={(value) => void save('targetDate', value)}
               />
               <div>
-                <abbr title="The Current High-Level Estimate, from the latest revision below. Days and weeks are never converted to story points.">
-                  High-Level Estimate
-                </abbr>
+                <span>
+                  <GlossaryTerm termId="current-high-level-estimate">
+                    High-Level Estimate
+                  </GlossaryTerm>
+                </span>
                 <b className={styles.mono}>
                   {selectedEstimate ? (
                     formatHighLevelEstimate(
@@ -305,9 +308,12 @@ export function FeatureDetailModal({
                 <section aria-label="Estimate History">
                   <div className={styles.workSectionHeading}>
                     <h4>
-                      <abbr title="Every estimate this feature has had. Only the latest can be edited, and only until another is added.">
+                      <GlossaryTerm
+                        termId="estimate-history"
+                        contextNote="Only the latest revision can be edited."
+                      >
                         Estimate History
-                      </abbr>
+                      </GlossaryTerm>
                     </h4>
                     <button
                       type="button"
@@ -363,15 +369,19 @@ export function FeatureDetailModal({
               <WorkItemDetails>
                 <div>
                   <dt>
-                    <label htmlFor={`${errorId}-key`}>
-                      <abbr title="Change the key if you need to. Links keep working, and the old automatic key is not handed out again.">
+                    <span id={`${errorId}-key-label`}>
+                      <GlossaryTerm
+                        termId="feature-key"
+                        contextNote="Change the key if you need to. Links keep working, and old automatic keys are never reused."
+                      >
                         Key
-                      </abbr>
-                    </label>
+                      </GlossaryTerm>
+                    </span>
                   </dt>
                   <dd>
                     <input
                       id={`${errorId}-key`}
+                      aria-labelledby={`${errorId}-key-label`}
                       className={styles.keyInput}
                       maxLength={32}
                       value={keyDraft ?? feature.featureKey}

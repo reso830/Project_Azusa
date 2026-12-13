@@ -2,7 +2,7 @@
 
 **Feature**: F022 — Glossary & Contextual Help  
 **Date**: 2026-12-13  
-**Spec**: [spec.md](./spec.md)
+**Spec**: [spec.md](../spec.md)
 
 > **Note**: F022 introduces **zero HTTP API endpoints** (Brief §10). This document specifies the public TypeScript domain contracts (`src/domain/glossary/`) and reusable UI component contracts (`src/ui/glossary/`) that F022 delivers and that `F007`–`F019` will consume.
 

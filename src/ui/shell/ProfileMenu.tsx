@@ -165,6 +165,16 @@ export function ProfileMenu({
             >
               Settings
             </Link>
+            <Link
+              href="/glossary"
+              prefetch={false}
+              role="menuitem"
+              className={styles.profileItem}
+              aria-current={pathname === '/glossary' ? 'page' : undefined}
+              onClick={() => onOpenChange(false)}
+            >
+              Glossary
+            </Link>
             <button
               type="button"
               role="menuitem"

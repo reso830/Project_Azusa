@@ -4,6 +4,8 @@ import { expect, it } from 'vitest';
 import { parsers } from 'prettier/plugins/markdown';
 import type { ParserOptions } from 'prettier';
 
+const glossaryDecision =
+  'docs/architecture/decisions/0008-glossary-and-contextual-help.md';
 const documents = [
   'README.md',
   'docs/REPO_MAP.md',
@@ -17,6 +19,7 @@ const documents = [
   'docs/architecture/decisions/0004-capacity-engine-and-planner.md',
   'docs/architecture/decisions/0005-team-calendar-and-availability.md',
   'docs/architecture/decisions/0007-project-feature-registry.md',
+  glossaryDecision,
   'docs/operations/database-and-recovery.md',
 ];
 const registryDocuments = [
@@ -113,6 +116,16 @@ it.each(registryDocuments)(
     await localLinkTargets(file, content);
   },
 );
+
+it('resolves local links in the Glossary decision and specification package', async () => {
+  const root = 'specs/022-glossary-contextual-help';
+  await localLinkTargets(glossaryDecision, await read(glossaryDecision));
+  for (const entry of await readdir(root, { recursive: true })) {
+    if (!entry.endsWith('.md')) continue;
+    const file = path.join(root, entry);
+    await localLinkTargets(file, await read(file));
+  }
+});
 
 it('retains the twenty-two-feature roadmap across five milestones without accepting later features', async () => {
   const features: { id: string; milestone: string; checked: string }[] = [];

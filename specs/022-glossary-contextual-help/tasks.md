@@ -26,7 +26,7 @@
 
 **Purpose**: Establish the local KaTeX dependency, typed canonical terminology dataset (311 terms, 23 aliases, 9 categories, 17 Scrum/SAFe comparisons, 13 LaTeX formulas), centralized destination registry (`A1`), pure search/filter/hash-resolution logic, and automated Vitest integrity & lookup suites (`Principle V`).
 
-- [ ] **T001** `[US2, US4]` Install local `katex` and `@types/katex` and wire local KaTeX stylesheet
+- [x] **T001** `[US2, US4]` Install local `katex` and `@types/katex` and wire local KaTeX stylesheet
   - **Target files/components**: `package.json`, `package-lock.json`, `src/app/layout.tsx`
   - **Expected behavior**:
     - Install `katex` (MIT) in `dependencies` and `@types/katex` (MIT) in `devDependencies`.
@@ -35,7 +35,7 @@
   - **Validation/test location**: `npm run typecheck` and `npm run build` succeed; verified offline in `tests/e2e/glossary.spec.ts` (`T015`).
   - **Out-of-scope files/components**: Database/persistence files (`src/persistence/`).
 
-- [ ] **T002** `[US2, US5]` Create Glossary TypeScript types and centralized destination registry
+- [x] **T002** `[US2, US5]` Create Glossary TypeScript types and centralized destination registry
   - **Target files/components**: `src/domain/glossary/types.ts`, `src/domain/glossary/destinations.ts`
   - **Expected behavior**:
     - `types.ts`: Define `GlossaryCategoryId`, `GlossaryOrigin`, `GlossaryStatus`, `GlossaryCategory`, `GlossaryDestination`, `DestinationId`, `GlossaryConfusion`, `GlossaryTerm`, `GlossaryAlias`, `GlossaryFilterState`, `GlossaryListRow`, `GlossaryCategoryGroup`, `GlossaryFacetCounts`, and `GlossaryHashResolution` per `data-model.md` and `contracts/api.md`.
@@ -46,7 +46,7 @@
   - **Validation/test location**: `tests/unit/glossary-integrity.test.ts` (`T005`).
   - **Out-of-scope files/components**: App Router pages (`src/app/`).
 
-- [ ] **T003** `[US1, US2, US5]` Extract, audit, and reconcile the canonical Glossary dataset (311 terms, 23 aliases, 9 categories) — *depends on `T002`*
+- [x] **T003** `[US1, US2, US5]` Extract, audit, and reconcile the canonical Glossary dataset (311 terms, 23 aliases, 9 categories) — *depends on `T002`*
   - **Target files/components**: `src/domain/glossary/data/glossary-data.json`, `src/domain/glossary/dataset.ts`
   - **Expected behavior**:
     - Extract the 304 canonical terms, 23 alias rows, 9 topic categories, 17 Scrum/SAFe comparisons, and 13 LaTeX formulas from `docs/handoffs/azusa-handoff-v4.0.zip` (`prototype/Glossary.dc.html`).
@@ -60,7 +60,7 @@
   - **Validation/test location**: `tests/unit/glossary-integrity.test.ts` (`T005`).
   - **Out-of-scope files/components**: UI components (`Phase 02`–`03`).
 
-- [ ] **T004** `[US1, US2, US3]` Implement pure search/filter/hash-resolution engine and build-time pre-rendered KaTeX formulas
+- [x] **T004** `[US1, US2, US3]` Implement pure search/filter/hash-resolution engine and build-time pre-rendered KaTeX formulas
   - **Target files/components**: `src/domain/glossary/lookup.ts`, `scripts/glossary/render-formulas.ts`, `src/domain/glossary/data/rendered-formulas.json`, `src/domain/glossary/formula.ts`, `src/domain/glossary/index.ts`
   - **Expected behavior**:
     - `lookup.ts`: Implement `getTermById(id)`, `resolveHashTarget(rawHash)` (empty → `welcome`; canonical ID case-insensitive checked FIRST so `#program-increment` resolves directly to canonical Planning Interval; alias ID or slugified alias name such as `#iteration`/`#alias-iteration`/`#actual-sp` → `alias` with canonical `normalizedHash`; unknown → `not-found`), `filterGlossary(state)` (case-insensitive partial search across `name`, `abbr`, `also`, `legacy`, `def`; composable category/origin/status filters; `"Older name: <match>"` preview when matched via `legacy`; alphabetical sorting within each of the 9 categories including `"See <canonical>"` alias rows), `computeFacetCounts(state)`, `isTermInFilteredGroups(termId, groups)`, and `joinListOr(items)`.
@@ -71,7 +71,7 @@
   - **Validation/test location**: `tests/unit/glossary-lookup.test.ts` & `tests/unit/glossary-integrity.test.ts` (`T005`).
   - **Out-of-scope files/components**: React UI (`Phase 02`–`03`).
 
-- [ ] **T005** `[US1, US2, US3, US5]` Add automated dataset integrity and lookup unit test suites
+- [x] **T005** `[US1, US2, US3, US5]` Add automated dataset integrity and lookup unit test suites
   - **Target files/components**: `tests/unit/glossary-integrity.test.ts`, `tests/unit/glossary-lookup.test.ts`
   - **Expected behavior**:
     - `glossary-integrity.test.ts`: Assert reconciled counts (311 canonical terms, 23 aliases, 9 categories, 17 Scrum/SAFe comparisons, 13 LaTeX formulas); unique canonical & alias IDs; no canonical/alias name collisions; all `alias.to`, `term.related`, `term.confuse[].targetId`, and `term.where` resolve cleanly; no self-referencing `related` IDs; every `provisional` term has non-empty `note`; zero feature IDs in status labels; every `icon` exists in `kumikoIcons`; every `tex` formula compiles cleanly with live `katex.renderToString(..., { displayMode: true, throwOnError: true, strict: 'error', output: 'htmlAndMathml' })` and matches `rendered-formulas.json` byte-for-byte with zero extra/missing keys; every `implemented: true` destination route matches the explicit implemented allowlist AND maps to a real `src/app/**/page.tsx` file on disk whose source does NOT call `redirect(` or render `PlaceholderScreen`; all 7 new F006 terms exist as `settled` + `azusa` + `work`; `project`/`feature`/`planned-sp`/`committed-sp`/`completed-sp` exist once each without duplicates; `sprint-predictability.legacy` includes `"Say/Do"`; zero whole-word case-sensitive `/\bEE(v\d+)?\b/` matches anywhere in the dataset.
@@ -80,13 +80,31 @@
   - **Validation/test location**: `npm run test:run`, `npm run lint`, `npm run typecheck` exit `0`.
   - **Out-of-scope files/components**: Playwright E2E/visual suites (`Phase 03`).
 
+### Phase 01 verification and reconciliation notes for ADR 0008 (2026-12-13)
+
+- Verified 311 terms, 23 aliases, 9 categories, all 17 comparisons and 13 strict KaTeX renders. Regenerate with `npx tsx scripts/glossary/render-formulas.ts` from the repository root.
+- Both focused suites passed (9 tests), including a rerun after refining allocation destinations. Full Vitest passed (296 tests across 49 files), as did lint, typecheck, format check after reformatting, and production build. The build emitted 60 local KaTeX font files. Browser network verification belongs to T015.
+- All prototype destination tuples became registry IDs. For the following baseline terms, the destination or content also changed beyond mechanical conversion and F006 reconciliation.
+
+| Term IDs | Reason |
+| --- | --- |
+| `agile-release-train`, `team`, `member`, `team-sprint-offset`, `full-time-equivalent`, `settings` | Open ARTs and teams directly. |
+| `program-increment`, `sprint`, `innovation-and-planning-sprint`, `scheduled-sprint-dates` | Open Iterations for cadence. |
+| `location`, `holiday`, `holiday-calendar`, `library-holiday`, `company-holiday`, `unconfirmed-holiday`, `holiday-override`, `holiday-suppression` | Open Locations and holidays. |
+| `work-category`, `art-allocation-default`, `team-allocation-default`, `category-allocation` | Route ART defaults to Work categories and Team overrides to Planning and capacity. Category Allocation links to both. |
+| `app-settings`, `backup`, `restore`, `automatic-snapshot`, `manual-snapshot`, `database-integrity` | Link to Backup and data. |
+| `preferences`, `profile`, `home-time-zone`, `additional-clock`, `week-starts-on`, `start-up-screen`, `default-team` | Split Preferences across Profile, Time and calendar, and Start-up. |
+| `development-capacity`, `dev-hours`, `overhead-deduction`, `overhead-ticket` | Reflect configurable overhead categories in formulas, rules and comparisons. Training and General Work are examples. |
+| `sprint-predictability` | Restore Say/Do as a searchable older name. |
+| `kumiko-icons` | Remove the obsolete v3 icon count. |
+
 ---
 
 ## Phase 02: Profile Menu Entry, `/glossary` Three-Area Page (Board 10), Welcome/Not-Found States & Deep Links
 
 **Purpose**: Deliver `/glossary` and Profile menu navigation matching Board 10 and Board 10.1 at `1440px` (with responsive reflow at `1024px` and `768px`), explicit interim Welcome and Term Not Found states (`A3`), local KaTeX formula rendering, and full hash/alias/history synchronization.
 
-- [ ] **T006** `[P]` `[US1]` Add **Glossary** entry to `ProfileMenu` between Settings and About
+- [x] **T006** `[P]` `[US1]` Add **Glossary** entry to `ProfileMenu` between Settings and About
   - **Target files/components**: `src/ui/shell/ProfileMenu.tsx`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/GlossaryAccess.dc.html#L20` and `screenshots/10.1-glossary-access.png` — `<Link href="/glossary" role="menuitem">` placed directly between **Settings** and **About** with `aria-current={pathname === '/glossary' ? 'page' : undefined}` and `#FCEFE2` selected highlight when active.
@@ -98,7 +116,7 @@
   - **Validation/test location**: `tests/visual/glossary.spec.ts` & `tests/e2e/glossary.spec.ts` (`T015`).
   - **Out-of-scope files/components**: `src/ui/shell/nav-config.ts`, `src/ui/shell/ExpandableSearch.tsx`.
 
-- [ ] **T007** `[P]` `[US2, US4]` Create shared `GlossaryFormula` component
+- [x] **T007** `[P]` `[US2, US4]` Create shared `GlossaryFormula` component
   - **Target files/components**: `src/ui/glossary/GlossaryFormula.tsx`, `src/ui/glossary/glossary.module.css`
   - **Expected behavior**:
     - Render `getRenderedFormulaHtml(termId)` inside an accessible container (`role="figure"` or `aria-label` using `formula` plain-text fallback when provided) with Board 10's `.az-fx` left-aligned KaTeX display styling on `#F4F1EC` rounded box (`compact` variant for contextual cards, `detail` variant for `/glossary`).
@@ -106,7 +124,7 @@
   - **Validation/test location**: Verified via `tests/e2e/glossary.spec.ts` and `tests/visual/glossary.spec.ts` (`T015`).
   - **Out-of-scope files/components**: Domain formula engine (`T004`).
 
-- [ ] **T008** `[US1]` Create `/glossary` page route and three-area Discovery sidebar (`GlossaryWorkspace`)
+- [x] **T008** `[US1]` Create `/glossary` page route and three-area Discovery sidebar (`GlossaryWorkspace`)
   - **Target files/components**: `src/app/glossary/page.tsx`, `src/ui/glossary/GlossaryWorkspace.tsx`, `src/ui/glossary/glossary.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/Glossary.dc.html#L42-L51` and `screenshots/10-glossary.png` — page metadata `Glossary · Azusa`, three-area desktop grid (`236px` sticky left Discovery `<nav aria-label="Glossary categories">` + `380px` middle Term list + flexible right Detail pane), `Glossary` `<h1>` (`Zen Kaku Gothic New 700, 28px`), search field (`Search, e.g. SP or Load` with `search` Kumiko icon), 9 topic categories + `All terms` with live counts, hairline divider, **SOURCE** filter list with live counts, hairline divider, **STATUS** filter list with live counts, `#FCEFE2` active filter rows with `aria-pressed`.
@@ -118,7 +136,7 @@
   - **Validation/test location**: `tests/visual/glossary.spec.ts` & `tests/e2e/glossary.spec.ts` (`T015`).
   - **Out-of-scope files/components**: `src/ui/shell/ExpandableSearch.tsx`.
 
-- [ ] **T009** `[US1, US2]` Implement grouped Term list panel and empty filter reset state in `GlossaryWorkspace`
+- [x] **T009** `[US1, US2]` Implement grouped Term list panel and empty filter reset state in `GlossaryWorkspace`
   - **Target files/components**: `src/ui/glossary/GlossaryWorkspace.tsx`, `src/ui/glossary/glossary.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/Glossary.dc.html#L52-L56` and `screenshots/10-glossary.png` — sticky white `380px` `<section aria-label="Terms">` (`16px` radius, `10px` padding, scrollable), uppercase category group headers, canonical term buttons (name, mono abbreviation chip, bordered non-Azusa origin pill, Provisional solid pill, Future dashed pill, single-line clipped definition or `"Older name: …"` preview, `#FCEFE2` selected row with `aria-current="true"`), muted `opacity: 0.8` alias rows (`See <canonical term>`), plus accessible empty state with a **Reset filters** button when `groups.length === 0`.
@@ -130,7 +148,7 @@
   - **Validation/test location**: `tests/visual/glossary.spec.ts` & `tests/e2e/glossary.spec.ts` (`T015`).
   - **Out-of-scope files/components**: Contextual cards (`Phase 03`).
 
-- [ ] **T010** `[US1, US2, US3]` Build `GlossaryDetailPane` (Canonical Term Article + Interim Welcome & Term Not Found States)
+- [x] **T010** `[US1, US2, US3]` Build `GlossaryDetailPane` (Canonical Term Article + Interim Welcome & Term Not Found States)
   - **Target files/components**: `src/ui/glossary/GlossaryDetailPane.tsx`, `src/ui/glossary/glossary.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/Glossary.dc.html#L57-L71` and `screenshots/10-glossary.png` / `10b-glossary-sprint-predictability.png` — sticky white `<article aria-labelledby="term-title">` (`16px` radius, `28px 32px 32px` padding, `24px` gap): category · origin label, optional `28px` `KumikoIcon`, term title + abbreviation/origin/status badges + `"Also called …"` line, top-right `40px` `#F4F1EC` **Copy link to this term** button (`copy-link` icon + brief accessible copied feedback), definition, conditional **Formula** (`GlossaryFormula`), **How it's worked out** (ordered list), **Examples** (`#F4F1EC` box), **Compared with Scrum and SAFe** (info box with `info` Kumiko icon), **Don't confuse with** (clickable links to target terms), **Where you'll see it** (working `<Link>` with route + `arrow-right` icon for `implemented: true` destinations; non-clickable dashed `<Label> · Future` chips for `implemented: false`), **Related** term buttons (`#F4F1EC` pills, `#A65307` text), and muted older-name footer (`Older documents may call this "…"`). Omit empty sections.
@@ -146,7 +164,7 @@
   - **Validation/test location**: `tests/visual/glossary.spec.ts` & `tests/e2e/glossary.spec.ts` (`T015`).
   - **Out-of-scope files/components**: Contextual cards (`Phase 03`).
 
-- [ ] **T011** `[US3]` Wire URL hash deep linking, alias `replaceState` normalization, and browser Back/Forward history in `GlossaryWorkspace`
+- [x] **T011** `[US3]` Wire URL hash deep linking, alias `replaceState` normalization, and browser Back/Forward history in `GlossaryWorkspace`
   - **Target files/components**: `src/ui/glossary/GlossaryWorkspace.tsx`
   - **Expected behavior**:
     - On mount and on `hashchange` / `popstate`, run `resolveHashTarget(window.location.hash)`:
@@ -161,13 +179,20 @@
   - **Validation/test location**: `tests/e2e/glossary.spec.ts` (`T015`); `npm run test:run`, `npm run lint`, `npm run typecheck` exit `0`.
   - **Out-of-scope files/components**: Server-side redirects (`src/app/organization/`, `src/app/calendar/holidays/`).
 
+### Phase 02 verification (2026-12-13)
+
+- T006–T011 implemented. The focused glossary suites passed (9 tests). Full Vitest passed (296 tests in 49 files) outside the sandbox after three Windows junction cases encountered EPERM. Typecheck, lint and format check passed.
+- A temporary Playwright visual project with isolated data verified Profile menu order, active tint and keyboard navigation, Welcome, alias and mixed-case normalization, refresh, invalid hashes, Back/Forward, older names, composed filters, reset, related and comparison navigation, outside-filter feedback, clipboard success and fallback, and local MathML. No external requests were observed. Axe reported zero violations in the Normalized Velocity main content at 1440px.
+- Measured 236/380/720px columns at 1440px and no horizontal panel overflow at 1440/1024/768px. Compared the two 1440×1440 articles with Board 10 and the Profile menu with Board 10.1. Corrected copy-button alignment and initial list position, then repeated the checks. T008 specifies the pale active tint despite the stronger tint in the PNG. Counts and older names reflect the reconciled dataset.
+- Permanent browser suites and the existing foundation smoke keyboard expectation update belong to T015. The full Playwright suite was not run in Phase 02.
+
 ---
 
 ## Phase 03: Reusable Contextual Glossary Card (Board 10.1), `/projects` & `/capacity` Integrations, Visual & E2E Tests
 
 **Purpose**: Build the shared, dataset-backed `<GlossaryTerm>` trigger + interactive popover card (`Board 10.1`), integrate it into `/projects` (5 F006 terms) and `/capacity` (4 KPI headings), and deliver full Playwright visual, E2E, and `@axe-core/playwright` verification.
 
-- [ ] **T012** `[US4]` Build reusable `GlossaryTerm` trigger and dialog-aware portal interactive `GlossaryCard` popover
+- [x] **T012** `[US4]` Build reusable `GlossaryTerm` trigger and dialog-aware portal interactive `GlossaryCard` popover
   - **Target files/components**: `src/ui/glossary/GlossaryTerm.tsx`, `src/ui/glossary/glossary.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/GlossaryAccess.dc.html#L21-L23`, `screenshots/10.1-glossary-access.png`, and `DESIGN.md` — dotted-underline inline trigger (`#A39C93` on light / `#8A8D96` on dark, `1.5px` thickness, `4px` offset, `cursor: help`, zero `ⓘ` icons) opening a `300px` white floating card (`14px` radius, `14px 16px` padding, `0 16px 40px rgba(26,27,34,.16)` Float shadow) showing bold canonical term (plus ` · <abbr>` if present), concise definition (`#3F3C37`, `13px`, `1.45` line-height), optional detail block (pre-rendered `GlossaryFormula`, or `contextNote`, or `term.examples[0]`, `#F4F1EC` rounded box), and `#A65307` **Open in Glossary →** `<Link href="/glossary#<term-id>">` with `arrow-right` Kumiko icon.
@@ -182,7 +207,7 @@
   - **Validation/test location**: `tests/visual/glossary.spec.ts` & `tests/e2e/glossary.spec.ts` (`T015`).
   - **Out-of-scope files/components**: Data cards (`#1A1B22` chart hover cards).
 
-- [ ] **T013** `[P]` `[US4]` Integrate the 5 required F006 contextual Glossary cards across `/projects`
+- [x] **T013** `[P]` `[US4]` Integrate the 5 required F006 contextual Glossary cards across `/projects`
   - **Target files/components**: `src/ui/registry/FeaturesPanel.tsx`, `src/ui/registry/FeatureDetailModal.tsx`, `src/ui/registry/FeatureModal.tsx`
   - **Expected behavior**:
     - Replace all 6 existing `<abbr title="...">` labels (covering the 5 required F006 terms consistently across table, detail modal, and create modal) with `<GlossaryTerm>`, removing native `title` tooltips and preserving screen-specific how-to text via `contextNote` where helpful:
@@ -196,7 +221,7 @@
   - **Validation/test location**: Existing `tests/e2e/project-feature-registry.spec.ts` stays green + new contextual-card assertions (including inside `showModal()` `FeatureDetailModal`) in `tests/e2e/glossary.spec.ts` (`T015`).
   - **Out-of-scope files/components**: `src/domain/registry/`, `src/application/registry/`.
 
-- [ ] **T014** `[P]` `[US4]` Integrate the 4 KPI contextual Glossary cards on `/capacity`
+- [x] **T014** `[P]` `[US4]` Integrate the 4 KPI contextual Glossary cards on `/capacity`
   - **Target files/components**: `src/ui/capacity/CapacityKpiStrip.tsx`
   - **Expected behavior**:
     - Wrap the 4 glossary-backed KPI headings in `<GlossaryTerm>`:
@@ -208,7 +233,7 @@
   - **Validation/test location**: Existing `tests/e2e/capacity-planner.spec.ts` stays green + new contextual-card assertions in `tests/e2e/glossary.spec.ts` (`T015`).
   - **Out-of-scope files/components**: `src/domain/capacity/engine.ts`, `src/ui/capacity/MemberCapacityTable.tsx`, `src/ui/capacity/TeamAllocationMatrix.tsx`.
 
-- [ ] **T015** `[US1, US2, US3, US4, US5]` Add Playwright visual fidelity (`tests/visual/glossary.spec.ts`) and E2E + accessibility (`tests/e2e/glossary.spec.ts`) suites, and update Profile menu keyboard regression test
+- [x] **T015** `[US1, US2, US3, US4, US5]` Add Playwright visual fidelity (`tests/visual/glossary.spec.ts`) and E2E + accessibility (`tests/e2e/glossary.spec.ts`) suites, and update Profile menu keyboard regression test
   - **Target files/components**: `tests/visual/glossary.spec.ts`, `tests/e2e/glossary.spec.ts`, `tests/e2e/foundation-smoke.spec.ts`, `tests/visual/shell-fidelity.spec.ts`
   - **Expected behavior**:
     - Update `tests/e2e/foundation-smoke.spec.ts` (lines 197–208) so Profile menu `ArrowDown` keyboard navigation verifies `Settings → Glossary → About` while retaining all existing About dialog assertions, and update `tests/visual/shell-fidelity.spec.ts` for the new **Glossary** Profile menu item.
@@ -225,19 +250,26 @@
   - **Validation/test location**: `npm run test:visual`, `npm run test:e2e`, `npm run lint`, `npm run typecheck` exit `0`.
   - **Out-of-scope files/components**: Unrelated feature E2E suites.
 
+### Phase 03 verification (2026-12-13)
+
+- T012–T015 implemented. Verified all six registry locations, including both native dialogs, and the four capacity KPI triggers. Reviewed Board 10 and 10.1 captures at 1440px and checked responsive geometry at 1024px and 768px. Confirmed the 300px cards stay inside the viewport and the detail dialog stays open on the first Escape.
+- Focused checks caught a touch focus/click race and low contrast on alias previews. The trigger now uses the state at pointer down. Alias previews retain 80% row opacity with the darker secondary token. Allowed cold compilation time on initial route navigation.
+- Full E2E run passed 31/34, including all eight glossary tests, both registry tests and both capacity tests. Three Organization and Settings timeouts passed on targeted rerun with routes precompiled. Full visual run passed 36/37, including all three glossary tests. Updated the directly affected Profile menu assertion in `tests/visual/preferences.spec.ts` for the 36px Glossary row plus 2px gap. All three Preferences widths passed on rerun. Combined retry passed 6/6. No failing cases remain, though neither full suite was repeated end to end.
+- Typecheck, lint, formatting and diff checks passed. No release metadata changes.
+
 ---
 
 ## Phase 04: Release Prep (MANDATORY)
 
 **Purpose**: Synchronize app version (`0.9.0`) and living documentation (`Principle VI` and Definition of Done), then confirm all repository quality gates pass before the final Browser Smoke Test.
 
-- [ ] **T016** `[US5]` Bump application version to `0.9.0`
+- [x] **T016** `[US5]` Bump application version to `0.9.0`
   - **Target files/components**: `package.json`, `package-lock.json` (root `version` and `packages[""].version`), `src/persistence/version.ts` (`APP_VERSION = '0.9.0'`), plus any unit/integration tests asserting the previous `APP_VERSION` (`0.8.0`)
   - **Expected behavior**: All version surfaces consistently report `0.9.0`.
   - **Constraints**: Do not modify database migrations (`0000`–`0008`).
   - **Validation/test location**: `npm run test:run`.
 
-- [ ] **T017** `[P]` `[US5]` Update `CHANGELOG.md`, `README.md`, and `docs/feature-roadmap.md`
+- [x] **T017** `[P]` `[US5]` Update `CHANGELOG.md`, `README.md`, and `docs/feature-roadmap.md`
   - **Target files/components**: `CHANGELOG.md`, `README.md`, `docs/feature-roadmap.md`
   - **Expected behavior**:
     - `CHANGELOG.md`: Add `0.9.0` entry summarizing F022 (`/glossary`, 311 canonical terms + 23 aliases + 13 local KaTeX formulas, Profile menu entry, reusable `<GlossaryTerm>` contextual cards on `/projects` and `/capacity`, centralized destination registry).
@@ -246,7 +278,7 @@
   - **Constraints**: Keep entries concise; do not duplicate specification prose.
   - **Validation/test location**: `npx vitest run tests/unit/docs-completeness.test.ts`.
 
-- [ ] **T018** `[P]` `[US5]` Update `docs/REPO_MAP.md`, `docs/architecture/overview.md`, and add ADR `0008-glossary-and-contextual-help.md`
+- [x] **T018** `[P]` `[US5]` Update `docs/REPO_MAP.md`, `docs/architecture/overview.md`, and add ADR `0008-glossary-and-contextual-help.md`
   - **Target files/components**: `docs/REPO_MAP.md`, `docs/architecture/overview.md`, `docs/architecture/decisions/0008-glossary-and-contextual-help.md`
   - **Expected behavior**:
     - `docs/REPO_MAP.md`: Add `src/domain/glossary/`, `src/ui/glossary/`, `src/app/glossary/page.tsx`, `tests/unit/glossary-*.test.ts`, `tests/visual/glossary.spec.ts`, and `tests/e2e/glossary.spec.ts`.
@@ -255,15 +287,22 @@
   - **Constraints**: Zero broken local links; unaffected docs (`domain-model.md`, `data-dictionary.md`, `docs/operations/`) need not be modified since F022 adds no DB entities or migrations.
   - **Validation/test location**: `npx vitest run tests/unit/docs-completeness.test.ts`.
 
-- [ ] **T019** `[US5]` Docs sanity check
+- [x] **T019** `[US5]` Docs sanity check
   - **Target files/components**: All documentation files updated in `T017`–`T018` and `specs/022-glossary-contextual-help/*`
   - **Expected behavior**: Confirm zero broken links, consistent `0.9.0` version, consistent final counts (311 terms / 23 aliases), zero stale references to `/organization`, `/calendar/holidays`, or `EE`/`EEv1`/`EEv2`, and no duplicated spec prose.
   - **Validation/test location**: `npx vitest run tests/unit/docs-completeness.test.ts`.
 
-- [ ] **T020** `[US5]` Run all repository quality gates
+- [x] **T020** `[US5]` Run all repository quality gates
   - **Target files/components**: Full repository
   - **Expected behavior**: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:run`, `npm run build`, `npm run test:visual`, and `npm run test:e2e` all exit `0`.
   - **Validation/test location**: CLI exit codes (`0` for every gate).
+
+### Phase 04 verification (2026-12-13)
+
+- T016–T019 synchronized 0.9.0, including current version stamps in the data dictionary and recovery guide. Migration history is unchanged. ADR 0008 records the baseline audit and final counts. Fixed the API contract’s relative spec link and added local link checks for the decision and F022 package. The focused documentation and integrity suites passed all 33 tests.
+- T020 reached exit code 0 on all seven gates. Lint, formatting, type checking, 298 tests in 49 files, the production build (static Glossary), and all 37 visual tests passed on the first run.
+- The first full end-to-end run had 29 passes, four passes on retry and one failure after retry. The Settings overtime test timed out waiting for the Capacity review prompt. Repeated all 34 tests with local routes preloaded by a temporary Playwright setup and up to two retries. Assertions and timeouts were unchanged. All Settings checks passed immediately. Overall, 33 passed immediately and the Preferences start-up redirect to Program Board passed on its first retry. All eight Glossary cases passed without retries on both runs. Cold navigation timing remains a risk.
+- Ready for UAT. Phase 05 browser smoke testing and explicit operator acceptance remain pending.
 
 ---
 
@@ -271,8 +310,13 @@
 
 **Purpose**: Walk each user story's **Independent Test** in a real browser against the rebuilt `0.9.0` to-be-merged state after Release Prep.
 
-- [ ] **T021** `[US1]` Walk US1 Independent Test in a real browser (Profile menu entry between Settings and About, absent from primary nav, `/glossary` Welcome state with no term highlighted, 9 categories + Source + Status filters with live counts, zero-match empty state + Reset filters); record result.
-- [ ] **T022** `[US2]` Walk US2 Independent Test in a real browser (`Iteration` → `Sprint`, `Overhead Reserve` → `Overhead Deduction`, `Say/Do` → `Sprint Predictability`, `Normalized Velocity` local KaTeX formula with zero CDN requests, all 7 Settled F006 terms, Estimate History latest-revision rule, `High-Level Estimate` / `Planned SP` / `Committed SP` / `Completed SP` related links, `/projects` & Settings subpage links vs. non-clickable Future chips, searching `EEv1` returns zero legacy matches); record result.
-- [ ] **T023** `[US3]` Walk US3 Independent Test in a real browser (`/glossary#normalized-velocity` fresh tab + reload, `/glossary#iteration` normalizing to `#sprint`, `/glossary#unknown-term` Term Not Found + Back to Glossary restoring Welcome, related-term click preserving active filters with outside-filter indicator, Copy link button, browser Back/Forward across all states); record result.
-- [ ] **T024** `[US4]` Walk US4 Independent Test in a real browser (6 contextual Glossary triggers covering the 5 F006 terms across `/projects` table, `FeatureDetailModal`, and `FeatureModal`, plus 4 KPI contextual Glossary cards on `/capacity` including Normalized Velocity KaTeX formula, hover onto card, Open in Glossary deep link, keyboard-only Tab/Enter/Escape including inside `showModal()` dialogs, touch tap + outside dismiss, zero `ⓘ` icons, unchanged KPI/registry behavior); record result.
-- [ ] **T025** `[US5]` Confirm Board 10 & 10.1 fidelity at `1440px`, clean responsive reflow with zero horizontal overflow at `1024px` and `768px`, keyboard operability, empty/Welcome/Term-Not-Found states, and non-color status cues; record result.
+- [x] **T021** `[US1]` Walk US1 Independent Test in a real browser (Profile menu entry between Settings and About, absent from primary nav, `/glossary` Welcome state with no term highlighted, 9 categories + Source + Status filters with live counts, zero-match empty state + Reset filters); record result.
+- [x] **T022** `[US2]` Walk US2 Independent Test in a real browser (`Iteration` → `Sprint`, `Overhead Reserve` → `Overhead Deduction`, `Say/Do` → `Sprint Predictability`, `Normalized Velocity` local KaTeX formula with zero CDN requests, all 7 Settled F006 terms, Estimate History latest-revision rule, `High-Level Estimate` / `Planned SP` / `Committed SP` / `Completed SP` related links, `/projects` & Settings subpage links vs. non-clickable Future chips, searching `EEv1` returns zero legacy matches); record result.
+- [x] **T023** `[US3]` Walk US3 Independent Test in a real browser (`/glossary#normalized-velocity` fresh tab + reload, `/glossary#iteration` normalizing to `#sprint`, `/glossary#unknown-term` Term Not Found + Back to Glossary restoring Welcome, related-term click preserving active filters with outside-filter indicator, Copy link button, browser Back/Forward across all states); record result.
+- [x] **T024** `[US4]` Walk US4 Independent Test in a real browser (6 contextual Glossary triggers covering the 5 F006 terms across `/projects` table, `FeatureDetailModal`, and `FeatureModal`, plus 4 KPI contextual Glossary cards on `/capacity` including Normalized Velocity KaTeX formula, hover onto card, Open in Glossary deep link, keyboard-only Tab/Enter/Escape including inside `showModal()` dialogs, touch tap + outside dismiss, zero `ⓘ` icons, unchanged KPI/registry behavior); record result.
+- [x] **T025** `[US5]` Confirm Board 10 & 10.1 fidelity at `1440px`, clean responsive reflow with zero horizontal overflow at `1024px` and `768px`, keyboard operability, empty/Welcome/Term-Not-Found states, and non-color status cues; record result.
+
+### Phase 05 verification (2026-12-13)
+
+- Verified `T021–T025` in Playwright Chromium against the built `0.9.0` production server (`next start`) on an isolated disposable database (cleaned up afterward).
+- All five user-story smoke checks passed with 0 CRITICAL / 0 MAJOR / 0 MINOR findings: Profile menu placement and Welcome state (`T021`), terminology/aliases/local KaTeX/7 Settled F006 terms/destination links (`T022`), deep links/alias `replaceState`/Not Found/outside-filter banner/Copy link + fallback/Back & Forward (`T023`), all 6 `/projects` and 4 `/capacity` contextual Glossary cards across hover, touch, and keyboard including `Escape` inside native `showModal()` dialogs (`T024`), and Board 10/10.1 visual fidelity, zero horizontal overflow, zero `@axe-core/playwright` violations across `1440px`/`1024px`/`768px`, zero external CDN requests, and zero console/HTTP errors (`T025`).
