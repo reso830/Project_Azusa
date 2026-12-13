@@ -12,6 +12,7 @@
     "test:run": "vitest run",
     "test:visual": "playwright test --project=visual",
     "test:e2e": "playwright test --project=e2e",
+    "glossary:formulas": "tsx scripts/glossary/render-formulas.ts",
     "db:migrate": "tsx scripts/db/migrate.ts",
     "db:backup": "tsx scripts/db/backup.ts",
     "db:restore": "tsx scripts/db/restore.ts"

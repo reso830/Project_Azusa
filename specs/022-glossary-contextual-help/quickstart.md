@@ -17,6 +17,8 @@ npm run dev
 
 No database migrations or seed scripts are required for F022.
 
+After changing a formula or upgrading KaTeX, run `npm run glossary:formulas` and commit the regenerated `src/domain/glossary/data/rendered-formulas.json` with the change.
+
 ---
 
 ## 2. Automated Verification Commands

@@ -385,7 +385,7 @@
   padding-inline-end: 8px;
   text-align: right;
 }
-.featureTable th.estimateColumn abbr {
+.featureTable th.estimateColumn button {
   white-space: nowrap;
 }
 .featureTable td.estimateColumn {
@@ -1026,7 +1026,7 @@
   .featureTable .estimateColumn {
     width: 96px;
   }
-  .featureTable th.estimateColumn abbr {
+  .featureTable th.estimateColumn button {
     white-space: normal;
   }
 }

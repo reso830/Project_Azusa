@@ -1,5 +1,12 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   GLOSSARY_CATEGORIES,
   computeFacetCounts,
@@ -39,17 +46,16 @@ const statuses = [
 
 export function GlossaryWorkspace() {
   const [filters, setFilters] = useState(defaults);
-  const [target, setTarget] = useState<GlossaryHashResolution>({
-    kind: 'welcome',
-  });
+  // The server cannot see URL fragments. Wait for the client before showing Welcome.
+  const [target, setTarget] = useState<GlossaryHashResolution | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLElement>(null);
   const detail = useRef<HTMLElement>(null);
   const groups = useMemo(() => filterGlossary(filters), [filters]);
   const counts = useMemo(() => computeFacetCounts(filters), [filters]);
-  const selected = 'term' in target ? target.term.id : undefined;
+  const selected = target && 'term' in target ? target.term.id : undefined;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function sync() {
       const hash = window.location.hash;
       const next = resolveHashTarget(
@@ -70,6 +76,14 @@ export function GlossaryWorkspace() {
       window.removeEventListener('hashchange', sync);
     };
   }, []);
+  useLayoutEffect(() => {
+    if (
+      target &&
+      target.kind !== 'welcome' &&
+      window.matchMedia('(max-width: 1180px)').matches
+    )
+      detail.current?.scrollIntoView({ block: 'start' });
+  }, [target]);
   useEffect(() => {
     if (list.current) list.current.scrollTop = 0;
   }, [filters]);
@@ -77,7 +91,8 @@ export function GlossaryWorkspace() {
     const hash = id ? '#' + id : '';
     if (window.location.hash !== hash)
       window.history.pushState(null, '', hash || '/glossary');
-    setTarget(resolveHashTarget(hash));
+    // Commit the pane alongside the App Router's history update.
+    startTransition(() => setTarget(resolveHashTarget(hash)));
     detail.current?.focus({ preventScroll: true });
     detail.current?.scrollIntoView({ block: 'start' });
   }
@@ -173,15 +188,17 @@ export function GlossaryWorkspace() {
         <article
           ref={detail}
           tabIndex={-1}
-          aria-labelledby="term-title"
+          aria-labelledby={target ? 'term-title' : undefined}
           className={styles.detail}
         >
-          <GlossaryDetailPane
-            key={selected ?? target.kind}
-            target={target}
-            outside={!!selected && !isTermInFilteredGroups(selected, groups)}
-            navigate={navigate}
-          />
+          {target && (
+            <GlossaryDetailPane
+              key={selected ?? target.kind}
+              target={target}
+              outside={!!selected && !isTermInFilteredGroups(selected, groups)}
+              navigate={navigate}
+            />
+          )}
         </article>
       </div>
     </div>

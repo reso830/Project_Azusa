@@ -97,10 +97,13 @@ it('links only shipped screens', () => {
 });
 it('matches strict KaTeX HTML and MathML for exactly the terms with formulas', () => {
   const withTex = terms.filter((t) => t.tex);
+  const hint = 'Regenerate the saved formulas with npm run glossary:formulas';
   expect(withTex).toHaveLength(13);
-  expect(Object.keys(formulas).sort()).toEqual(withTex.map((t) => t.id).sort());
+  expect(Object.keys(formulas).sort(), hint).toEqual(
+    withTex.map((t) => t.id).sort(),
+  );
   for (const t of withTex)
-    expect(getRenderedFormulaHtml(t.id)).toBe(
+    expect(getRenderedFormulaHtml(t.id), t.id + ': ' + hint).toBe(
       katex.renderToString(t.tex!, {
         displayMode: true,
         throwOnError: true,
