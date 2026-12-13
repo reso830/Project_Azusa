@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.8.0 includes F001–F006, F020 Settings Consolidation & M0 Alignment, and F021 Preferences. Start here, then read the current feature's task slice. The roadmap identifies future ownership.
+Azusa 0.8.0 includes F001–F006, F020 Settings Consolidation & M0 Alignment, and F021 Preferences. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) identifies future ownership, including [F022](features/022-glossary-contextual-help.md) for the planned Glossary and shared contextual help.
 
 ## Entry points and boundaries
 

@@ -59,9 +59,10 @@ Requirements:
     or Tier 2 review requirement.
 - The final two phases of every feature MUST be, in this order:
   1. **Release Prep** — version bump (`package.json` **and** `package-lock.json` root
-     `version`, plus any in-app version display), `CHANGELOG.md` entry, tick the
-     feature's row in `docs/feature_roadmap.md`, `README.md` updates for new
-     user-facing surface, `docs/REPO_MAP.md` updates for new directories or files,
+     `version`, plus any in-app version display), `CHANGELOG.md` entry, update the
+     feature's status in `docs/feature-roadmap.md` (check the box only after explicit
+     operator UAT acceptance), `README.md` updates for new user-facing surface,
+     `docs/REPO_MAP.md` updates for new directories or files,
      `docs/architecture/` updates (domain model, data dictionary, ADRs) and
      `docs/operations/` updates where affected, docs sanity check.
   2. **Browser Smoke Test** (UI features only) — walk each user story's Independent Test

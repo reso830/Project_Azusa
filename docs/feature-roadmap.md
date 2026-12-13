@@ -11,17 +11,17 @@
 
 This roadmap organizes Azusa's implementation into milestones and numbered features for the Milestone → Feature SDD cadence. A milestone groups related capabilities and provides an integration/validation boundary. A feature is the unit of specification, implementation, verification, and UAT.
 
-The roadmap contains **5 milestones and 21 features**. Feature checkboxes should only be marked complete after implementation, required verification, conformance review, and explicit operator UAT acceptance.
+The roadmap contains **5 milestones and 22 features**. Feature checkboxes should only be marked complete after implementation, required verification, conformance review, and explicit operator UAT acceptance.
 
 ## Roadmap at a glance
 
 - [x] **M0 — Foundations** (F001–F005)
-- [ ] **M1 — Team PI Planning** (F020 and F021 prerequisites, then F006–F012)
+- [ ] **M1 — Team PI Planning** (F020 and F021 prerequisites, then F006, F022, and F007–F012)
 - [ ] **M2 — Sprint Execution** (F013–F015)
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 7 / 21 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F007–F019 remain planned.
+**Progress:** 7 / 22 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 and F007–F019 remain planned.
 
 ---
 
@@ -79,11 +79,16 @@ The roadmap contains **5 milestones and 21 features**. Feature checkboxes should
   - Available in 0.8.0 at **PI → Projects & features**. Operator UAT is pending. See the [feature brief](features/006-project-feature-registry.md) and [F006 tasks and verification](../specs/006-project-feature-registry/tasks.md).
   - Dependencies: F002, F020, F021.
 
+- [ ] **F022 — Glossary & Contextual Help**
+  - Provide a searchable Glossary at `/glossary`, a shared terminology dataset, and reusable contextual cards. Reconcile the v4.0 terminology with accepted behavior and add contextual help to the registry and Capacity Planner.
+  - Start specification after F006 acceptance and complete F022 before F007. See the [F022 feature brief](features/022-glossary-contextual-help.md).
+  - Dependencies: F001, F006, F020, F021.
+
 - [ ] **F007 — Work Item Management**
   - Create and manage Stories and Bugs. Stories are Project-parented with optional Feature; Bugs are a separate type, Project-parented, and restricted to the Bugs category. Implement full Story, light Story (Enabler/Estimation/Tech debt), and Bug layouts; detail page/modal; user-story statement where applicable; bug severity/environment/version/device-OS/repro steps/expected-actual fields; AC/DoR/DoD three-state checklists and per-kind templates; tags; discussion; ownership/planning fields; close/reopen; Removed with reason; and history.
   - No separate priority field: backlog rank is priority. Task planning/hour assignment is completed in F013; work-item task presentation can be integrated with that capability.
   - Resolve the Bug SP/velocity convention in this feature or explicitly carry the decision to F016 before metrics are implemented.
-  - Dependencies: F003, F006.
+  - Dependencies: F003, F006, F022.
 
 - [ ] **F008 — Team Backlog**
   - PO-ranked Team work list grouped into Current Sprint, Upcoming Sprints, and Backlog. Support ranking, filtering/search within the list, moving items between backlog and Sprints, carry-over visibility, and entry into Sprint Planning. Rank is the priority for all work-item types.
@@ -209,7 +214,6 @@ These are not reasons to block the roadmap. Carry each item into the first featu
 
 | Item | Owning feature |
 |---|---|
-| Minimal Project/Feature registry layout | F006 |
 | Bug and light-story modal layouts; final severity indicator on list cards; Feature category short label | F007 / F008 |
 | Bug SP and velocity/throughput convention | F007 / F016 |
 | End-of-PI carry-over/continuation behavior | F012 |
@@ -222,7 +226,6 @@ These are not reasons to block the roadmap. Carry each item into the first featu
 | ART/Train dashboard design and export details | F018 |
 | ART Program Board refresh and train-level milestone presentation | F019 |
 | Regional holiday-calendar confirmation and source refresh behavior | F002 / F005 |
-| Exact time-zone choices for any additional clocks (if ever added) | F001 shell refinement; current requirement is viewer-local clock only |
 
 ## Feature dependency summary
 
@@ -236,7 +239,8 @@ These are not reasons to block the roadmap. Carry each item into the first featu
 | F020 | F001–F005 |
 | F021 | F001, F002, F020 |
 | F006 | F002, F020, F021 |
-| F007 | F003, F006 |
+| F022 | F001, F006, F020, F021 |
+| F007 | F003, F006, F022 |
 | F008 | F006, F007, F002 |
 | F009 | F002, F003, F004, F006, F007 |
 | F010 | F007, F009 |
@@ -252,15 +256,13 @@ These are not reasons to block the roadmap. Carry each item into the first featu
 
 ## SDD workflow
 
-Each feature follows the established workflow:
+Follow this sequence for each feature. The [constitution's working agreement](../.specify/memory/constitution.md#working-agreement) defines responsibilities and operator authority.
 
-1. ChatGPT prepares the Feature Brief.
-2. Agy runs Specify → Plan → Tasks.
-3. Claude reviews architecture and conformance to the handoff/domain model.
-4. Codex reviews from the implementation/developer perspective.
-5. Codex implements.
-6. Claude performs conformance review.
-7. Claude Code and the operator perform UAT.
-8. Update the roadmap checkbox only after acceptance.
-
-Do not fully specify all 19 features upfront. Prepare and refine the brief for the next feature when its milestone/dependencies are sufficiently understood.
+1. Prepare the Feature Brief once its milestone and dependencies are understood.
+2. Run Specify → Plan → Tasks.
+3. Review architecture and conformance to the design handoff and domain model.
+4. Review the plan and tasks from the implementation perspective.
+5. Implement and run the required verification.
+6. Perform conformance review.
+7. Complete operator UAT.
+8. Update the roadmap checkbox after explicit operator acceptance.
