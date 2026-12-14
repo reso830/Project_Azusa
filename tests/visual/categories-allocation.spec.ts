@@ -61,7 +61,13 @@ for (const width of [1440, 1024, 768]) {
     await expect(
       nav.getByRole('link', { name: 'Work categories' }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(nav.locator('[aria-disabled="true"]')).toHaveCount(5);
+    await expect(
+      nav.getByRole('link', { name: 'Work item templates' }),
+    ).toHaveAttribute('href', '/settings/team/work-item-templates');
+    await expect(
+      nav.getByRole('link', { name: 'Tags', exact: true }),
+    ).toHaveAttribute('href', '/settings/app/tags');
+    await expect(nav.locator('[aria-disabled="true"]')).toHaveCount(3);
     await page.getByLabel('ART', { exact: true }).selectOption(trainId);
     const catalog = page.getByRole('region', { name: 'ART Work Categories' });
     if (width === 1440) {

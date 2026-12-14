@@ -27,7 +27,9 @@ import {
   teamPiVelocityOverrides,
   teams,
   trains,
+  workItems,
 } from '../../persistence/schema';
+import { guardWorkItemReferences } from '../work-items/work-item-store';
 import {
   ConflictError,
   type OrganizationOptions,
@@ -246,6 +248,7 @@ export async function deletePi(
   return writeOrganization(
     db,
     async (tx) => {
+      await guardWorkItemReferences(tx, eq(workItems.piId, id), 'PI');
       if (await tx.$count(features, eq(features.piId, id)))
         throw new ConflictError(
           'Reassign or remove this PI’s Features before deleting it.',
@@ -436,6 +439,7 @@ export async function updateIteration(
 export async function deleteIteration(db: PgliteDatabase, iterationId: string) {
   const { id } = validate(IdPathSchema, { id: iterationId });
   return writeOrganization(db, async (tx) => {
+    await guardWorkItemReferences(tx, eq(workItems.sprintId, id), 'Iteration');
     if (
       await tx.$count(
         overheadDeductions,

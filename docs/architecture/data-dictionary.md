@@ -1,6 +1,6 @@
 # Physical data dictionary
 
-F001–F006 and F020–F021 / application 0.9.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
+F001–F007 and F020–F021 / application 0.10.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
 
 ## `app_metadata` and `auditColumns()`
 
@@ -20,7 +20,7 @@ Timestamps represent UTC instants and serialize as ISO strings (`Z`) in generate
 
 | Key                     | `value` payload                                                                                                           | Write semantics                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.9.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
+| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.10.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
 | `local_operator_member_id` | `memberId` (Member ID) | Written after explicit selection of an active Member and removed on unlink. The JSON value has no foreign key. The service detects missing or archived Members on read. |
 | `diagnostic.last_check` | `note` nonempty string up to 280 characters, `checkCount` nonnegative integer, `checkedAt` ISO datetime                   | Strict request trims note, defaults to `Manual diagnostic check`; blank/unknown fields rejected. First count 1; SQL-side increment on subsequent writes preserves ID/creation audit. |
 
@@ -121,6 +121,26 @@ For a calendar window, the service loads holidays whose effective date or refere
 
 Only the latest estimate revision can be edited. An edit preserves `revision_number`, `created_at`, and `created_by`. When `updated_at` differs from `created_at`, the read model exposes `updated_at` and `updated_by` as `editedAt` and `editedBy`. Both are `null` when the timestamps are equal. Earlier revisions are read-only.
 
+## F007 work-item management
+
+| Table or field | Stored data and constraints |
+| --- | --- |
+| `work_items` | Shared ID/audit columns and unique `WI-N` key. Required ART, Team, Project, Category, title, and type. Optional Feature, Owner, PI, Sprint, Milestone, and target date. Sprint requires PI and Owner. Sizing takes 0, 1, 2, 3, 5, 8, 13, 20, or null. Commitment designation is committed, stretch, or unplanned. |
+| `work_items` content and lifecycle | Story statement and Bug report fields are mutually exclusive by type. Both types share description and blocking fields. Active items require a State and have empty removal fields. Removed items require a nonblank reason and a null State. A nonnegative mutation version protects confirmation previews. Duplicate provenance is a boolean. The optional related source link uses `ON DELETE SET NULL`. |
+| `work_item_key_sequences` | Singleton `global` scope with a nonnegative counter. Creation increments it atomically. Migration initializes it to zero. |
+| `workflow_states` | Shared unique slug, name, colour, waiting/active/done type, and system-seed flag. |
+| `workflows`, `workflow_state_order` | ART-owned Delivery and Bug workflows with target State and ordered State membership. State membership and positions are unique within each workflow. |
+| `categories.workflow_id` | Restrictive workflow foreign key. Development categories require a workflow after backfill. Overhead categories have a null reference. |
+| `work_item_checklist_templates` | Team, layout, list type (DoR or DoD), position, and text. |
+| `work_item_checklist_items` | Work item, list type (AC, DoR, or DoD), position, text, template origin, and Not done / Done / N/A status. |
+| `work_item_repro_steps`, `work_item_comments` | Ordered nonblank Bug repro steps and nonblank discussion entries with author and timestamps. |
+| `tags`, `work_item_tags` | App-wide unique normalized Tag names and a composite work-item/Tag association. The Tag reference restricts deletion while attached. |
+| `work_item_state_changes` | Append-only State transitions with actor and time. Flags distinguish Removed from workflow States. |
+| `work_item_team_changes` | Append-only Team, ART, and Project transfers with actor and time. Historical parent references restrict deletion. The cleared Feature is retained as snapshot text. |
+| `work_item_history_events` | Append-only event type, JSON payload, actor, and time. Type conversion payloads contain immutable snapshots of dropped data. |
+
+Migration `0009` seeds the ten shared States and both workflows for existing ARTs. ART creation seeds both workflows for new ARTs, and category creation resolves Feature and Standard to Delivery and Maintenance Bugs to Bug. Owned checklist, repro, comment, history, and Tag-link rows cascade on permanent work-item deletion. The [F007 data model](../../specs/007-work-item-management/data-model.md) details field-level constraints and service validation.
+
 ## Migration structures
 
 - `src/persistence/migrations/0000_foundation_init.sql`: initial table and constraints.
@@ -132,11 +152,12 @@ Only the latest estimate revision can be edited. An edit preserves `revision_num
 - `src/persistence/migrations/0006_sprint_archive.sql`: Adds Sprint archival status, defaulting existing rows to `active`.
 - `src/persistence/migrations/0007_preferences.sql`: Adds Member preferences. Existing clusters start unlinked.
 - `src/persistence/migrations/0008_project_feature_registry.sql`: Adds the four F006 registry tables and their constraints.
+- `src/persistence/migrations/0009_work_item_management.sql` and `meta/0009_snapshot.json`: Adds the fourteen F007 tables, seeds canonical workflow data and the global counter, and backfills development-category workflow references.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.
 
-Schema changes require reviewed generated SQL and metadata, plus fresh and upgrade tests. Story, Bug, commitment, and reporting tables belong to later features.
+Schema changes require reviewed generated SQL and metadata, plus fresh and upgrade tests. Commitment and reporting tables belong to later features.
 
 ## Database-adjacent files
 

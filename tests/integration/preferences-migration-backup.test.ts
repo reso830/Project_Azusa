@@ -22,7 +22,7 @@ import { memberPreferences } from '@/persistence/schema';
 
 const migrationsFolder = path.resolve('src/persistence/migrations');
 const baselineTag = '0006_sprint_archive';
-const latestTag = '0008_project_feature_registry';
+const latestTag = '0009_work_item_management';
 const memberId = '61daaf34-dacf-413c-8691-0797a3ce40ab';
 
 async function copyBaseline(target: string) {
@@ -65,7 +65,7 @@ async function readPublicRows(client: PGlite, tableNames?: readonly string[]) {
   const entries = [];
   for (const table of tables) {
     const identifier = `"${table.replaceAll('"', '""')}"`;
-    const { rows } = await client.query(
+    const { rows } = await client.query<Record<string, unknown>>(
       `SELECT * FROM public.${identifier} AS record ORDER BY to_jsonb(record)::text`,
     );
     entries.push([table, rows] as const);
@@ -126,12 +126,16 @@ it('upgrades a populated 0006 database and round-trips operator metadata and pre
     expect(upgraded.startupBackup.trigger).toBe('auto');
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       applied: true,
-      count: 9,
+      count: 10,
       latestTag,
     });
-    expect(await readPublicRows(upgraded.client, Object.keys(before))).toEqual(
-      before,
-    );
+    expect(await readPublicRows(upgraded.client, Object.keys(before))).toEqual({
+      ...before,
+      categories: before.categories?.map((row) => ({
+        ...row,
+        workflow_id: expect.any(String),
+      })),
+    });
     expect(
       (await upgraded.client.query('SELECT * FROM member_preferences')).rows,
     ).toEqual([]);

@@ -6,6 +6,8 @@ import type { ParserOptions } from 'prettier';
 
 const glossaryDecision =
   'docs/architecture/decisions/0008-glossary-and-contextual-help.md';
+const workItemDecision =
+  'docs/architecture/decisions/0009-work-item-management.md';
 const documents = [
   'README.md',
   'docs/REPO_MAP.md',
@@ -20,6 +22,7 @@ const documents = [
   'docs/architecture/decisions/0005-team-calendar-and-availability.md',
   'docs/architecture/decisions/0007-project-feature-registry.md',
   glossaryDecision,
+  workItemDecision,
   'docs/operations/database-and-recovery.md',
 ];
 const registryDocuments = [
@@ -123,6 +126,12 @@ it('resolves local links in the Glossary decision and specification package', as
   for (const entry of await readdir(root, { recursive: true })) {
     if (!entry.endsWith('.md')) continue;
     const file = path.join(root, entry);
+    await localLinkTargets(file, await read(file));
+  }
+});
+
+it('resolves local links in the work-item decision and repository map', async () => {
+  for (const file of [workItemDecision, 'docs/REPO_MAP.md']) {
     await localLinkTargets(file, await read(file));
   }
 });

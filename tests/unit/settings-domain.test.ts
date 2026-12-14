@@ -8,7 +8,7 @@ import { SAMPLE_CATEGORY_CATALOG } from '@/domain/categories/sample-catalog';
 
 const teamId = '11111111-1111-4111-8111-111111111111';
 
-it('defines the six active and five upcoming Settings sections', () => {
+it('defines eight active Settings sections and keeps three upcoming sections disabled', () => {
   expect(SETTINGS_NAV_GROUPS.map(({ label }) => label)).toEqual([
     'Organization',
     'ART settings',
@@ -16,9 +16,24 @@ it('defines the six active and five upcoming Settings sections', () => {
     'App settings',
   ]);
   const items = SETTINGS_NAV_GROUPS.flatMap(({ items }) => [...items]);
-  expect(items.filter(({ disabled }) => !disabled)).toHaveLength(6);
+  const active = items.filter(({ disabled }) => !disabled);
+  expect(active).toHaveLength(8);
+  expect(active).toEqual(
+    expect.arrayContaining([
+      {
+        label: 'Work item templates',
+        href: '/settings/team/work-item-templates',
+        disabled: false,
+      },
+      { label: 'Tags', href: '/settings/app/tags', disabled: false },
+    ]),
+  );
   const upcoming = items.filter(({ disabled }) => disabled);
-  expect(upcoming).toHaveLength(5);
+  expect(upcoming.map(({ label }) => label)).toEqual([
+    'Workflows',
+    'Flags and thresholds',
+    'Iteration board',
+  ]);
   expect(upcoming.every(({ availabilityNote }) => availabilityNote)).toBe(true);
 });
 

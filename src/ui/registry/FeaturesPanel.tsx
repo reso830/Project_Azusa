@@ -186,6 +186,14 @@ export function FeaturesPanel({
                 onDelete={onDeleteProject}
               />
             )}
+            {project && (
+              <Link
+                className={styles.linkButton}
+                href={`/work-items?projectId=${encodeURIComponent(project.id)}`}
+              >
+                View work items
+              </Link>
+            )}
           </div>
           {project?.description && <p>{project.description}</p>}
           {!!project?.participatingTeams.length && (

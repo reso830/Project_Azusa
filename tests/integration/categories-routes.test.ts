@@ -10,6 +10,7 @@ import { POST as sample } from '../../src/app/api/categories/sample/route';
 import { PUT as defaults } from '../../src/app/api/categories/defaults/route';
 import * as allocations from '../../src/app/api/categories/allocations/route';
 import { createPi } from '../../src/application/organization/cadence-service';
+import { createTrain } from '../../src/application/organization/organization-service';
 import { updateTeamDefaults } from '../../src/application/settings/team-defaults-service';
 import {
   FoundationError,
@@ -88,11 +89,7 @@ async function expectError(
 }
 
 async function fixture() {
-  const [art] = await db
-    .insert(trains)
-    .values({ name: crypto.randomUUID() })
-    .returning();
-  const trainId = art!.id;
+  const { id: trainId } = await createTrain(db, { name: crypto.randomUUID() });
   const [team] = await db
     .insert(teams)
     .values({ trainId, name: 'Palawan' })

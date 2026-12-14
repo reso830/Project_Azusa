@@ -80,7 +80,7 @@ it('keeps registry estimates distinct from Story roll-ups and retains older name
   expect(getTermById('estimate-history')?.def).toContain('read-only');
 });
 it('links only shipped screens', () => {
-  expect(Object.keys(routes)).toHaveLength(12);
+  expect(Object.keys(routes)).toHaveLength(16);
   expect(Object.keys(destinations)).toHaveLength(30);
   for (const [key, d] of Object.entries(destinations)) {
     expect(d.id).toBe(key);
@@ -94,6 +94,41 @@ it('links only shipped screens', () => {
       /\bredirect\s*\(|PlaceholderScreen/,
     );
   }
+});
+it('links work-item terminology to Settings and the work item lookup', () => {
+  for (const id of [
+    'story',
+    'bug',
+    'story-point',
+    'definition-of-ready',
+    'definition-of-done',
+    'removed',
+    'severity',
+    'root-cause',
+  ]) {
+    expect(terms.filter((term) => term.id === id)).toHaveLength(1);
+  }
+  expect(getTermById('story-points')).toBeUndefined();
+  expect(destinations['settings-work-item-templates']).toMatchObject({
+    implemented: true,
+    route: '/settings/team/work-item-templates',
+  });
+  expect(destinations['settings-tags']).toMatchObject({
+    implemented: true,
+    route: '/settings/app/tags',
+  });
+  for (const id of ['definition-of-ready', 'definition-of-done']) {
+    expect(getTermById(id)?.where).toContain('settings-work-item-templates');
+  }
+  expect(getTermById('tag')?.where).toContain('settings-tags');
+  expect(destinations['work-item']).toMatchObject({
+    implemented: true,
+    route: '/work-items',
+  });
+  expect(destinations['work-item-bug']).toMatchObject({
+    implemented: true,
+    route: '/work-items',
+  });
 });
 it('matches strict KaTeX HTML and MathML for exactly the terms with formulas', () => {
   const withTex = terms.filter((t) => t.tex);

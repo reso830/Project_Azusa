@@ -17,7 +17,7 @@ import { closeDbContext, getDbContext } from '@/persistence/client';
 
 const migrations = path.resolve('src/persistence/migrations');
 const baselineTag = '0007_preferences';
-const registryTag = '0008_project_feature_registry';
+const latestTag = '0009_work_item_management';
 const registryTables = [
   'feature_estimate_revisions',
   'feature_key_sequences',
@@ -58,7 +58,7 @@ async function readPublicRows(client: PGlite, names?: readonly string[]) {
   const entries = [];
   for (const table of tables) {
     const identifier = `"${table.replaceAll('"', '""')}"`;
-    const { rows } = await client.query(
+    const { rows } = await client.query<Record<string, unknown>>(
       `SELECT * FROM public.${identifier} AS record ORDER BY to_jsonb(record)::text`,
     );
     entries.push([table, rows] as const);
@@ -146,18 +146,27 @@ it('upgrades a populated 0007 cluster and round-trips all registry rows through 
     expect(upgraded.startupBackup.trigger).toBe('auto');
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       applied: true,
-      count: 9,
-      latestTag: registryTag,
+      count: 10,
+      latestTag,
     });
-    expect(await readPublicRows(upgraded.client)).toEqual({
+    expect(
+      await readPublicRows(upgraded.client, [
+        ...Object.keys(before),
+        ...registryTables,
+      ]),
+    ).toEqual({
       ...before,
+      categories: before.categories?.map((row) => ({
+        ...row,
+        workflow_id: expect.any(String),
+      })),
       feature_estimate_revisions: [],
       feature_key_sequences: [],
       features: [],
       projects: [],
     });
     await seedRegistry(upgraded.client);
-    const saved = await readPublicRows(upgraded.client, registryTables);
+    const saved = await readPublicRows(upgraded.client);
     expect(saved.feature_estimate_revisions).toHaveLength(2);
     expect(saved.feature_key_sequences).toEqual([
       expect.objectContaining({ train_id: 'art', last_number: 12 }),
@@ -186,7 +195,7 @@ it('upgrades a populated 0007 cluster and round-trips all registry rows through 
     expect(JSON.parse(restored.stdout)).toMatchObject({ ok: true, backupId });
     const reopened = new PGlite(restoredDir);
     try {
-      expect(await readPublicRows(reopened)).toEqual({ ...before, ...saved });
+      expect(await readPublicRows(reopened)).toEqual(saved);
     } finally {
       await reopened.close();
     }

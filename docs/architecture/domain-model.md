@@ -2,7 +2,7 @@
 
 **Baseline:** Data Model v0.6 (2026-11-20), Roadmap v0.2, and Constitution Principle III. The source is `azusa-handoff/docs/azusa-data-model.md` inside the [v2 handoff](../handoffs/azusa-handoff-v2.zip), with its work-item and Sprint-planning decisions. This document carries that blueprint into the repository; it is not a finalized physical schema.
 
-**Implementation status** — F001–F005 implement the local foundation, organization and cadence, work allocation, capacity, and Team Calendar. F020 consolidates shared organization configuration in `/settings`. F021 adds personal `/preferences` for the local operator. F006 implements the Project & Feature Registry at `/projects`. F007–F019 capabilities remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
+**Implementation status** — F001–F005 implement the local foundation, organization and cadence, work allocation, capacity, and Team Calendar. F020 consolidates shared organization configuration in `/settings`. F021 adds personal `/preferences` for the local operator. F006 implements the Project & Feature Registry at `/projects`. F007 implements Stories and Bugs at `/work-items`. F008–F019 remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
 
 ## Ownership and planning scope
 
@@ -82,6 +82,8 @@ See [ADR 0007](decisions/0007-project-feature-registry.md) for the design decisi
 
 ## Work items, layouts, and execution
 
+F007 uses immutable UUIDs and global `WI-N` keys. Every Story or Bug belongs to a Team, ART, Project, and eligible development Category. An optional Feature must belong to the same Project and Team. A Sprint requires an Owner and supplies the PI. Stories and Bugs use the same SP scale. Future backlog, dependency, task, and commitment models are included below for context.
+
 | Concept                        | Fields and rules                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Project / Feature              | F006 implements ownership, keys, High-Level Estimate revisions, and colours. Future board spans derive from child slices.                                                                                                                                                                                                   |
@@ -105,11 +107,15 @@ See [ADR 0007](decisions/0007-project-feature-registry.md) for the design decisi
 | Light Story: Enabler, Estimation, Tech debt | Description                                               | AC, DoD      | Close enabler / estimation / tech debt |
 | Bug                                         | Report/environment/repro/expected/actual, severity header | DoR, DoD     | Close bug                              |
 
-Layout derives from type/category, not a stored flag. Category changes keep hidden statement/DoR content instead of deleting it. Story ↔ Bug is a real type conversion retaining shared and hiding type-specific fields. All variants share planning, tasks, dependencies, trail, discussion, history, and removal/deletion controls.
+Layout derives from type and Category. Story recategorization preserves hidden statement and DoR fields. Story ↔ Bug conversion clears incompatible active fields and records their contents in an immutable History snapshot. All three layouts share planning, discussion, history, and removal/deletion controls. Tasks, dependencies, and commitment trail are read-only unavailable sections until their owning features ship.
 
-Story flow: **New → Active → Quality Check → Acceptance → Closed**. Bug flow: **Triage (waiting) → Investigating (active) → Correcting (active) → Verification (waiting) → Closed**. Both have terminal **Removed**, done-type with `counts_as_completed=false`. Transferred is Move to team, not a Bug state; On hold is Blocked, not a state.
+Each ART has read-only **Delivery** (New → Parked → Active → Quality Check → Acceptance → Closed) and **Bug** (Triage → Parked → Investigating → Correcting → Verification → Closed) workflows. Their target States are Acceptance and Verification respectively. The shared canonical library classifies Parked as waiting and Verification as done. Transitions may select any applicable State under the lifecycle rules and write StateChange history. Removed sits outside the workflow with its own flag and reason. Blocked is independent of State.
 
-Removed retains item/history, hides it by default from plans/boards, and excludes it from velocity, throughput, and say/do, including removal after commitment. Require a reason and optional note. Story reasons: Not needed anymore, Duplicate of another item, Superseded by another item, Moved out of scope by the PO. Bug reasons: Not reproducible, Duplicate of another bug, Works as designed, Won't fix, Not needed anymore. Delete is reserved for accidental creation.
+Team moves preserve the type, identity, and history. A same-ART move keeps Project and Category, while a cross-ART move requires a destination Project and compatible Category. Moves clear incompatible team or schedule assignments and append a TeamChange. Current ownership and historical transfer references protect parent records from deletion. Permanent item deletion passes through the commitment guard before removing owned data.
+
+Migration [0009](../../src/persistence/migrations/0009_work_item_management.sql) seeds the shared library and ART workflows and backfills development-category assignments. The [data dictionary](data-dictionary.md#f007-work-item-management) lists the F007 tables and their constraints. [ADR 0009](decisions/0009-work-item-management.md) records the design decisions.
+
+Removed retains the item and History, requires a type-specific reason, and accepts an optional note. Future planning and reporting exclude removed work from velocity, throughput, and say/do while retaining committed history. Delete is reserved for accidental creation.
 
 Derived values include layout, carry-over, target-after-milestone warning, aging from StateChange (amber ≥3 days, red ≥5), and missed target when today exceeds target before Acceptance/Verification. Do not add redundant persisted fields merely for a screen.
 

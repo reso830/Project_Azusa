@@ -12,6 +12,10 @@ export const IMPLEMENTED_DESTINATION_ROUTES = {
     '/settings/organization/locations-and-holidays',
   'settings-work-categories': '/settings/art/work-categories',
   'settings-planning-and-capacity': '/settings/team/planning-and-capacity',
+  'settings-work-item-templates': '/settings/team/work-item-templates',
+  'settings-tags': '/settings/app/tags',
+  'work-item': '/work-items',
+  'work-item-bug': '/work-items',
   'settings-backup-and-data': '/settings/app/backup-and-data',
 } as const;
 function implemented(
@@ -77,8 +81,8 @@ export const GLOSSARY_DESTINATIONS: Record<DestinationId, GlossaryDestination> =
       'settings-sprint-board',
       'Settings › Sprint board',
     ),
-    'settings-tags': future('settings-tags', 'Settings › Tags'),
-    'settings-work-item-templates': future(
+    'settings-tags': implemented('settings-tags', 'Settings › Tags'),
+    'settings-work-item-templates': implemented(
       'settings-work-item-templates',
       'Settings › Work item templates',
     ),
@@ -90,8 +94,8 @@ export const GLOSSARY_DESTINATIONS: Record<DestinationId, GlossaryDestination> =
     'sprint-board': future('sprint-board', 'Sprint board'),
     'start-sprint': future('start-sprint', 'Start sprint'),
     'close-sprint': future('close-sprint', 'Close sprint'),
-    'work-item': future('work-item', 'Work item'),
-    'work-item-bug': future('work-item-bug', 'Work item · Bug'),
+    'work-item': implemented('work-item', 'Work item'),
+    'work-item-bug': implemented('work-item-bug', 'Work item · Bug'),
     dependencies: future('dependencies', 'Dependencies'),
     'plan-versions': future('plan-versions', 'Plan versions'),
     'team-dashboard': future('team-dashboard', 'Team dashboard'),

@@ -1,5 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base, type Page } from '@playwright/test';
+import {
+  expect as baseExpect,
+  test as base,
+  type Page,
+} from '@playwright/test';
 import type { TeamPiAllocationView } from '../../src/domain/categories/rules';
 import {
   calendarDates as dates,
@@ -8,6 +12,9 @@ import {
   warmCalendarMutationRoutes,
 } from '../support/calendar-browser-fixture';
 import { historicalCapacity as history } from '../support/capacity-browser-fixture';
+
+// The Settings and Calendar checks wait for database-backed route content.
+const expect = baseExpect.configure({ timeout: 15_000 });
 
 test.beforeAll(async ({ request }) => {
   await warmCalendarMutationRoutes(request);
@@ -511,8 +518,21 @@ test('F020 Settings shell, About, Backup and accessible profiles at three widths
     'Team settings',
     'App settings',
   ]);
-  await expect(nav.locator('[aria-disabled=true]')).toHaveCount(5);
-  await page.goto('/calendar/holidays');
+  await expect(
+    nav.getByRole('link', { name: 'Work item templates' }),
+  ).toHaveAttribute('href', '/settings/team/work-item-templates');
+  await expect(
+    nav.getByRole('link', { name: 'Tags', exact: true }),
+  ).toHaveAttribute('href', '/settings/app/tags');
+  await expect(nav.locator('[aria-disabled=true]')).toHaveText([
+    /Workflows/,
+    /Flags and thresholds/,
+    /Iteration board/,
+  ]);
+  await page.goto('/calendar/holidays', {
+    waitUntil: 'domcontentloaded',
+    timeout: 30_000,
+  });
   await expect(page).toHaveURL('/settings/organization/locations-and-holidays');
   for (const width of [1440, 1024, 768]) {
     await page.setViewportSize({ width, height: 950 });

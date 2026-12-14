@@ -79,6 +79,10 @@ Minimal lookup list for `/work-items` and `/projects` contextual link (`A4`).
   }
   ```
 
+### `GET /api/work-items/draft-options`
+
+Query `teamId` (required UUID). Returns the Work Item detail `pickerOptions` shape for that Team and its ART, including eligible owners and Team milestones. Team template previews use the existing Settings template endpoint. This read creates no record.
+
 ### `POST /api/work-items`
 Creates a Story or Bug (Step 2 of Board `5.1`), atomically issuing `WI-N` and copying Team templates.
 
@@ -141,7 +145,9 @@ Returns the full `WorkItemDetail` read model shared by `/work-items/[id]` and `W
 - Applicable `checklists` (`ac`, `dor`, `dod` — `dor` omitted from Light Story active counts/view, `ac` omitted for Bug) with `{ completed, applicable }` counts.
 - `reproSteps[]` (ordered, Bugs only).
 - `tags[]`, `comments[]` (chronological ASC), `history[]` (newest-first DESC, including `payloadJson.droppedSnapshot` on `type_changed`), and `relatedSourceItem` (summary if linked).
+- Detail footers use `createdByDisplayName` and `updatedByDisplayName`. Comments include `authorInitials` and an optional avatar colour in `authorAvatarColor` (null when unavailable).
 - Scoped picker options for the item's ART/Team (`projects`, `features`, `categories`, `pis`, `sprints`, `members`, `milestones`).
+- Feature options include `colorToken` for the swatch. Sprint options include `piId`, `startDate`, and `endDate` for the grouped picker.
 - **Errors**: `400` invalid UUID, `404` not found.
 
 ### `PATCH /api/work-items/[id]`

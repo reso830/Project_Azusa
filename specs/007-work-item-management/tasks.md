@@ -29,7 +29,7 @@
 
 **Purpose**: Establish all authoritative, framework-free domain rules and Zod contracts under `src/domain/work-items/` with comprehensive Vitest unit coverage (`Constitution Principles III & V`) before touching persistence or UI.
 
-- [ ] **T001** `[P]` `[US1, US2, US5]` Create Work Item constants, canonical State/Workflow seeds, and layout derivation helpers
+- [x] **T001** `[P]` `[US1, US2, US5]` Create Work Item constants, canonical State/Workflow seeds, and layout derivation helpers
   - **Target files/components**: `src/domain/work-items/constants.ts`, `src/domain/work-items/layout.ts`
   - **Expected behavior**:
     - `constants.ts`: Define `WORK_ITEM_TYPES` (`'story' | 'bug'`), `WORK_ITEM_LAYOUTS` (`'full_story' | 'light_story' | 'bug'`), `APPROVED_STORY_POINTS` (`[0, 1, 2, 3, 5, 8, 13, 20]`), `COMMITMENT_TYPES` (`'committed' | 'stretch' | 'unplanned'`), `BUG_SEVERITIES` (`s1`–`s4` with labels, descriptions, and hex swatches), `BUG_ENVIRONMENTS` (`production | staging | qa | development`), `BUG_ROOT_CAUSE_TYPES` (8 fixed types + `"Not identified yet"` unset display helper), `STORY_REMOVED_REASONS` (4), `BUG_REMOVED_REASONS` (5), `CANONICAL_WORKFLOW_STATES` (10 v4.0 states with deterministic UUIDv4 seed IDs, slugs, names, `state_type`, and hex colours), and `CANONICAL_WORKFLOW_DEFINITIONS` (`Delivery` with target `Acceptance`, `Bug` with target `Verification`).
@@ -38,7 +38,7 @@
   - **Validation/test location**: `tests/unit/work-items-domain.test.ts` (`T004`).
   - **Out-of-scope files/components**: `src/persistence/`, `src/ui/`.
 
-- [ ] **T002** `[P]` `[US3, US4, US5, US6]` Create pure Checklist, Tag normalization, Workflow state-mapping, and Type-conversion helpers
+- [x] **T002** `[P]` `[US3, US4, US5, US6]` Create pure Checklist, Tag normalization, Workflow state-mapping, and Type-conversion helpers
   - **Target files/components**: `src/domain/work-items/checklists.ts`, `src/domain/work-items/tags.ts`, `src/domain/work-items/workflow-rules.ts`, `src/domain/work-items/conversion.ts`
   - **Expected behavior**:
     - `checklists.ts`: Implement `cycleChecklistStatus(status)` (`not_done → done → na → not_done`), `getVisibleChecklistKinds(layout)` (`['ac','dor','dod']` for Full Story, `['ac','dod']` for Light Story, `['dor','dod']` for Bug), `computeChecklistProgress(items)` (excludes `na`, returns `{ completed, applicable }` handling `0/0` cleanly), and `findIncompleteCloseItems(layout, items)` (inspects applicable `AC` + `DoD`, ignores `na` and hidden Light Story `dor`).
@@ -49,7 +49,7 @@
   - **Validation/test location**: `tests/unit/work-items-domain.test.ts` (`T004`).
   - **Out-of-scope files/components**: `src/application/`, `src/persistence/`.
 
-- [ ] **T003** `[US1, US2, US3, US4, US5, US6]` Create strict Zod request/query schemas and read-model contracts
+- [x] **T003** `[US1, US2, US3, US4, US5, US6]` Create strict Zod request/query schemas and read-model contracts
   - **Target files/components**: `src/domain/work-items/schemas.ts`, `src/domain/work-items/read-models.ts`, `src/domain/work-items/index.ts`
   - **Expected behavior**:
     - `schemas.ts`: Define strict Zod schemas matching `contracts/api.md` for `ListWorkItemsQuerySchema`, `CreateWorkItemSchema`, `UpdateWorkItemSchema`, `CreateChecklistItemSchema`, `UpdateChecklistItemSchema`, `CreateReproStepSchema`, `UpdateReproStepSchema`, `ReorderIdsSchema`, `CreateCommentSchema`, `AttachTagSchema`, `CloseWorkItemSchema`, `RemoveWorkItemSchema`, `RestoreWorkItemSchema`, `ChangeTypeSchema`, `MoveTeamSchema`, `DuplicateWorkItemSchema`, `ChecklistTemplateCreateSchema`, `ChecklistTemplateUpdateSchema`, `ChecklistTemplateReorderSchema`, `TagCreateSchema`, `TagRenameSchema`, and `TagMergeSchema`. Enforce real ISO calendar date validation for `targetDate` and approved SP values (`0, 1, 2, 3, 5, 8, 13, 20`).
@@ -59,7 +59,7 @@
   - **Validation/test location**: `tests/unit/work-items-domain.test.ts` (`T004`).
   - **Out-of-scope files/components**: HTTP route adapters (`Phase 03`).
 
-- [ ] **T004** `[US1, US2, US3, US4, US5, US6]` Add comprehensive pure domain unit test suite
+- [x] **T004** `[US1, US2, US3, US4, US5, US6]` Add comprehensive pure domain unit test suite
   - **Target files/components**: `tests/unit/work-items-domain.test.ts`
   - **Expected behavior**:
     - Test every invariant and boundary condition: layout derivation across all `semantic_role` values, overhead rejection, SP scale acceptance/rejection (`0, 1, 2, 3, 5, 8, 13, 20` vs `-1, 4, 7, 21, 1.5`), invalid ISO calendar dates (`2027-02-30`), Bug Severity/Environment/Root Cause validation and `"Not identified yet"` fallback, checklist cycling & progress math (including all-`N/A` `0/0` and hidden Light Story `dor` exclusion), Close incomplete detection, Tag normalization edge cases (whitespace, punctuation, empty string rejection, max length), Story vs Bug Removed reasons, v4.0 §11.1 state mapping (exact match, same-type fallback, first-state fallback), Reopen destinations (`Acceptance` / `Verification`), and `Story ↔ Bug` preview & snapshot generation (including `Full → Bug`, `Light → Bug` with hidden User Story/DoR, and `Bug → Full`).
@@ -73,7 +73,7 @@
 
 **Purpose**: Establish the Drizzle schema, additive SQL migration `0009_work_item_management.sql` (with journal & snapshot), workflow seed service, and verified `0008 → 0009` upgrade + `db:backup`/`db:restore` round-trip tests (`Constitution Principle IV`).
 
-- [ ] **T005** `[P]` `[US5, US8]` Add Drizzle schema modules for Workflows (`workflows.ts`), Work Items (`work-items.ts`), and `categories.workflowId`
+- [x] **T005** `[P]` `[US5, US8]` Add Drizzle schema modules for Workflows (`workflows.ts`), Work Items (`work-items.ts`), and `categories.workflowId`
   - **Target files/components**: `src/persistence/schema/workflows.ts`, `src/persistence/schema/work-items.ts`, `src/persistence/schema/categories.ts`, `src/persistence/schema/index.ts`
   - **Expected behavior**:
     - `workflows.ts`: Define `workflowStates`, `workflows`, and `workflowStateOrder` with all SQL `CHECK`s, FKs (`ON DELETE RESTRICT` on `workflow_states` refs; `ON DELETE CASCADE` on `workflows.train_id` and `workflow_state_order.workflow_id`), and unique indexes per `data-model.md §1`.
@@ -84,7 +84,7 @@
   - **Validation/test location**: `npm run typecheck` and `tests/integration/work-item-migration-backup.test.ts` (`T008`).
   - **Out-of-scope files/components**: `PlanVersion`, `PICommitment`, `SprintCommitment`, `Actuals`, `Tasks`, `Dependencies`.
 
-- [ ] **T006** `[US5, US8]` Author additive migration `0009_work_item_management.sql`, Drizzle journal/snapshot, and `workflow-seed-service.ts` — *depends on `T005`*
+- [x] **T006** `[US5, US8]` Author additive migration `0009_work_item_management.sql`, Drizzle journal/snapshot, and `workflow-seed-service.ts` — *depends on `T005`*
   - **Target files/components**: `src/persistence/migrations/0009_work_item_management.sql`, `src/persistence/migrations/meta/_journal.json`, `src/persistence/migrations/meta/0009_snapshot.json`, `src/application/work-items/workflow-seed-service.ts`
   - **Expected behavior**:
     - `0009_work_item_management.sql`: Create all F007 tables, indexes, and constraints; alter `categories` to add `workflow_id`; seed the 10 canonical `workflow_states` rows; seed singleton `work_item_key_sequences ('global', 0)`; backfill per-ART `Delivery` and `Bug` workflows + `workflow_state_order` for every existing row in `trains` (active and archived); backfill `categories.workflow_id` for all existing `development` categories (`feature`/`standard` → ART Delivery, `maintenance_bugs` → ART Bug).
@@ -94,7 +94,7 @@
   - **Validation/test location**: `tests/integration/work-item-migration-backup.test.ts` (`T008`).
   - **Out-of-scope files/components**: Settings › Workflows UI (`F014`).
 
-- [ ] **T007** `[US5, US8]` Wire automatic workflow seeding into `createTrain`, `createCategory`, `applySampleCatalog`, and `updateCategory` — *depends on `T006`*
+- [x] **T007** `[US5, US8]` Wire automatic workflow seeding into `createTrain`, `createCategory`, `applySampleCatalog`, and `updateCategory` — *depends on `T006`*
   - **Target files/components**: `src/application/organization/organization-service.ts`, `src/application/categories/category-service.ts`
   - **Expected behavior**:
     - In `organization-service.ts` (`createTrain`): call `ensureDefaultWorkflowsForTrain(tx, train.id, actor)` inside the ART-creation transaction.
@@ -104,7 +104,7 @@
   - **Validation/test location**: Existing F002/F003 integration tests + `tests/integration/work-item-migration-backup.test.ts` (`T008`).
   - **Out-of-scope files/components**: F002/F003 UI components.
 
-- [ ] **T008** `[US8]` Add `0008 → 0009` upgrade migration and `db:backup`/`db:restore` round-trip integration tests — *depends on `T006, T007`*
+- [x] **T008** `[US8]` Add `0008 → 0009` upgrade migration and `db:backup`/`db:restore` round-trip integration tests — *depends on `T006, T007`*
   - **Target files/components**: `tests/integration/work-item-migration-backup.test.ts`, `tests/integration/registry-migration-backup.test.ts`, `tests/integration/settings-persistence.test.ts`
   - **Expected behavior**:
     - `work-item-migration-backup.test.ts`: Upgrade a populated `0008` database (with active/archived ARTs, Teams, Categories, Projects, Features, Estimate Revisions) to `0009`; verify 100% prior data preserved, 10 canonical `workflow_states` seeded, per-ART Delivery & Bug workflows backfilled, `categories.workflow_id` bound, `createTrain`/`createCategory`/`applySampleCatalog` auto-seeding works, and CLI `db:backup` → `db:restore` round-trips all F007 tables (work items, key sequence, repro steps, checklists, templates, Tags, comments, state/team changes, history snapshots), confirming point-in-time physical restore restores `work_item_key_sequences` to the snapshot counter so subsequent creation continues monotonically without colliding with restored items.
@@ -119,7 +119,7 @@
 
 **Purpose**: Implement all transactional application services, parent delete guards, local HTTP API routes per `contracts/api.md`, and real-PGlite service & API contract test suites (`Constitution Principles III, IV, V`).
 
-- [ ] **T009** `[P]` `[US3, US4]` Implement `checklist-template-service.ts` and `tag-service.ts`
+- [x] **T009** `[P]` `[US3, US4]` Implement `checklist-template-service.ts` and `tag-service.ts`
   - **Target files/components**: `src/application/work-items/checklist-template-service.ts`, `src/application/work-items/tag-service.ts`
   - **Expected behavior**:
     - `checklist-template-service.ts`: `getTeamTemplates(teamId)`, `createTemplateItem(...)` (rejects `light_story` + `dor`), `updateTemplateItem(id, label)`, `reorderTemplateItems(...)`, `deleteTemplateItem(id)` — never mutates existing work items.
@@ -128,7 +128,7 @@
   - **Validation/test location**: `tests/integration/work-item-service.test.ts` (`T014`).
   - **Out-of-scope files/components**: UI components (`Phase 04`).
 
-- [ ] **T010** `[US1, US2, US3, US4, US7]` Implement F021 actor resolver and core `work-item-service.ts` (Lookup, Detail, Create, In-Place Patch, Checklists, Repro Steps, Comments, Inline Tags)
+- [x] **T010** `[US1, US2, US3, US4, US7]` Implement F021 actor resolver and core `work-item-service.ts` (Lookup, Detail, Create, In-Place Patch, Checklists, Repro Steps, Comments, Inline Tags)
   - **Target files/components**: `src/application/work-items/actor-resolver.ts`, `src/application/work-items/work-item-service.ts`
   - **Expected behavior**:
     - `actor-resolver.ts`: Implement `resolveWorkItemActor(db)` returning canonical `member:<memberId>` when `app_metadata['local_operator_member_id']` points to an active Member, falling back to `resolveActor()` (`AZUSA_ACTOR_ID` → `'local:sm'`) when unlinked, missing, or archived; also export `formatActorDisplay(actorId, memberMap)` resolving `member:<id>` to current `full_name` (reflecting renames, appending ` (Archived)` when archived, or `"Former member"` if absent) and `'local:sm'` to `"Local Scrum Master"`.
@@ -141,7 +141,7 @@
   - **Validation/test location**: `tests/integration/work-item-service.test.ts` (`T014`).
   - **Out-of-scope files/components**: Lifecycle & consequential actions (`T011`).
 
-- [ ] **T011** `[US5, US6, US7]` Implement `work-item-lifecycle-service.ts` (Close, Reopen, Remove, Restore, Delete, Change Type, Move Team, Duplicate, Conditional Undo) — *depends on `T010`*
+- [x] **T011** `[US5, US6, US7]` Implement `work-item-lifecycle-service.ts` (Close, Reopen, Remove, Restore, Delete, Change Type, Move Team, Duplicate, Conditional Undo) — *depends on `T010`*
   - **Target files/components**: `src/application/work-items/work-item-lifecycle-service.ts`
   - **Expected behavior**:
     - Acquire `SELECT ... FOR UPDATE` on `work_items` inside every transaction so concurrent lifecycle/consequential actions serialize deterministically.
@@ -158,7 +158,7 @@
   - **Validation/test location**: `tests/integration/work-item-service.test.ts` (`T014`).
   - **Out-of-scope files/components**: HTTP route handlers (`T013`).
 
-- [ ] **T012** `[P]` `[US8]` Add work-item/history delete guards and parent-mutation reconciliation to F006 Registry and F002/F003/F005 services
+- [x] **T012** `[P]` `[US8]` Add work-item/history delete guards and parent-mutation reconciliation to F006 Registry and F002/F003/F005 services
   - **Target files/components**: `src/application/registry/registry-service.ts`, `src/application/organization/organization-service.ts`, `src/application/organization/cadence-service.ts`, `src/application/categories/category-service.ts`, `src/application/calendar/calendar-service.ts`
   - **Expected behavior**:
     - `registry-service.ts`:
@@ -174,7 +174,7 @@
   - **Validation/test location**: `tests/integration/work-item-service.test.ts` (`T014`) + existing F002–F006 integration suites.
   - **Out-of-scope files/components**: UI delete dialogs outside F007.
 
-- [ ] **T013** `[US1, US2, US3, US4, US5, US6, US7]` Create local HTTP API route handlers matching `contracts/api.md` — *depends on `T009, T010, T011`*
+- [x] **T013** `[US1, US2, US3, US4, US5, US6, US7]` Create local HTTP API route handlers matching `contracts/api.md` — *depends on `T009, T010, T011`*
   - **Target files/components**:
     - `src/app/api/work-items/route.ts` (`GET`, `POST`)
     - `src/app/api/work-items/[id]/route.ts` (`GET`, `PATCH`, `DELETE`)
@@ -191,7 +191,7 @@
   - **Validation/test location**: `tests/integration/work-item-api.test.ts` (`T015`).
   - **Out-of-scope files/components**: UI components (`Phases 04–06`).
 
-- [ ] **T014** `[US1–US8]` Add real-PGlite Work Item service integration test suite — *depends on `T009–T012`*
+- [x] **T014** `[US1–US8]` Add real-PGlite Work Item service integration test suite — *depends on `T009–T012`*
   - **Target files/components**: `tests/integration/work-item-service.test.ts`
   - **Expected behavior**:
     - Test all service invariants with deterministic fixtures: Full Story / Light Story / Bug creation, concurrent `WI-N` creation with zero duplicates, concurrent Move/Change Type/child-edit serialization (`FOR UPDATE`), key non-reuse after delete, cross-ART/cross-Team/Feature/overhead/Team-assigned-Owner/Sprint-Owner validation, effective-dated Member transfer out of Team allowing unrelated edits on scheduled item while rejecting reassignment to a non-Team Member, dependent `PATCH` rules (`projectId`/`featureId`, `piId`/`sprintId`, `sprintId: null` keeping `piId`, `ownerId: null` with Sprint), `PATCH` lifecycle bypass rejections (`Closed`/`Removed`), Feature/PI mismatch & Milestone advisory warnings, archived parent readability vs reassignment block, SP sizing & Bug Root Cause edits in any state, checklist cycling/template-copy isolation/template delete block, Light-born Story → Full Story DoR template copy, Tag CRUD/normalization (rejecting punctuation)/merge deduplication/in-use delete block, Discussion persistence across category/type/Team moves, Close advisory/force/repeated-Close `409`/Reopen/Removed/repeated-Remove `409`/Restore/Delete (including commitment-guard `409`), Full↔Light hidden field preservation, `Story ↔ Bug` preview content + destination-bound `confirmationToken` (preview target A then submit target B → `409`; child edit racing Change Type → `409`) + Removed `409` + read-only History snapshot (with custom/modified DoR/DoD), same-ART & cross-ART Move Team (including `expectedMutationVersion` `409` after intervening `PATCH` of Owner/Feature/Milestone/Sprint, missing Project/Category blocks, Removed item move, deleting former Project/Team blocked with clear `409` via `TeamChange`, deleting former cleared Feature succeeding while immutable key/name snapshot survives), Duplicate (including Bug report fields + rejecting archived source ART/Team/Category with `409`) + conditional Undo (deleting unedited copy; returning `409` on normally created untouched item with `created_by_duplicate = false`, parent edit, tag attach-then-detach, copied child deletion, or commitment-guard block; confirming app-level Tag merge and deleting the original source item do NOT increment `mutation_version` and do NOT block Undo or invalidate open previews), F006 `moveProjectFeatures` & `updateFeature` reconciliation/guards, F003 `applySampleCatalog` & `updateCategory` guards, and F021 linked (`member:<id>`) vs unlinked (`local:sm`) actor storage and presentation after Member rename and archival.
@@ -199,7 +199,7 @@
   - **Validation/test location**: `npm run test:run` exits `0`.
   - **Out-of-scope files/components**: Browser E2E tests (`Phase 06`).
 
-- [ ] **T015** `[US1–US7]` Add HTTP API contract integration test suite — *depends on `T013`*
+- [x] **T015** `[US1–US7]` Add HTTP API contract integration test suite — *depends on `T013`*
   - **Target files/components**: `tests/integration/work-item-api.test.ts`
   - **Expected behavior**:
     - Verify `200`, `201`, `400 VALIDATION_ERROR`, `404 NOT_FOUND`, `409 CONFLICT`, `503 DB_UNAVAILABLE`, `500 INTERNAL_ERROR` envelope parity, `Cache-Control: no-store`, and linked vs unlinked F021 actor attribution across `/api/work-items/**`, `/api/settings/work-item-templates/**`, and `/api/tags/**`.
@@ -213,7 +213,7 @@
 
 **Purpose**: Activate both F007 Settings navigation sections (`Work item templates` and `Tags`) matching Boards `7` and `7.7`, and update F022 Glossary destinations and terminology for newly implemented F007 screens.
 
-- [ ] **T016** `[P]` `[US3, US4]` Activate `Work item templates` and `Tags` in Settings navigation config
+- [x] **T016** `[P]` `[US3, US4]` Activate `Work item templates` and `Tags` in Settings navigation config
   - **Target files/components**: `src/domain/settings/nav.ts`
   - **Expected behavior**:
     - Enable **Work item templates** (`href: '/settings/team/work-item-templates'`, `disabled: false`) under `Team settings` and **Tags** (`href: '/settings/app/tags'`, `disabled: false`) under `App settings`. Keep `Workflows`, `Flags and thresholds`, and `Iteration board` disabled for F014/F016.
@@ -221,7 +221,7 @@
   - **Validation/test location**: `npm run typecheck` and `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: `src/ui/shell/nav-config.ts`.
 
-- [ ] **T017** `[US7]` Promote F007 Settings destinations in F022 Glossary registry and verify required Glossary term IDs — *depends on `T018, T019`*
+- [x] **T017** `[US7]` Promote F007 Settings destinations in F022 Glossary registry and verify required Glossary term IDs — *depends on `T018, T019`*
   - **Target files/components**: `src/domain/glossary/destinations.ts`, `src/domain/glossary/data/glossary-data.json`, `tests/unit/glossary-integrity.test.ts`
   - **Expected behavior**:
     - Promote `settings-work-item-templates` (`/settings/team/work-item-templates`) and `settings-tags` (`/settings/app/tags`) to `implemented: true` in `destinations.ts` now that `T018` and `T019` exist on disk (keeping `work-item` and `work-item-bug` deferred until `T028` creates `src/app/work-items/page.tsx` so Phase 04 passes `glossary-integrity.test.ts` cleanly).
@@ -231,7 +231,7 @@
   - **Validation/test location**: `tests/unit/glossary-integrity.test.ts` passes (`npm run test:run` green at Phase 04 exit).
   - **Out-of-scope files/components**: `src/ui/glossary/GlossaryTerm.tsx`.
 
-- [ ] **T018** `[US3]` Implement **Settings → Team settings → Work item templates** page and modals (Board `7`) — *depends on `T013, T016`*
+- [x] **T018** `[US3]` Implement **Settings → Team settings → Work item templates** page and modals (Board `7`) — *depends on `T013, T016`*
   - **Target files/components**: `src/app/settings/team/work-item-templates/page.tsx`, `src/ui/settings/WorkItemTemplatesSection.tsx`, `src/ui/settings/settings-detail.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/Settings.dc.html#work-item-templates` and `screenshots/07-settings-h-work-item-templates.png` — F020 `ART › [Team ▾]` scope breadcrumb, underline tabs **Full story · Light story · Bug**, side-by-side **Definition of Ready** and **Definition of Done** cards (with F022 `<GlossaryTerm>` on DoR/DoD headings), Light story amber note explaining no DoR and no User Story statement, grey info box beneath lists explaining template-copy isolation, modal-driven Add/Edit/Delete and reorder controls, `#FDECEA` error box, and toast feedback.
@@ -243,7 +243,7 @@
   - **Validation/test location**: `tests/visual/work-items.spec.ts` (`T030`) & `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: Acceptance Criteria templates (AC is item-specific).
 
-- [ ] **T019** `[US4]` Implement **Settings → App settings → Tags** page and Tag dialogs (Boards `7` & `7.7`) — *depends on `T013, T016`*
+- [x] **T019** `[US4]` Implement **Settings → App settings → Tags** page and Tag dialogs (Boards `7` & `7.7`) — *depends on `T013, T016`*
   - **Target files/components**: `src/app/settings/app/tags/page.tsx`, `src/ui/settings/TagsSection.tsx`, `src/ui/settings/settings-detail.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/Settings.dc.html#tags`, `prototype/SettingsTagDialogs.dc.html`, `screenshots/07-settings-j-tags.png`, and `screenshots/07.7-settings-tags-dialogs.png` — search input + ink `+ Tag` button above table (`Tag · Items · ⋯`), row `⋯` menu (**Rename**, **Merge into another tag**, **Delete** disabled with explanatory note when `itemCount > 0`), and New / Rename / Merge (red destructive confirm) / Delete (red confirm) modals with `#FDECEA` error box and normalized preview.
@@ -261,7 +261,7 @@
 
 **Purpose**: Build the reusable custom picker and single shared `WorkItemDetailView` supporting all three derived layouts (**Full Story**, **Light Story**, **Bug**) rendered identically in `/work-items/[id]` and `WorkItemModal` (`5w-m`).
 
-- [ ] **T020** `[P]` `[US2]` Extend F006's existing `WorkItemSelect` and `WorkItemDatePicker` into shared custom pickers (no native `<select>` on Work Item views)
+- [x] **T020** `[P]` `[US2]` Extend F006's existing `WorkItemSelect` and `WorkItemDatePicker` into shared custom pickers (no native `<select>` on Work Item views)
   - **Target files/components**: `src/ui/registry/WorkItemPickers.tsx`, `src/ui/work-items/work-items.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `docs/azusa-work-item-view.md#Pickers` and `prototype/WorkItem.dc.html` — extend F006's existing `WorkItemSelect` and `WorkItemDatePicker` in `src/ui/registry/WorkItemPickers.tsx` (rather than building a redundant second picker) to support optional grouped headers (e.g. Sprints grouped by PI with muted dates), avatar/dot/swatch/sub-label rows, dialog-aware portal clamping when inside `<dialog>`, header borderless variant and Planning-column `1px` bordered field variant, Persimmon Tint `#FCEFE2` + check on current value, and one-open-at-a-time behavior while keeping all existing F006 `/projects` callers 100% compatible.
@@ -273,7 +273,7 @@
   - **Validation/test location**: `tests/visual/work-items.spec.ts` (`T030`), `tests/e2e/work-items.spec.ts` (`T031`), and existing `tests/e2e/project-feature-registry.spec.ts`.
   - **Out-of-scope files/components**: Legacy Settings/Capacity native selects.
 
-- [ ] **T021** `[P]` `[US3, US4, US7]` Build `ChecklistTabs`, `ReproStepsEditor`, `DiscussionPanel`, and `HistoryTimeline` subcomponents
+- [x] **T021** `[P]` `[US3, US4, US7]` Build `ChecklistTabs`, `ReproStepsEditor`, `DiscussionPanel`, and `HistoryTimeline` subcomponents
   - **Target files/components**: `src/ui/work-items/ChecklistTabs.tsx`, `src/ui/work-items/ReproStepsEditor.tsx`, `src/ui/work-items/DiscussionPanel.tsx`, `src/ui/work-items/HistoryTimeline.tsx`, `src/ui/work-items/work-items.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/WorkItem.dc.html` (checklists, discussion, history) and `prototype/WorkItemBug.dc.html` (numbered repro steps):
@@ -289,7 +289,7 @@
   - **Validation/test location**: `tests/visual/work-items.spec.ts` (`T030`) & `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: Tasks composer (`F013`), real-time notifications.
 
-- [ ] **T022** `[US1, US2, US7]` Build shared `WorkItemDetailView` — Header, Status Strip, Universal Tags & Right-Hand Planning Column (`5w`) — *depends on `T020, T021`*
+- [x] **T022** `[US1, US2, US7]` Build shared `WorkItemDetailView` — Header, Status Strip, Universal Tags & Right-Hand Planning Column (`5w`) — *depends on `T020, T021`*
   - **Target files/components**: `src/ui/work-items/WorkItemDetailView.tsx`, `src/ui/work-items/work-items.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/WorkItem.dc.html` (`screenshots/05w-work-item-page.png`) — white card (`16px` radius, no inner cards), 4px category colour bar spanning mono `WI-N` eyebrow (`D1`) + inline-editable Title, primary ink Close/Reopen button (hidden while `Removed`), `40px` washi icon action buttons (`Copy link`, `⋯` menu containing `Move to another team`, `Change type`, `Duplicate`, `Remove…`, `Delete` — `Follow` omitted per `D2`, `Delete` disabled with note when blocked), status strip (`State · [Severity for Bug] · Owner · Size · Sprint · Commitment [Committed | Stretch] · Flags`), universal `TAGS:` row with pills (`✕`) and inline `+ Tag`, `Details | History` underline tabs, and 2/3 – 1/3 split with vertical hairline. State picker routes selecting `Closed` through `/close` (triggering advisory), leaving `Closed` through `/reopen` or `/remove`, and selecting a state while `Removed` through `/restore`.
@@ -303,7 +303,7 @@
   - **Validation/test location**: `tests/visual/work-items.spec.ts` (`T030`) & `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: Tasks creation (`F013`), Dependency creation (`F010`), Follow (`D2`).
 
-- [ ] **T023** `[US1, US2]` Implement Full Story, Light Story (`5w-l`), and Bug (`5w-b`) Main-Column Layouts inside `WorkItemDetailView` — *depends on `T022`*
+- [x] **T023** `[US1, US2]` Implement Full Story, Light Story (`5w-l`), and Bug (`5w-b`) Main-Column Layouts inside `WorkItemDetailView` — *depends on `T022`*
   - **Target files/components**: `src/ui/work-items/WorkItemDetailView.tsx`, `src/ui/work-items/work-items.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/WorkItem.dc.html` (Full Story: 3-line User Story read view with `✎ Edit` toggling `As a / I want to / So that` fields → Description → `AC · DoR · DoD` → read-only Tasks placeholder → Discussion), `prototype/WorkItemLite.dc.html` (`screenshots/05w-l-work-item-light.png`: Description → `AC · DoD` → Tasks placeholder → Discussion, no User Story, no DoR, category-named Close button), and `prototype/WorkItemBug.dc.html` (`screenshots/05w-b-work-item-bug.png`: Environment key/value block with `✎ Edit` → `ReproStepsEditor` → side-by-side Expected [green bar] | Actual [red bar] → **Root Cause** [purple bar, always-editable Type picker defaulting to `"Not identified yet"` + optional Cause text editable in any state] → Description → `DoR · DoD` [no AC] → Tasks placeholder → Discussion).
@@ -315,7 +315,7 @@
   - **Validation/test location**: `tests/visual/work-items.spec.ts` (`T030`) & `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: Consequential dialogs (`Phase 06`).
 
-- [ ] **T024** `[P]` `[US2]` Create canonical `/work-items/[id]` full-page route (`5w`) — *depends on `T023`*
+- [x] **T024** `[P]` `[US2]` Create canonical `/work-items/[id]` full-page route (`5w`) — *depends on `T023`*
   - **Target files/components**: `src/app/work-items/[id]/page.tsx`, `src/ui/work-items/WorkItemPageClient.tsx`
   - **Expected behavior**:
     - Deep-linkable, shareable route inside `AppShell` displaying `ART › Team` breadcrumb, loading `WorkItemDetailView` in full-page mode, handling `404` cleanly with a `"Work item not found"` state linking to `/work-items`, and refreshing/updating browser title (`<WI-N> · Azusa`).
@@ -323,7 +323,7 @@
   - **Validation/test location**: `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: Primary navigation menu (`src/ui/shell/nav-config.ts`).
 
-- [ ] **T025** `[P]` `[US2]` Create shared `WorkItemModal` container (`5w-m`) — *depends on `T023`*
+- [x] **T025** `[P]` `[US2]` Create shared `WorkItemModal` container (`5w-m`) — *depends on `T023`*
   - **Target files/components**: `src/ui/work-items/WorkItemModal.tsx`, `src/ui/work-items/work-items.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/WorkItemModal.dc.html` and `screenshots/05w-m-work-item-modal.png` — native `<dialog>` (`max-width: 1180px`, `max-height: 860px`, `16px` radius) over dimmed source view, fixed header block with **Open as page** (`expand` icon → `/work-items/[id]`), **Copy link**, `⋯`, divider, and **Close** (`✕`), internally scrolling body, and `Escape` / backdrop close while preserving background page state (and respecting F022 GlossaryCard capture-phase `Escape`).
@@ -341,7 +341,7 @@
 
 **Purpose**: Deliver the two-step creation modal, all consequential action dialogs (`5w.1`), the lightweight `/work-items` lookup page, contextual `/projects` integration (`A4`), and full Playwright visual, E2E, and accessibility verification.
 
-- [ ] **T026** `[P]` `[US1]` Build two-step `NewWorkItemModal` (Board `5.1`) — *depends on `T023`*
+- [x] **T026** `[P]` `[US1]` Build two-step `NewWorkItemModal` (Board `5.1`) — *depends on `T023`*
   - **Target files/components**: `src/ui/work-items/NewWorkItemModal.tsx`, `src/ui/work-items/work-items.module.css`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/SprintDialogs.dc.html#new-work-item` and `screenshots/05.1-sprint-dialogs.png` — Step 1 defaults ART from shell `OrganizationContext` on `/work-items` (falling back to first active ART) or from the selected Project's ART on `/projects` (showing an actionable empty/disabled state linking to Settings if no active ART or no active development categories exist), and displays a compact selectable list of active `development` categories for that ART (colour square, name, derived layout `Full Story` / `Light Story` / `Bug`, workflow name in tooltip; `overhead` categories omitted per `D8`; Persimmon Tint + check on selected row; `Cancel` / `Next`); Step 2 renders the shared `1180px` create layout with **Team** editable in the Planning column (prefilled from shell `OrganizationContext` Team when in the same ART, otherwise first active Team in that ART), Project prefilled when launched from `/projects`, Team template checklists preloaded as `Not done`, Discussion/History/Dependencies/Status hidden until created, and footer `← Change type · Cancel · Create and add another · Create`.
@@ -353,7 +353,7 @@
   - **Validation/test location**: `tests/visual/work-items.spec.ts` (`T030`) & `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: Overhead tickets (`F013`), Start/Close Sprint dialogs (`F013`/`F015`).
 
-- [ ] **T027** `[P]` `[US5, US6]` Build lifecycle & consequential dialogs (`5w.1`): Close Advisory, Remove, Delete, Change Type, Move Team, Duplicate — *depends on `T013, T020`*
+- [x] **T027** `[P]` `[US5, US6]` Build lifecycle & consequential dialogs (`5w.1`): Close Advisory, Remove, Delete, Change Type, Move Team, Duplicate — *depends on `T013, T020`*
   - **Target files/components**: `src/ui/work-items/CloseWorkItemDialog.tsx`, `src/ui/work-items/RemoveWorkItemDialog.tsx`, `src/ui/work-items/DeleteWorkItemDialog.tsx`, `src/ui/work-items/ChangeTypeDialog.tsx`, `src/ui/work-items/MoveTeamDialog.tsx`, `src/ui/work-items/DuplicateWorkItemDialog.tsx`
   - **Expected behavior (Visual-Fidelity Task Pattern)**:
     - **Match**: `prototype/WorkItemDialogs.dc.html` and `screenshots/05w.1-work-item-dialogs.png`:
@@ -372,7 +372,7 @@
   - **Validation/test location**: `tests/visual/work-items.spec.ts` (`T030`) & `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: Add Dependency dialog (`F010`), Split Story (dropped).
 
-- [ ] **T028** `[US1, US2, US7]` Implement minimal `/work-items` lookup page (`A4`) and promote `/work-items` Glossary destinations — *depends on `T025, T026, T027`*
+- [x] **T028** `[US1, US2, US7]` Implement minimal `/work-items` lookup page (`A4`) and promote `/work-items` Glossary destinations — *depends on `T025, T026, T027`*
   - **Target files/components**: `src/app/work-items/page.tsx`, `src/ui/work-items/WorkItemsLookupWorkspace.tsx`, `src/ui/work-items/work-items.module.css`, `src/domain/glossary/destinations.ts`, `tests/unit/glossary-integrity.test.ts`
   - **Expected behavior**:
     - Lightweight lookup page (`<title>: Work items · Azusa`, `<h1>Work items</h1>`) supporting URL query initialization (e.g. `/work-items?projectId=<uuid>` from `/projects`), search by Work Item Key or title, filters for Team, Project, Type (`Story` / `Bug`), State, and `"Show removed"` toggle, ink `+ Work item` button opening `NewWorkItemModal` (defaulting ART/Team from shell `OrganizationContext`), flat table rows showing category colour bar, mono `WI-N` key, title, Project, Feature chip (if any), Team, State pill, Size (`SP`), and Owner; clicking any row opens `WorkItemModal` (`5w-m`).
@@ -382,7 +382,7 @@
   - **Validation/test location**: `tests/unit/glossary-integrity.test.ts`, `tests/visual/work-items.spec.ts` (`T030`) & `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: `src/ui/shell/nav-config.ts`, `src/app/backlog/page.tsx`.
 
-- [ ] **T029** `[P]` `[US1]` Add contextual `+ Work item` and `View work items` entry points on `/projects` (`A4`) — *depends on `T026, T028`*
+- [x] **T029** `[P]` `[US1]` Add contextual `+ Work item` and `View work items` entry points on `/projects` (`A4`) — *depends on `T026, T028`*
   - **Target files/components**: `src/ui/registry/RegistryWorkspace.tsx`, `src/ui/registry/FeaturesPanel.tsx`
   - **Expected behavior**:
     - Add **New work item** to `/projects`'s `+ New ⌄` menu (opening `NewWorkItemModal` pre-scoped to the selected ART and selected Project if one is active) and a contextual **View work items** link on the selected Project header (navigating to `/work-items?projectId=<id>`).
@@ -391,7 +391,7 @@
   - **Validation/test location**: Existing `tests/e2e/project-feature-registry.spec.ts` & `tests/visual/project-feature-registry.spec.ts` stay green + new assertions in `tests/e2e/work-items.spec.ts` (`T031`).
   - **Out-of-scope files/components**: `src/domain/registry/`, `src/application/registry/` (already updated in `T012`).
 
-- [ ] **T030** `[US1–US7]` Add Playwright visual-fidelity suite (`tests/visual/work-items.spec.ts`) — *depends on `T018, T019, T024, T025, T026, T027, T028, T029`*
+- [x] **T030** `[US1–US7]` Add Playwright visual-fidelity suite (`tests/visual/work-items.spec.ts`) — *depends on `T018, T019, T024, T025, T026, T027, T028, T029`*
   - **Target files/components**: `tests/visual/work-items.spec.ts`
   - **Expected behavior**:
     - Verify Tier 1 geometry, zero horizontal overflow, and frozen-state screenshots at `1440px`, `1024px`, and `768px` across: Full Story page (`5w`), Bug page (`5w-b`), Light Story page (`5w-l`), Work Item modal (`5w-m`), Two-step New work item (`5.1`), Consequential dialogs (`5w.1`), Settings › Work item templates (`7`), and Settings › Tags + Tag dialogs (`7` & `7.7`).
@@ -399,7 +399,7 @@
   - **Validation/test location**: `npm run test:visual` exits `0`.
   - **Out-of-scope files/components**: Unrelated visual specs.
 
-- [ ] **T031** `[US1–US8]` Add Playwright E2E + accessibility suite (`tests/e2e/work-items.spec.ts`) covering all 15 UAT journeys — *depends on `T028, T029`*
+- [x] **T031** `[US1–US8]` Add Playwright E2E + accessibility suite (`tests/e2e/work-items.spec.ts`) covering all 15 UAT journeys — *depends on `T028, T029`*
   - **Target files/components**: `tests/e2e/work-items.spec.ts`, `tests/e2e/settings.spec.ts` (update only if asserting disabled state of `Work item templates` / `Tags`)
   - **Expected behavior**:
     - Automate all 15 Brief §14 UAT journeys: (1) Full Story under Feature from `/projects`; (2) standalone Light Story from `/work-items`; (3) Bug create & triage with Repro Steps & Severity; (4) Team DoD template configure, copy & isolation; (5) checklist `Not done → Done → N/A` cycling & `0/0` / denominator counts; (6) universal Tags create/normalize/attach/merge/in-use delete block; (7) chronological Discussion comments persisting across moves; (8) Bug Root Cause edit (including `"Not identified yet"` and editing after Close); (9) Full↔Light preservation + `Story → Bug` Change type with dropped-content snapshot in History; (10) Duplicate + Undo toast; (11) same-ART & cross-ART Move Team; (12) Close advisory + Reopen + Remove & Restore; (13) History timeline newest-first verification; (14) Page (`/work-items/[id]`) and Modal (`5w-m`) parity + F006 Project/Feature blocked-delete check; (15) F022 Glossary contextual cards + `/glossary` implemented destination links.
@@ -414,7 +414,7 @@
 
 **Purpose**: Synchronize version metadata to `0.10.0`, update all living architecture/operations/user documentation (`Constitution Principle VI`), and verify every automated quality gate before the final Browser Smoke Test.
 
-- [ ] **T032** `[P]` `[US8]` Bump application version to `0.10.0` across package manifests and app metadata
+- [X] **T032** `[P]` `[US8]` Bump application version to `0.10.0` across package manifests and app metadata
   - **Target files/components**: `package.json`, `package-lock.json` (root `version` and `packages[""].version`), `src/persistence/version.ts`, and any unit/integration tests asserting `APP_VERSION === '0.9.0'`
   - **Expected behavior**:
     - Update version consistently to `0.10.0` so `/api/about`, the About dialog, and migration metadata report `0.10.0`.
@@ -422,7 +422,7 @@
   - **Validation/test location**: `npm run test:run`, `npm run typecheck` exit `0`.
   - **Out-of-scope files/components**: Unrelated dependencies.
 
-- [ ] **T033** `[P]` `[US8]` Write ADR `0009-work-item-management.md` and update architecture & operations docs
+- [X] **T033** `[P]` `[US8]` Write ADR `0009-work-item-management.md` and update architecture & operations docs
   - **Target files/components**: `docs/architecture/decisions/0009-work-item-management.md`, `docs/architecture/domain-model.md`, `docs/architecture/data-dictionary.md`, `docs/architecture/overview.md`, `docs/operations/database-and-recovery.md`
   - **Expected behavior**:
     - `0009-work-item-management.md`: Record decisions `A1–A5` and `D1–D7` (type-neutral `WI-N` keys, canonical 10-state library + read-only Delivery/Bug workflows + `is_removed` modeling, type-preserving Move Team, pre-F008 `/work-items` lookup, Full↔Light preservation vs `Story ↔ Bug` immutable History snapshot, and F006/commitment delete guards).
@@ -432,7 +432,7 @@
   - **Validation/test location**: `tests/unit/docs-completeness.test.ts` passes.
   - **Out-of-scope files/components**: Historical ADRs (`0001`–`0008`).
 
-- [ ] **T034** `[P]` `[US8]` Update `CHANGELOG.md`, `README.md`, `docs/REPO_MAP.md`, and `docs/feature-roadmap.md`
+- [X] **T034** `[P]` `[US8]` Update `CHANGELOG.md`, `README.md`, `docs/REPO_MAP.md`, and `docs/feature-roadmap.md`
   - **Target files/components**: `CHANGELOG.md`, `README.md`, `docs/REPO_MAP.md`, `docs/feature-roadmap.md`
   - **Expected behavior**:
     - Add `0.10.0` entry to `CHANGELOG.md` summarizing F007.
@@ -443,13 +443,15 @@
   - **Validation/test location**: `tests/unit/docs-completeness.test.ts` passes.
   - **Out-of-scope files/components**: Unrelated feature briefs.
 
-- [ ] **T035** `[US8]` Run full Release Prep quality gates — *depends on `T032, T033, T034`*
+- [X] **T035** `[US8]` Run full Release Prep quality gates — *depends on `T032, T033, T034`*
   - **Target files/components**: Entire workspace (verification only)
   - **Expected behavior**:
     - Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:run`, `npm run build`, `npm run test:visual`, and `npm run test:e2e`; confirm every gate exits `0` with zero skipped/broken F007 tests.
   - **Constraints**: Fix any lint/format/doc/test discrepancies before proceeding to Phase 08.
   - **Validation/test location**: All 7 CLI verification commands exit `0`.
   - **Out-of-scope files/components**: Feature scope expansion.
+
+**Phase 07 verification** (2026-12-14): All seven npm gates exited 0. Vitest passed 349 tests, Playwright visual passed 38, and Playwright E2E passed 39. The Windows browser runs used the existing disposable server and project configuration with server startup and shutdown managed outside Playwright. The successful runs reported zero skipped tests.
 
 ---
 

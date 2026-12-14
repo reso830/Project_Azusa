@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 7 / 22 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 is ready for UAT in 0.9.0. F007–F019 remain planned.
+**Progress:** 7 / 22 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 is ready for UAT in 0.9.0. F007 is implemented in 0.10.0, with final browser smoke and operator UAT tracked separately. F008–F019 remain planned.
 
 ---
 
@@ -85,9 +85,10 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - Dependencies: F001, F006, F020, F021.
 
 - [ ] **F007 — Work Item Management**
+  - Implemented in **0.10.0** for operator UAT following the final browser smoke test. See the [feature brief](features/007-work-item-management.md) and [verification tasks](../specs/007-work-item-management/tasks.md).
   - Create and manage Stories and Bugs. Stories are Project-parented with optional Feature; Bugs are a separate type, Project-parented, and restricted to the Bugs category. Implement full Story, light Story (Enabler/Estimation/Tech debt), and Bug layouts; detail page/modal; user-story statement where applicable; bug severity/environment/version/device-OS/repro steps/expected-actual fields; AC/DoR/DoD three-state checklists and per-kind templates; tags; discussion; ownership/planning fields; close/reopen; Removed with reason; and history.
   - No separate priority field: backlog rank is priority. Task planning/hour assignment is completed in F013; work-item task presentation can be integrated with that capability.
-  - Resolve the Bug SP/velocity convention in this feature or explicitly carry the decision to F016 before metrics are implemented.
+  - Bugs use the same SP sizing scale as Stories. F016 owns their treatment in velocity and throughput.
   - Dependencies: F003, F006, F022.
 
 - [ ] **F008 — Team Backlog**
@@ -145,7 +146,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 
 - [ ] **F016 — Metrics Engine & Charting Evaluation**
   - Pure, independently testable metrics engine with golden fixtures for planned vs actual capacity, velocity, normalized velocity, throughput, say/do, PI predictability, Sprint predictability, flow efficiency, and plan-trail comparisons. Evaluate charting options against actual dashboard interactions (cross-filtering, drill-through, tooltips, and responsive charts), then select and document the library.
-  - Resolve the Sprint predictability formula with the operator; define state typing/thresholds for flow efficiency; finalize Bug SP/velocity treatment if not resolved in F007. Metrics must read the correct commitment level, not simply the latest Plan Version.
+  - Resolve the Sprint predictability formula with the operator, define state typing and thresholds for flow efficiency, and decide how Bugs count in velocity and throughput. Metrics use the appropriate commitment level.
   - Dependencies: F012, F015.
 
 - [ ] **F017 — Team Dashboard**
@@ -215,7 +216,7 @@ These are not reasons to block the roadmap. Carry each item into the first featu
 | Item | Owning feature |
 |---|---|
 | Bug and light-story modal layouts; final severity indicator on list cards; Feature category short label | F007 / F008 |
-| Bug SP and velocity/throughput convention | F007 / F016 |
+| Treatment of Bugs in velocity and throughput | F016 |
 | End-of-PI carry-over/continuation behavior | F012 |
 | Stretch reason popover; exact plan-check presentation; any remaining Team PI board interaction details | F009 |
 | Start Sprint review dialog and effective-date interaction | F013 |

@@ -55,8 +55,8 @@ export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
       },
       {
         label: 'Work item templates',
-        disabled: true,
-        availabilityNote: 'Available in F007',
+        href: '/settings/team/work-item-templates',
+        disabled: false,
       },
       {
         label: 'Iteration board',
@@ -68,7 +68,7 @@ export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
   {
     label: 'App settings',
     items: [
-      { label: 'Tags', disabled: true, availabilityNote: 'Available in F007' },
+      { label: 'Tags', href: '/settings/app/tags', disabled: false },
       {
         label: 'Backup and data',
         href: '/settings/app/backup-and-data',

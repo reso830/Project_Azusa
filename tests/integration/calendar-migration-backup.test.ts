@@ -160,6 +160,11 @@ it('preserves F004 rows and legacy extra_hours through migration 0005', async ()
       })),
       // This fixture already has its sole development-category allocation.
       team_category_allocations: before.team_category_allocations,
+      categories: before.categories!.map((category) => ({
+        ...category,
+        workflow_id:
+          category.kind === 'development' ? expect.any(String) : null,
+      })),
       iterations: before.iterations!.map((iteration) => ({
         ...iteration,
         record_status: 'active',

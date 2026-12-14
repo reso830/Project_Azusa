@@ -38,6 +38,7 @@ import {
   teamPiCapacityReviews,
   teams,
   trains,
+  workItems,
 } from '../../persistence/schema';
 import {
   ConflictError,
@@ -51,6 +52,8 @@ import {
   ValidationError,
   writeOrganization,
 } from '../organization/errors';
+import { resolveDefaultWorkflowIdForCategory } from '../work-items/workflow-seed-service';
+import { guardWorkItemReferences } from '../work-items/work-item-store';
 
 type Tx = OrganizationTransaction;
 type Category = typeof categories.$inferSelect;
@@ -445,6 +448,11 @@ export function createCategory(
         .insert(categories)
         .values({
           ...category,
+          workflowId: await resolveDefaultWorkflowIdForCategory(
+            tx,
+            data.trainId,
+            category.semanticRole,
+          ),
           sortOrder: await nextSortOrder(tx, data.trainId, data.kind),
           createdBy: actor,
           updatedBy: actor,
@@ -497,6 +505,12 @@ export function updateCategory(
             : (data.defaultPct ?? current.defaultPct ?? 0),
       };
       await requireUniqueCategory(tx, result, id);
+      if (changingKind || result.semanticRole !== current.semanticRole)
+        await guardWorkItemReferences(
+          tx,
+          eq(workItems.categoryId, id),
+          'Category',
+        );
       if (kind === 'development' && role === null) {
         throw new ValidationError(
           'Select a semantic role for a development category.',
@@ -533,6 +547,14 @@ export function updateCategory(
           kind,
           recordStatus: result.recordStatus,
           semanticRole: result.semanticRole,
+          workflowId:
+            changingKind || result.semanticRole !== current.semanticRole
+              ? await resolveDefaultWorkflowIdForCategory(
+                  tx,
+                  current.trainId,
+                  result.semanticRole,
+                )
+              : current.workflowId,
           defaultPct: result.defaultPct,
           sortOrder: changingKind
             ? await nextSortOrder(tx, current.trainId, kind)
@@ -664,6 +686,7 @@ export function deleteCategory(
   return writeOrganization(db, async (tx) => {
     const category = await getCategory(tx, id);
     requireActive(await getTrain(tx, category.trainId), 'ART');
+    await guardWorkItemReferences(tx, eq(workItems.categoryId, id), 'Category');
     const references = await readCategoryReferences(tx, id);
     if (references.deduction)
       throw new ConflictError(
@@ -762,14 +785,31 @@ export function applySampleCatalog(
         .where(eq(categories.trainId, trainId))
         .limit(1);
       if (existing.length) throw new ConflictError(message);
-      await tx.insert(categories).values(
-        SAMPLE_CATEGORY_CATALOG.map((category) => ({
+      const sample = [];
+      const workflowIds = new Map<
+        (typeof SAMPLE_CATEGORY_CATALOG)[number]['semanticRole'],
+        string | null
+      >();
+      for (const category of SAMPLE_CATEGORY_CATALOG) {
+        if (!workflowIds.has(category.semanticRole)) {
+          workflowIds.set(
+            category.semanticRole,
+            await resolveDefaultWorkflowIdForCategory(
+              tx,
+              trainId,
+              category.semanticRole,
+            ),
+          );
+        }
+        sample.push({
           ...category,
           trainId,
+          workflowId: workflowIds.get(category.semanticRole),
           createdBy: actor,
           updatedBy: actor,
-        })),
-      );
+        });
+      }
+      await tx.insert(categories).values(sample);
       return readCatalog(tx, { trainId }, today);
     },
     message,

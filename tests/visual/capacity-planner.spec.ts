@@ -81,7 +81,7 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
     for (const width of [1440, 1024, 768, 2240]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/capacity?teamId=${ids.team}&piId=${ids.pi}`);
-      await expect(page).toHaveURL(/\/capacity$/);
+      await expect(page).toHaveURL(/\/capacity$/, { timeout: 15_000 });
       const context = page.getByRole('navigation', { name: 'Context' });
       for (const label of ['Payments ART', 'Palawan', 'PI-2027.1'])
         await expect(context).toContainText(label);

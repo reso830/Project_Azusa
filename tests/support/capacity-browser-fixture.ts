@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { and, between, eq, inArray } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
+import { ensureDefaultWorkflowsForTrain } from '../../src/application/work-items/workflow-seed-service';
 import {
   absenceTypes,
   absences,
@@ -51,6 +52,9 @@ export async function seedCapacityBrowserFixture(db: PgliteDatabase) {
       { id: ids.art, name: 'Payments ART', recordStatus: 'archived' },
       { id: ids.otherArt, name: 'Delivery ART', recordStatus: 'archived' },
     ]);
+    for (const trainId of [ids.art, ids.otherArt]) {
+      await ensureDefaultWorkflowsForTrain(tx, trainId, 'local:sm');
+    }
     await tx.insert(teams).values([
       { id: ids.team, trainId: ids.art, name: 'Palawan' },
       { id: ids.cebu, trainId: ids.art, name: 'Cebu' },
@@ -176,6 +180,7 @@ export async function seedCapacityBrowserFixture(db: PgliteDatabase) {
       name: 'Historical capacity ART',
       recordStatus: 'archived',
     });
+    await ensureDefaultWorkflowsForTrain(tx, history.trainId, 'local:sm');
     await tx.insert(teams).values({
       id: history.teamId,
       trainId: history.trainId,

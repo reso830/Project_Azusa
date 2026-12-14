@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.9.0 includes F001–F006, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
+Azusa 0.10.0 includes F001–F007, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
 
 ## Entry points and boundaries
 
@@ -120,6 +120,20 @@ Request flow: `app adapter → application service → domain validation + persi
 | [`tests/visual/glossary.spec.ts`](../tests/visual/glossary.spec.ts) and [`tests/e2e/glossary.spec.ts`](../tests/e2e/glossary.spec.ts) | Responsive geometry, dialog placement, keyboard and touch behavior, history, and accessibility. |
 
 See the [F022 package](../specs/022-glossary-contextual-help/) and [ADR 0008](architecture/decisions/0008-glossary-and-contextual-help.md).
+
+## F007 Work Item Management
+
+| Location | Responsibility |
+| --- | --- |
+| [Work-item domain](../src/domain/work-items/) | Validation, derived layouts, checklist and Tag rules, workflow mapping, and conversion types. |
+| [Work-item application](../src/application/work-items/) | Reads and writes, workflow seeding, templates and Tags, and lifecycle transactions. |
+| [Work-item schema](../src/persistence/schema/work-items.ts), [workflow schema](../src/persistence/schema/workflows.ts), and [migration 0009](../src/persistence/migrations/0009_work_item_management.sql) | Work items, audit rows, global key counter, templates, and seeded workflows. |
+| [Work-item API](../src/app/api/work-items/) and [Tags API](../src/app/api/tags/) | Lookup, creation draft options, edits, lifecycle commands, and Tag management. |
+| [Work-item routes](../src/app/work-items/) and [shared UI](../src/ui/work-items/) | Lookup, two-step creation, shared detail modal and page, and confirmation dialogs. |
+| [Projects & features route](../src/app/projects/) and [Settings UI](../src/ui/settings/) | Contextual Work Item entry points, Team checklist templates, and shared Tags. |
+| [Domain](../tests/unit/work-items-domain.test.ts), [service](../tests/integration/work-item-service.test.ts), [API](../tests/integration/work-item-api.test.ts), [migration/backup](../tests/integration/work-item-migration-backup.test.ts), [E2E](../tests/e2e/work-items.spec.ts), and [visual](../tests/visual/work-items.spec.ts) | Work-item rules, contracts, persistence, browser interactions, and layout checks. |
+
+See the [F007 package](../specs/007-work-item-management/) and [ADR 0009](architecture/decisions/0009-work-item-management.md).
 
 ## Common modification paths
 

@@ -13,6 +13,7 @@ import {
 } from '../../domain/categories/rules';
 import { auditColumns } from './common';
 import { pis, teams, trains } from './organization';
+import { workflows } from './workflows';
 
 export const categories = pgTable(
   'categories',
@@ -26,6 +27,9 @@ export const categories = pgTable(
     color: text('color').notNull(),
     kind: text('kind', { enum: CATEGORY_KINDS }).notNull(),
     semanticRole: text('semantic_role', { enum: CATEGORY_SEMANTIC_ROLES }),
+    workflowId: text('workflow_id').references(() => workflows.id, {
+      onDelete: 'restrict',
+    }),
     defaultPct: integer('default_pct'),
     sortOrder: integer('sort_order').notNull().default(0),
     recordStatus: text('record_status', { enum: ['active', 'archived'] })

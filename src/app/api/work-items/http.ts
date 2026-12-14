@@ -1,0 +1,107 @@
+import type { PgliteDatabase } from 'drizzle-orm/pglite';
+import { z } from 'zod';
+import { validate } from '@/application/organization/errors';
+import {
+  organizationDb,
+  organizationResponse,
+  readBody,
+  readId,
+  readQuery,
+  requireNoQuery,
+  type OrganizationRouteContext,
+} from '@/app/api/organization/http';
+
+const emptyBody = z.strictObject({});
+type QueryOperation<T> = (db: PgliteDatabase, value: T) => Promise<unknown>;
+type ItemOperation = (db: PgliteDatabase, id: string) => Promise<unknown>;
+type ItemBodyOperation<T> = (
+  db: PgliteDatabase,
+  id: string,
+  value: T,
+) => Promise<unknown>;
+type ChildContext<K extends string> = {
+  params: Promise<{ id: string } & Record<K, string>>;
+};
+type ChildOperation<T> = (
+  db: PgliteDatabase,
+  id: string,
+  childId: string,
+  value: T,
+) => Promise<unknown>;
+
+async function readOptionalBody<T>(
+  request: Request,
+  schema: z.ZodType<T>,
+  optional: boolean,
+) {
+  if (!optional || request.body !== null) return readBody(request, schema);
+  requireNoQuery(request);
+  return validate(schema, {});
+}
+
+export function queryHandler<T>(
+  schema: z.ZodType<T>,
+  operation: QueryOperation<T>,
+) {
+  return (request: Request) =>
+    organizationResponse(async () => {
+      const query = readQuery(request, schema);
+      return operation(await organizationDb(), query);
+    });
+}
+
+export function bodyHandler<T>(
+  schema: z.ZodType<T>,
+  operation: QueryOperation<T>,
+  status = 200,
+) {
+  return (request: Request) =>
+    organizationResponse(async () => {
+      const body = await readBody(request, schema);
+      return operation(await organizationDb(), body);
+    }, status);
+}
+
+export function itemHandler(
+  operation: ItemOperation,
+  method: 'GET' | 'POST' | 'DELETE' = 'GET',
+) {
+  return (request: Request, context: OrganizationRouteContext) =>
+    organizationResponse(async () => {
+      if (method === 'POST') await readOptionalBody(request, emptyBody, true);
+      else requireNoQuery(request);
+      const id = await readId(context);
+      return operation(await organizationDb(), id);
+    });
+}
+
+export function itemBodyHandler<T>(
+  schema: z.ZodType<T>,
+  operation: ItemBodyOperation<T>,
+  { status = 200, optional = false } = {},
+) {
+  return (request: Request, context: OrganizationRouteContext) =>
+    organizationResponse(async () => {
+      const id = await readId(context);
+      const body = await readOptionalBody(request, schema, optional);
+      return operation(await organizationDb(), id, body);
+    }, status);
+}
+
+export function childHandler<K extends string, T>(
+  key: K,
+  schema: z.ZodType<T> | undefined,
+  operation: ChildOperation<T | undefined>,
+) {
+  return (request: Request, context: ChildContext<K>) =>
+    organizationResponse(async () => {
+      const params = await context.params;
+      const id = await readId({ params: Promise.resolve({ id: params.id }) });
+      const childId = await readId({
+        params: Promise.resolve({ id: params[key] }),
+      });
+      if (!schema) requireNoQuery(request);
+      const body = schema ? await readBody(request, schema) : undefined;
+      return operation(await organizationDb(), id, childId, body);
+    });
+}
