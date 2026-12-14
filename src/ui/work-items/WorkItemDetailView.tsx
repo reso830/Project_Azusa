@@ -435,7 +435,7 @@ export function WorkItemDetailView({
             style={{ borderColor: detail.categoryColor }}
           >
             <div className={styles.key}>
-              {draft ? 'New work item' : detail.workItemKey}
+              <span>{draft ? 'New work item' : detail.workItemKey}</span>
               {detail.layout === 'bug' && (
                 <GlossaryTerm termId="bug">Bug</GlossaryTerm>
               )}

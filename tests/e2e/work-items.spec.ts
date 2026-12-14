@@ -156,6 +156,10 @@ test('creates Full Story from Projects and standalone Light Story and Bug from l
   await expect(
     opened.getByRole('button', { name: 'Severity: S2 · Major' }),
   ).toBeVisible();
+  await expect(opened.getByText(/^WI-\d+$/)).toBeVisible();
+  await expect(
+    opened.getByRole('button', { name: 'Bug', exact: true }),
+  ).toBeVisible();
   await expect(
     opened.getByText('Open the list', { exact: true }),
   ).toBeVisible();
@@ -166,10 +170,15 @@ test('creates Full Story from Projects and standalone Light Story and Bug from l
     .getByRole('button', { name: 'Close work item', exact: true })
     .click();
   await page.getByRole('searchbox', { name: 'Search' }).fill('Standalone');
-  await expect(
-    page.getByRole('button', {
+  await page
+    .getByRole('button', {
       name: new RegExp(fixture.prefix + ' Standalone'),
-    }),
+    })
+    .click();
+  opened = detailsModal(page);
+  await expect(opened.getByText(/^WI-\d+$/)).toBeVisible();
+  await expect(
+    opened.getByRole('button', { name: 'Story', exact: true }),
   ).toBeVisible();
 });
 

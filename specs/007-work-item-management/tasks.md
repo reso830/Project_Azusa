@@ -459,50 +459,54 @@
 
 **Purpose**: Walk every user story's **Independent Test** (`US1–US8`) in a real browser against the built, to-be-merged `0.10.0` state using disposable storage per `quickstart.md`, confirming zero console/network errors and full operator UAT readiness.
 
-- [ ] **T036** `[US1]` Smoke-test US1 Independent Test — Discovery, Two-Step Creation & Three Derived Layouts (`/projects` → `+ Work item`, `/work-items`, Full Story, Light Story, Bug, overhead exclusion, primary nav unchanged)
+- [x] **T036** `[US1]` Smoke-test US1 Independent Test — Discovery, Two-Step Creation & Three Derived Layouts (`/projects` → `+ Work item`, `/work-items`, Full Story, Light Story, Bug, overhead exclusion, primary nav unchanged)
   - **Target files/components**: Live app at `/projects` and `/work-items`
   - **Expected behavior**: All steps of `spec.md` US1 Independent Test pass cleanly in a real browser with zero console or HTTP 5xx errors.
   - **Constraints**: Disposable DB per `quickstart.md §1`.
   - **Validation/test location**: Recorded in Phase 08 smoke-test verification log.
 
-- [ ] **T037** `[US2]` Smoke-test US2 Independent Test — Shared Page (`/work-items/[id]`) & Modal (`5w-m`) Parity, Custom Pickers, Sprint→PI Derivation, Feature/PI Mismatch Warning, SP Sizing & Bug Root Cause
+- [x] **T037** `[US2]` Smoke-test US2 Independent Test — Shared Page (`/work-items/[id]`) & Modal (`5w-m`) Parity, Custom Pickers, Sprint→PI Derivation, Feature/PI Mismatch Warning, SP Sizing & Bug Root Cause
   - **Target files/components**: Live app at `/work-items` and `/work-items/[id]`
   - **Expected behavior**: All steps of `spec.md` US2 Independent Test pass cleanly across reload and modal/page transitions.
   - **Constraints**: Verify zero duplicated Size/Commitment controls in Planning column and zero fake `0 SP` commitments.
   - **Validation/test location**: Recorded in Phase 08 smoke-test verification log.
 
-- [ ] **T038** `[US3]` Smoke-test US3 Independent Test — Three-State Checklists & `/settings/team/work-item-templates` Isolation
+- [x] **T038** `[US3]` Smoke-test US3 Independent Test — Three-State Checklists & `/settings/team/work-item-templates` Isolation
   - **Target files/components**: Live app at `/settings/team/work-item-templates` and Work Item detail views
   - **Expected behavior**: All steps of `spec.md` US3 Independent Test pass cleanly (template add/edit/reorder/delete, copy isolation, `Not done → Done → N/A`, excluded `N/A` denominator, template items non-deletable).
   - **Constraints**: Disposable DB.
   - **Validation/test location**: Recorded in Phase 08 smoke-test verification log.
 
-- [ ] **T039** `[US4]` Smoke-test US4 Independent Test — Universal Tags (`/settings/app/tags`) & Work Item Discussion Persistence
+- [x] **T039** `[US4]` Smoke-test US4 Independent Test — Universal Tags (`/settings/app/tags`) & Work Item Discussion Persistence
   - **Target files/components**: Live app at `/settings/app/tags` and Work Item detail views
   - **Expected behavior**: All steps of `spec.md` US4 Independent Test pass cleanly (normalization, duplicate rejection, in-use delete block, rename, merge deduplication, unused delete, chronological comments surviving edits/moves).
   - **Constraints**: Disposable DB.
   - **Validation/test location**: Recorded in Phase 08 smoke-test verification log.
 
-- [ ] **T040** `[US5]` Smoke-test US5 Independent Test — Canonical Workflows, Close Advisory, Reopen, Removed (Reasons + Restore) & Delete Protection
+- [x] **T040** `[US5]` Smoke-test US5 Independent Test — Canonical Workflows, Close Advisory, Reopen, Removed (Reasons + Restore) & Delete Protection
   - **Target files/components**: Live app at `/work-items` and `/work-items/[id]`
   - **Expected behavior**: All steps of `spec.md` US5 Independent Test pass cleanly (Delivery/Bug state pickers, Close advisory with `N/A` accepted, Reopen to `Acceptance`/`Verification`, Story/Bug Removed reasons + hide from active default + Restore, mistake Delete with `WI-N` non-reuse).
   - **Constraints**: Disposable DB.
   - **Validation/test location**: Recorded in Phase 08 smoke-test verification log.
 
-- [ ] **T041** `[US6]` Smoke-test US6 Independent Test — Full↔Light Preservation, `Story ↔ Bug` Change Type Snapshot, Same-ART & Cross-ART Move Team, and Duplicate + Undo
+- [x] **T041** `[US6]` Smoke-test US6 Independent Test — Full↔Light Preservation, `Story ↔ Bug` Change Type Snapshot, Same-ART & Cross-ART Move Team, and Duplicate + Undo
   - **Target files/components**: Live app at `/work-items` and `/work-items/[id]`
   - **Expected behavior**: All steps of `spec.md` US6 Independent Test pass cleanly.
   - **Constraints**: Verify `WI-N` key preservation across moves/conversions and read-only History snapshot.
   - **Validation/test location**: Recorded in Phase 08 smoke-test verification log.
 
-- [ ] **T042** `[US7]` Smoke-test US7 Independent Test — History Timeline & F022 Glossary Contextual Help
+- [x] **T042** `[US7]` Smoke-test US7 Independent Test — History Timeline & F022 Glossary Contextual Help
   - **Target files/components**: Live app at `/work-items/[id]`, `/settings/team/work-item-templates`, `/settings/app/tags`, and `/glossary`
   - **Expected behavior**: All steps of `spec.md` US7 Independent Test pass cleanly (newest-first History, expandable conversion snapshot, dotted-underline `GlossaryTerm` cards with zero `ⓘ` icons, working deep links to `/glossary#<term-id>`, promoted implemented destinations in `/glossary`).
   - **Constraints**: Disposable DB.
   - **Validation/test location**: Recorded in Phase 08 smoke-test verification log.
 
-- [ ] **T043** `[US8]` Smoke-test US8 Independent Test — F006 Blocked Project/Feature Delete, `0.10.0` About Dialog & `db:backup`/`db:restore` Round-Trip
+- [x] **T043** `[US8]` Smoke-test US8 Independent Test — F006 Blocked Project/Feature Delete, `0.10.0` About Dialog & `db:backup`/`db:restore` Round-Trip
   - **Target files/components**: Live app at `/projects`, Profile menu → About, and CLI `db:backup` / `db:restore`
   - **Expected behavior**: All steps of `spec.md` US8 Independent Test pass cleanly (`409` blocked Project/Feature delete when work items reference them, About dialog displays `0.10.0`, backup/restore round-trips all F007 records cleanly).
   - **Constraints**: Disposable DB & backup directory per `quickstart.md`.
   - **Validation/test location**: Recorded in Phase 08 smoke-test verification log; ready for operator UAT sign-off.
+
+**Phase 08 verification** (2026-12-14): The reviewer confirmed that all eight production smoke checks (US1–US8, T036–T043) passed. The reviewer also reported that the first Work Items request against the restored PGlite database took about 5.5 seconds, with subsequent requests under 200 ms.
+
+Follow-up verification exercised the header fix in the focused Chromium creation journey using a disposable database. The Light Story and Bug modal headers each exposed the `WI-N` key as standalone text and the type badge as a separate glossary button. Operator UAT acceptance is pending.
