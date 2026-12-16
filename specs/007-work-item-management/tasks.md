@@ -509,6 +509,8 @@
 
 **Phase 08 verification** (2026-12-14): The reviewer confirmed that all eight production smoke checks (US1–US8, T036–T043) passed. The reviewer also reported that the first Work Items request against the restored PGlite database took about 5.5 seconds, with subsequent requests under 200 ms.
 
-Follow-up verification exercised the header fix in the focused Chromium creation journey using a disposable database. The Light Story and Bug modal headers each exposed the `WI-N` key as standalone text and the type badge as a separate glossary button. Operator UAT acceptance is pending.
+Follow-up verification exercised the header fix in the focused Chromium creation journey using a disposable database. The Light Story and Bug modal headers each exposed the `WI-N` key as standalone text and the type badge as a separate glossary button.
 
 **PR #16 follow-up** (2026-12-16): Focused Chromium checks on a disposable database passed for keyboard Target date edits, Escape and incomplete-date handling, and closing a Bug with an open editor followed by Reopen, Remove, and Restore. The Work Item service, API, and documentation suites passed, including the check that duplicated Acceptance Criteria start at Not done. This was a focused regression check. The eight-story production walkthrough is recorded above.
+
+**Operator UAT** (2026-12-16): The operator confirmed completion of F007 UAT. F007 is accepted for Azusa 0.10.0.

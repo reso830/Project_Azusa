@@ -18,6 +18,8 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 - Closed work items are read-only until reopened.
 - Duplicated checklist items start at Not done. Target date edits save on blur or Enter, and Escape cancels the edit.
 
+The operator accepted F007 on 2026-12-16. See the [verification record](specs/007-work-item-management/tasks.md).
+
 ## [0.9.0] - 2026-12-13
 
 ### Added

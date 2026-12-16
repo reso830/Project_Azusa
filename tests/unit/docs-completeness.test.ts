@@ -169,7 +169,7 @@ it('retains the twenty-two-feature roadmap across five milestones without accept
     features
       .filter(({ checked }) => checked.toLowerCase() === 'x')
       .map(({ id }) => id),
-  ).toEqual(['F001', 'F002', 'F003', 'F004', 'F005', 'F020', 'F021']);
+  ).toEqual(['F001', 'F002', 'F003', 'F004', 'F005', 'F020', 'F021', 'F007']);
 });
 
 it('keeps application release metadata synchronized', async () => {
