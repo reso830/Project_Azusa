@@ -50,7 +50,7 @@ import {
   getWorkflow,
   insertWorkItem,
   itemToday,
-  lockWorkItem,
+  lockEditableWorkItem,
   recordHistory,
   recordStateChange,
   selectedOrder,
@@ -144,8 +144,6 @@ async function checkLinks(
     if (explicitPi && piId !== sprint.piId)
       throw new ValidationError('PI must match the selected Sprint.');
     if (previous?.sprintId !== sprint.id) requireActive(sprint, 'Sprint');
-    if (!links.ownerId)
-      throw new ValidationError('Sprint-assigned items require an Owner.');
     piId = sprint.piId;
   }
   if (piId) {
@@ -393,7 +391,7 @@ export async function updateWorkItem(
     throw new ValidationError('Use Move to another team');
   const data = validate(UpdateWorkItemSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockWorkItem(tx, id);
+    const item = await lockEditableWorkItem(tx, id);
     const { stateId, userStory, bug, ...fields } = data;
     const links = {
       trainId: item.trainId,
@@ -440,8 +438,6 @@ export async function updateWorkItem(
           );
         if (target.slug === 'closed')
           throw new ValidationError('Use /close to close a work item.');
-        if (oldState.slug === 'closed')
-          throw new ValidationError('Use /reopen or /remove to leave Closed.');
         patch.stateId = stateId;
       } else {
         patch.stateId = resolveRecategorizedState(oldState, workflow.states).id;
@@ -498,7 +494,7 @@ export async function addChecklistItem(
   return workItemWrite(db, async (tx, actor) => {
     await requireChecklistKind(
       tx,
-      await lockWorkItem(tx, id),
+      await lockEditableWorkItem(tx, id),
       data.checklistKind,
     );
     const [last] = await tx
@@ -547,7 +543,7 @@ export async function updateChecklistItem(
 ) {
   const data = validate(UpdateChecklistItemSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockWorkItem(tx, id);
+    const item = await lockEditableWorkItem(tx, id);
     const scope = and(eq(checklist.id, itemId), eq(checklist.workItemId, id));
     const existing = requireRecord(
       await tx.select().from(checklist).where(scope),
@@ -613,7 +609,7 @@ export function deleteChecklistItem(
   itemId: string,
 ) {
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockWorkItem(tx, id);
+    const item = await lockEditableWorkItem(tx, id);
     const scope = and(eq(checklist.id, itemId), eq(checklist.workItemId, id));
     const existing = requireRecord(
       await tx.select().from(checklist).where(scope),
@@ -644,7 +640,7 @@ function reproWrite<T>(
   operation: (tx: OrganizationTransaction, actor: string) => Promise<T>,
 ) {
   return workItemWrite(db, async (tx, actor) => {
-    if ((await lockWorkItem(tx, id)).itemType !== 'bug')
+    if ((await lockEditableWorkItem(tx, id)).itemType !== 'bug')
       throw new ValidationError('Only Bugs have steps to reproduce.');
     const result = await operation(tx, actor);
     await updateLockedItem(tx, id, actor);
@@ -772,7 +768,7 @@ export async function addComment(
 ) {
   const { body } = validate(CreateCommentSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    await lockWorkItem(tx, id);
+    await lockEditableWorkItem(tx, id);
     const comment = requireRecord(
       await tx
         .insert(workItemComments)
@@ -797,7 +793,7 @@ export async function attachTag(
 ) {
   const data = validate(AttachTagSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    await lockWorkItem(tx, id);
+    await lockEditableWorkItem(tx, id);
     const tag =
       'tagId' in data
         ? requireRecord(
@@ -821,7 +817,7 @@ export async function attachTag(
 
 export function detachTag(db: PgliteDatabase, id: string, tagId: string) {
   return workItemWrite(db, async (tx, actor) => {
-    await lockWorkItem(tx, id);
+    await lockEditableWorkItem(tx, id);
     requireRecord(
       await tx
         .delete(workItemTags)

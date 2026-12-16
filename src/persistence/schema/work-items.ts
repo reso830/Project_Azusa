@@ -183,8 +183,8 @@ export const workItems = pgTable(
     )`,
     ),
     check(
-      'work_items_sprint_requires_pi_and_owner',
-      sql`${t.sprintId} is null or (${t.piId} is not null and ${t.ownerId} is not null)`,
+      'work_items_sprint_requires_pi',
+      sql`${t.sprintId} is null or ${t.piId} is not null`,
     ),
     check(
       'work_items_story_excludes_bug_fields',

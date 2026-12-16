@@ -51,6 +51,28 @@ const severityOptions = Object.entries(BUG_SEVERITIES).map(
 );
 const noSeverity = { id: '', name: 'Not set' };
 
+function CommitmentIcon({ stretch = false }: { stretch?: boolean }) {
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+      <path
+        d="M12 2.5 20.2 7.25v9.5L12 21.5l-8.2-4.75v-9.5Z"
+        fill={stretch ? '#F2C230' : '#3E9A5B'}
+      />
+      <path
+        d={
+          stretch
+            ? 'M7.2 13.4C8.6 10.6 10.4 10.6 12 12s3.4 1.4 4.8-1.4'
+            : 'm8 12.2 2.8 2.8 5.4-5.4'
+        }
+        fill="none"
+        stroke={stretch ? '#1A1B22' : '#FFFFFF'}
+        strokeWidth="2.4"
+        strokeLinejoin="miter"
+      />
+    </svg>
+  );
+}
+
 function StatusStrip({
   detail,
   patch,
@@ -70,15 +92,12 @@ function StatusStrip({
   draft: boolean;
 }) {
   const closed = detail.state?.slug === 'closed';
-  const reopenSlug = detail.itemType === 'bug' ? 'verification' : 'acceptance';
   const states = detail.workflow.states.map(({ id, name, color, slug }) => ({
     id,
     name,
     color,
     dot: true,
-    disabled:
-      (detail.isRemoved && slug === 'closed') ||
-      (closed && slug !== 'closed' && slug !== reopenSlug),
+    disabled: detail.isRemoved && slug === 'closed',
   }));
   function selectState(id: string) {
     if (!id || id === detail.state?.id) return;
@@ -88,10 +107,6 @@ function StatusStrip({
     }
     if (detail.isRemoved) {
       void transition('restore', id);
-      return;
-    }
-    if (closed) {
-      void transition('reopen');
       return;
     }
     if (
@@ -154,12 +169,7 @@ function StatusStrip({
         value={detail.ownerId ?? ''}
         disabled={busy}
         options={[
-          {
-            id: '',
-            name: 'Unassigned',
-            disabled: Boolean(detail.sprintId),
-            sublabel: detail.sprintId ? 'Clear the Sprint first.' : undefined,
-          },
+          { id: '', name: 'Unassigned' },
           ...available(detail.pickerOptions.members, detail.ownerId).map(
             (member) => ({
               ...member,
@@ -211,8 +221,8 @@ function StatusStrip({
           ...(detail.commitmentType === 'unplanned'
             ? [{ id: 'unplanned', name: 'Unplanned', disabled: true }]
             : []),
-          { id: 'committed', name: 'Committed', color: '#2E7D46', dot: true },
-          { id: 'stretch', name: 'Stretch', color: '#E39A1B', dot: true },
+          { id: 'committed', name: 'Committed', icon: <CommitmentIcon /> },
+          { id: 'stretch', name: 'Stretch', icon: <CommitmentIcon stretch /> },
         ]}
         onChange={(id) => {
           if (id === 'committed' || id === 'stretch')
@@ -393,15 +403,24 @@ export function WorkItemDetailView({
 }) {
   const [tab, selectTab] = useState<'details' | 'history'>('details');
   const [titleEditing, editTitle] = useState(false);
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setFeedback] = useState<{
+    message: string;
+    error?: boolean;
+  }>();
   const closed = detail.state?.slug === 'closed';
+  const fieldsDisabled = busy || closed;
   const path = `/work-items/${detail.id}`;
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(undefined), 4000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(new URL(path, location.origin).href);
-      setFeedback('Link copied.');
+      setFeedback({ message: 'Link copied.' });
     } catch {
-      setFeedback('Could not copy the link.');
+      setFeedback({ message: 'Could not copy the link.', error: true });
     }
   }
   const body = (
@@ -410,13 +429,13 @@ export function WorkItemDetailView({
         detail={detail}
         patch={patch}
         write={write}
-        busy={busy}
+        busy={fieldsDisabled}
         draft={Boolean(draft)}
       />
       <WorkItemPlanning
         detail={detail}
         patch={patch}
-        busy={busy}
+        busy={fieldsDisabled}
         draft={draft}
       />
     </div>
@@ -453,6 +472,8 @@ export function WorkItemDetailView({
                 readOnly={busy}
                 onChange={(event) => void patch({ title: event.target.value })}
               />
+            ) : closed ? (
+              <h1>{detail.title}</h1>
             ) : titleEditing ? (
               <InlineEntry
                 label="Title"
@@ -470,7 +491,8 @@ export function WorkItemDetailView({
                   disabled={busy}
                   onClick={() => editTitle(true)}
                 >
-                  {detail.title || 'Untitled work item'}
+                  {detail.title || 'Untitled work item'}{' '}
+                  <KumikoIcon name="edit" size={15} />
                 </button>
               </h1>
             )}
@@ -521,12 +543,17 @@ export function WorkItemDetailView({
                     const reason =
                       action === 'delete' && !detail.canDelete
                         ? detail.deleteBlockedReason
-                        : detail.isRemoved &&
-                            (action === 'remove' || action === 'change-type')
-                          ? 'Restore the work item first.'
-                          : !onAction
-                            ? 'Available in the next work item phase.'
-                            : null;
+                        : closed &&
+                            (action === 'move' ||
+                              action === 'change-type' ||
+                              action === 'remove')
+                          ? 'Reopen the work item first.'
+                          : detail.isRemoved &&
+                              (action === 'remove' || action === 'change-type')
+                            ? 'Restore the work item first.'
+                            : !onAction
+                              ? 'Available in the next work item phase.'
+                              : null;
                     return (
                       <button
                         type="button"
@@ -565,21 +592,11 @@ export function WorkItemDetailView({
           detail={detail}
           patch={patch}
           transition={transition}
-          busy={busy}
+          busy={fieldsDisabled}
           onAction={onAction}
           draft={Boolean(draft)}
         />
-        <TagStrip detail={detail} write={write} busy={busy} />
-        {detail.relatedSourceItem && (
-          <Link
-            className={styles.accent}
-            href={`/work-items/${detail.relatedSourceItem.id}`}
-            onClick={close}
-          >
-            Related work item · {detail.relatedSourceItem.workItemKey} ·{' '}
-            {detail.relatedSourceItem.title}
-          </Link>
-        )}
+        <TagStrip detail={detail} write={write} busy={fieldsDisabled} />
         {detail.isRemoved && (
           <div className={styles.removed}>
             <GlossaryTerm termId="removed">Removed</GlossaryTerm>
@@ -592,12 +609,13 @@ export function WorkItemDetailView({
             {error}
           </div>
         )}
-        {feedback && (
-          <div role="status" className={styles.copyFeedback}>
-            {feedback}
-          </div>
-        )}
       </header>
+      {feedback && (
+        <div role="status" className={styles.workItemToast}>
+          <KumikoIcon name={feedback.error ? 'warning' : 'check'} size={16} />
+          {feedback.message}
+        </div>
+      )}
       {draft ? (
         body
       ) : (
@@ -611,6 +629,16 @@ export function WorkItemDetailView({
             body
           ) : (
             <div className={styles.history}>
+              {detail.relatedSourceItem && (
+                <Link
+                  className={styles.accent}
+                  href={`/work-items/${detail.relatedSourceItem.id}`}
+                  onClick={close}
+                >
+                  Related work item · {detail.relatedSourceItem.workItemKey} ·{' '}
+                  {detail.relatedSourceItem.title}
+                </Link>
+              )}
               <HistoryTimeline history={detail.history} />
             </div>
           )}

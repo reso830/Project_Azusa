@@ -102,7 +102,7 @@ Stories and Bugs share the following applicable metadata:
 | Sprint | Optional planned Sprint |
 | Size | Current Story Point estimate |
 | State | Current work-item state |
-| Owner | Optional until the item is assigned to a Sprint |
+| Owner | Optional, including when scheduled into a Sprint |
 | Commitment | Planned commitment designation where applicable |
 | Stretch reason | Reason associated with Stretch work |
 | Description | Supporting context |
@@ -288,7 +288,7 @@ Supported Root Cause Types:
 
 An unset Root Cause Type displays **Not identified yet**.
 
-Root Cause remains editable independently of the Bug's lifecycle state.
+Root Cause is editable while the Bug is open. Reopen a Closed Bug to change it.
 
 **Checklists**
 

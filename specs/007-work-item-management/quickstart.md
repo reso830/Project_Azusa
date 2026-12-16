@@ -53,7 +53,7 @@ Verify migration `0009_work_item_management.sql` applies cleanly and seeds the 1
 7. **Discussion**:
    - Post a comment on `WI-1`; reload and confirm chronological display with local operator name and timestamp.
 8. **Bug Root Cause**:
-   - On `WI-3`, verify unset Root Cause Type displays `"Not identified yet"`, set Type = `Code` and Cause description, close the Bug, and confirm Root Cause remains editable.
+   - On `WI-3`, verify unset Root Cause Type displays `"Not identified yet"`, set Type = `Code` and Cause description, close the Bug, confirm Root Cause is read-only, then reopen and verify it is editable.
 9. **Full ↔ Light recategorization & `Story ↔ Bug` Change type**:
    - Switch `WI-1` Category to `Enablers` (Light Story) and back to `Feature development` — verify User Story and DoR are preserved.
    - Open `⋯ → Change type` on `WI-1` to convert to Bug — inspect Kept / Dropped preview and state mapping, confirm, verify `WI-1` key/comments/Tags survive, Bug templates apply, and History shows the read-only dropped-content snapshot.

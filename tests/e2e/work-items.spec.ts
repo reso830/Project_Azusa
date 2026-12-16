@@ -180,6 +180,24 @@ test('creates Full Story from Projects and standalone Light Story and Bug from l
   await expect(
     opened.getByRole('button', { name: 'Story', exact: true }),
   ).toBeVisible();
+  await expect(
+    opened.getByRole('button', { name: 'Acceptance criteria', exact: true }),
+  ).toBeVisible();
+  await chooseOption(opened, 'Sprint', /Sprint prefill/);
+  await expect(
+    opened.getByRole('button', { name: 'Sprint: Sprint prefill' }),
+  ).toHaveCount(2);
+  await expect(
+    opened.getByRole('button', { name: 'PI: PI 2027.1' }),
+  ).toBeVisible();
+  await expect(
+    opened.getByRole('button', { name: 'Owner: Unassigned' }),
+  ).toBeVisible();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await opened.getByRole('button', { name: 'Copy link' }).click();
+  await expect(
+    opened.getByRole('status').filter({ hasText: 'Link copied.' }),
+  ).toBeVisible();
 });
 
 test('copies Team templates, cycles checklist statuses and manages universal Tags', async ({
@@ -366,6 +384,10 @@ test('moves Teams with comments, converts layout with History and duplicates wit
   ).toBeVisible();
   await expect(
     page.getByRole('link', { name: /^Related work item/ }),
+  ).toHaveCount(0);
+  await page.getByRole('tab', { name: 'History', exact: true }).click();
+  await expect(
+    page.getByRole('link', { name: /^Related work item/ }),
   ).toHaveAttribute('href', itemRoute(fixture.story));
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(fixture.story.id + '$'));
@@ -401,6 +423,13 @@ test('handles Bug root cause, Close advisory, Reopen, Remove and Restore', async
   await advisory.getByRole('button', { name: 'Close anyway' }).click();
   await expect(
     page.getByRole('button', { name: 'State: Closed' }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Edit root cause', exact: true }),
+  ).toBeDisabled();
+  await page.getByRole('button', { name: 'Reopen', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'State: Verification' }),
   ).toBeVisible();
   await chooseOption(page, 'Type', 'Code');
   await page
@@ -412,10 +441,6 @@ test('handles Bug root cause, Close advisory, Reopen, Remove and Restore', async
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(
     page.getByText('The refresh event fired twice.', { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Reopen', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'State: Verification' }),
   ).toBeVisible();
   await workItemAction(page, 'Remove…');
   const remove = page.getByRole('dialog', { name: 'Remove work item?' });

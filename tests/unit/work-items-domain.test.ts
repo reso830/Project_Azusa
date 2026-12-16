@@ -274,7 +274,7 @@ describe('strict work-item requests', () => {
     expect(
       CreateWorkItemSchema.safeParse({ ...createInput, sprintId: teamId })
         .success,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       CreateWorkItemSchema.safeParse({
         ...createInput,

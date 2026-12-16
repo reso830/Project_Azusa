@@ -149,7 +149,7 @@ Seeded in `0009` with `('global', 0)`. Incremented atomically inside the creatio
 
 **Key SQL CHECKs & Indexes**:
 - `work_items_removed_state_valid`: `(is_removed = false AND state_id IS NOT NULL AND removed_reason IS NULL AND removed_note IS NULL) OR (is_removed = true AND state_id IS NULL AND removed_reason IS NOT NULL AND length(trim(removed_reason)) > 0)`
-- `work_items_sprint_requires_pi_and_owner`: `sprint_id IS NULL OR (pi_id IS NOT NULL AND owner_id IS NOT NULL)`
+- `work_items_sprint_requires_pi`: `sprint_id IS NULL OR pi_id IS NOT NULL` (migration `0010`). Owner is optional.
 - `work_items_story_excludes_bug_fields`: `item_type = 'bug' OR (bug_severity IS NULL AND bug_environment IS NULL AND bug_version IS NULL AND bug_device_os IS NULL AND bug_expected_result IS NULL AND bug_actual_result IS NULL AND bug_root_cause_type IS NULL AND bug_root_cause IS NULL)`
 - `work_items_bug_excludes_story_fields`: `item_type = 'story' OR (user_story_as_a IS NULL AND user_story_i_want IS NULL AND user_story_so_that IS NULL)`
 - Indexes: `(train_id, team_id)`, `(project_id)`, `(feature_id)`, `(sprint_id)`, `(state_id)`, `(is_removed, updated_at)`.

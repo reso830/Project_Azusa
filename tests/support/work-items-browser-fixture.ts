@@ -109,6 +109,12 @@ export async function seedWorkItems(request: APIRequestContext, suite: string) {
     startDate: '2027-02-01',
     endDate: '2027-02-26',
   });
+  const sprint = await post(`organization/pis/${pi.id}/iterations`, {
+    name: 'Sprint prefill',
+    kind: 'development',
+    startDate: '2027-02-01',
+    endDate: '2027-02-12',
+  });
   const feature = await post<{
     feature: { id: string; featureKey: string; name: string };
   }>('registry/features', {
@@ -196,6 +202,11 @@ export async function seedWorkItems(request: APIRequestContext, suite: string) {
     await workItemRequest(request, `registry/features/${feature.id}`, 'DELETE');
     for (const row of [project, targetProject])
       await workItemRequest(request, `registry/projects/${row.id}`, 'DELETE');
+    await workItemRequest(
+      request,
+      `organization/iterations/${sprint.id}`,
+      'DELETE',
+    );
     await workItemRequest(
       request,
       `organization/pis/${pi.id}?confirm=true`,

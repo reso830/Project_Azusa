@@ -87,21 +87,16 @@ const editFields = {
   blockedReason: optionalText,
 };
 
-export const CreateWorkItemSchema = z
-  .strictObject({
-    ...editFields,
-    teamId: uuid,
-    userStory: userStory.optional(),
-    bug: bugFields
-      .extend({ reproSteps: z.array(nonblank).optional() })
-      .optional(),
-    acceptanceCriteria: z.array(nonblank).optional(),
-    tagNames: z.array(tagName).optional(),
-  })
-  .refine(({ sprintId, ownerId }) => !sprintId || !!ownerId, {
-    path: ['ownerId'],
-    message: 'Sprint-assigned items require an Owner.',
-  });
+export const CreateWorkItemSchema = z.strictObject({
+  ...editFields,
+  teamId: uuid,
+  userStory: userStory.optional(),
+  bug: bugFields
+    .extend({ reproSteps: z.array(nonblank).optional() })
+    .optional(),
+  acceptanceCriteria: z.array(nonblank).optional(),
+  tagNames: z.array(tagName).optional(),
+});
 
 function hasChanges(input: Record<string, unknown>): boolean {
   return Object.values(input).some((value) => value !== undefined);

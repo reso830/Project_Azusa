@@ -113,6 +113,22 @@ export async function lockWorkItem(tx: OrganizationTransaction, id: string) {
   );
 }
 
+export async function lockEditableWorkItem(
+  tx: OrganizationTransaction,
+  id: string,
+) {
+  const item = await lockWorkItem(tx, id);
+  if (item.stateId) {
+    const [state] = await tx
+      .select({ slug: workflowStates.slug })
+      .from(workflowStates)
+      .where(eq(workflowStates.id, item.stateId));
+    if (state?.slug === 'closed')
+      throw new ConflictError('Reopen the work item before editing it.');
+  }
+  return item;
+}
+
 export function touchFields(actor: string) {
   return {
     updatedBy: actor,

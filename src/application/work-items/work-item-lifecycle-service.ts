@@ -44,6 +44,7 @@ import {
   getCategory,
   getWorkflow,
   insertWorkItem,
+  lockEditableWorkItem,
   lockWorkItem,
   readChecklists,
   recordHistory,
@@ -172,7 +173,7 @@ export async function removeWorkItem(
 ) {
   const { reason, note } = validate(RemoveWorkItemSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockWorkItem(tx, id);
+    const item = await lockEditableWorkItem(tx, id);
     if (item.isRemoved)
       throw new ConflictError('The work item is already Removed.');
     if (!isRemovedReasonForType(item.itemType, reason))
@@ -297,7 +298,7 @@ export async function changeWorkItemType(
 ) {
   const data = validate(ChangeTypeSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockWorkItem(tx, id);
+    const item = await lockEditableWorkItem(tx, id);
     if (item.isRemoved)
       throw new ConflictError('Restore the work item before changing its type');
     const source = await getCategory(tx, item.categoryId);
@@ -387,7 +388,7 @@ export async function moveWorkItemTeam(
 ) {
   const data = validate(MoveTeamSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockWorkItem(tx, id);
+    const item = await lockEditableWorkItem(tx, id);
     if (item.mutationVersion !== data.expectedMutationVersion)
       throw new ConflictError(
         'Work item changed since preview; refresh Move dialog before confirming',

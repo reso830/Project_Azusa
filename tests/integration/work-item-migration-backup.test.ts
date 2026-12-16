@@ -37,7 +37,7 @@ import {
 
 const migrations = path.resolve('src/persistence/migrations');
 const baselineTag = '0008_project_feature_registry';
-const latestTag = '0009_work_item_management';
+const latestTag = '0010_allow_unassigned_sprint_work_items';
 const actor = 'local:f007-test';
 
 const workItemTables = [
@@ -265,7 +265,7 @@ it('upgrades a populated 0008 database and round-trips the complete F007 data th
     expect(upgraded.startupBackup.trigger).toBe('auto');
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       applied: true,
-      count: 10,
+      count: 11,
       latestTag,
     });
     expect(await readPublicRows(upgraded.client, Object.keys(before))).toEqual(
@@ -308,6 +308,9 @@ it('upgrades a populated 0008 database and round-trips the complete F007 data th
       ).rows,
     ).toEqual([{ scope: 'global', last_number: 0 }]);
     await seedWorkItemRecords(upgraded.client);
+    await upgraded.client.exec(
+      "UPDATE work_items SET owner_id = NULL WHERE id = 'story'",
+    );
     const saved = await readPublicRows(upgraded.client);
     expect(
       Object.keys(saved)
@@ -355,7 +358,6 @@ it('upgrades a populated 0008 database and round-trips the complete F007 data th
         "UPDATE work_items SET is_removed = true WHERE id = 'story'",
         "UPDATE work_items SET state_id = NULL WHERE id = 'story'",
         "UPDATE work_items SET is_removed = true, state_id = NULL, removed_reason = ' ' WHERE id = 'story'",
-        "UPDATE work_items SET owner_id = NULL WHERE id = 'story'",
         "UPDATE work_items SET pi_id = NULL WHERE id = 'story'",
         "UPDATE work_items SET bug_severity = 's1' WHERE id = 'story'",
         "UPDATE work_items SET user_story_as_a = 'Operator' WHERE id = 'bug'",

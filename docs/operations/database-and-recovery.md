@@ -23,6 +23,8 @@ F007 / 0.10.0. Run commands from the repository root. Defaults are active `.azus
 
 `0009_work_item_management.sql` adds Work Item Management to a cluster at `0008`. It preserves existing data, seeds the shared State library and both workflows per ART, and assigns workflows to existing development categories. Physical snapshots include Stories, Bugs, checklists and templates, Tags, discussion, transitions, Team changes, and the global Work Item Key counter. Restoring an older snapshot resumes key allocation from that snapshot's counter.
 
+`0010_allow_unassigned_sprint_work_items.sql` lets Stories and Bugs be scheduled before an Owner is assigned. The migration updates the scheduling constraint and preserves existing rows.
+
 After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.10.0`) in `.azusa-last-healthy.json`.
 
 For schema work, edit `src/persistence/schema/`, run `npx drizzle-kit generate --name <description>`, review the generated SQL plus journal/snapshot, and test fresh/upgrade paths before applying to valued data. Commit generation metadata with SQL; do not hand-edit migration timestamps or discard the baseline snapshot. The low-level runner does not arrange ownership or backups: use `db:migrate` for operational migration.

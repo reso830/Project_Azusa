@@ -127,7 +127,7 @@ Creates a Story or Bug (Step 2 of Board `5.1`), atomically issuing `WI-N` and co
   - `teamId` must be active in `project.trainId` (`400` on cross-ART, `409` if archived).
   - `featureId` (if set) must match `projectId` and `teamId` (`400` on mismatch).
   - `ownerId` (if set) must be an active Member with a current (`as of server-local today`, `start_date <= today AND (end_date IS NULL OR end_date >= today)`) assignment to `teamId` (`400` if not currently assigned to `teamId`, `409` if archived).
-  - `sprintId` (if set) derives `piId` and requires valid `ownerId` (`400` if `ownerId` omitted).
+  - `sprintId` (if set) derives `piId`. `ownerId` remains optional.
   - `commitmentType`: F007 accepts `'committed' | 'stretch'` (`'unplanned'` is reserved for F013 post-Start-Sprint items).
   - `sizeSp` ∈ `{0, 1, 2, 3, 5, 8, 13, 20}` or `null`.
   - `tagNames`: each normalized (trim, lowercase, whitespace/underscore → `-`, `1–48` chars matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`; punctuation rejected with `400`).
@@ -153,15 +153,15 @@ Returns the full `WorkItemDetail` read model shared by `/work-items/[id]` and `W
 ### `PATCH /api/work-items/[id]`
 In-place partial update of metadata, layout fields, or state within the current ART and work-item type (locks row `FOR UPDATE`, field-level last-write-wins with full merged-state validation).
 
-- Supports updating: `title`, `description`, `projectId` (same ART only), `featureId` (same Project & Team or `null`), `categoryId` (same ART & same `itemType` only — e.g. `Full ↔ Light` Story), `piId`, `sprintId` (derives `piId`, requires `ownerId`), `ownerId` (when changing `ownerId` to a new non-null Member, must be an active Member currently assigned to `item.teamId` as of server-local today; when `ownerId` is unchanged, an existing Owner who later transferred Teams via an F002 effective-dated move or was archived does not block unrelated edits), `sizeSp`, `stateId` (non-`Closed` states in assigned workflow on non-`Closed`, non-`Removed` items), `commitmentType` (`committed | stretch`), `stretchReason`, `targetDate`, `milestoneId`, `isBlocked`, `blockedReason`, `userStory` (`asA`, `iWant`, `soThat`), and `bug` (`severity`, `environment`, `version`, `deviceOs`, `expectedResult`, `actualResult`, `rootCauseType`, `rootCause`).
+- Supports updating: `title`, `description`, `projectId` (same ART only), `featureId` (same Project & Team or `null`), `categoryId` (same ART & same `itemType` only — e.g. `Full ↔ Light` Story), `piId`, `sprintId` (derives `piId`), `ownerId` (when changing `ownerId` to a new non-null Member, must be an active Member currently assigned to `item.teamId` as of server-local today; when `ownerId` is unchanged, an existing Owner who later transferred Teams via an F002 effective-dated move or was archived does not block unrelated edits), `sizeSp`, `stateId` (non-`Closed` states in assigned workflow on non-`Closed`, non-`Removed` items), `commitmentType` (`committed | stretch`), `stretchReason`, `targetDate`, `milestoneId`, `isBlocked`, `blockedReason`, `userStory` (`asA`, `iWant`, `soThat`), and `bug` (`severity`, `environment`, `version`, `deviceOs`, `expectedResult`, `actualResult`, `rootCauseType`, `rootCause`).
 - **Dependent-field validation rules (atomic on merged state)**:
   - Changing `projectId` while `featureId` points at the old Project: reject with `400 VALIDATION_ERROR` unless `featureId` is also set to `null` or a valid Feature in the new Project & Team in the same `PATCH`.
   - Changing `piId` while `sprintId` belongs to a different PI: reject with `400 VALIDATION_ERROR` unless `sprintId` is also cleared (`null`) or updated to a Sprint in the new PI in the same `PATCH`.
   - Clearing `sprintId` (`sprintId: null`): preserves existing `piId` unless `piId: null` is also passed.
-  - Clearing `ownerId` (`ownerId: null`) while `sprintId` remains set: reject with `400 VALIDATION_ERROR`.
+  - Clearing `ownerId` (`ownerId: null`) preserves any existing Sprint and PI.
 - **Unified lifecycle transition policy**:
   - `stateId` targeting `Closed`: reject with `400 VALIDATION_ERROR` (`"Use /close to close a work item"`).
-  - Changing `stateId` when currently `Closed`: reject with `400 VALIDATION_ERROR` (`"Use /reopen or /remove to leave Closed"`).
+  - Editing a Closed item returns `409 CONFLICT` with `"Reopen the work item before editing it."` This also applies to checklist, repro-step, discussion, Tag association, type conversion, Team move, and Remove writes.
   - Changing `stateId` on a `Removed` item: reject with `409 CONFLICT` (`"Work item is Removed; use /restore"`).
 - Rejects `categoryId` that would change `Story ↔ Bug` (`400 VALIDATION_ERROR`: `"Use Change type to convert between Story and Bug"`) and rejects `teamId` changes (`400`: `"Use Move to another team"`).
 - On `Full ↔ Light` Story recategorization: preserves hidden `userStory` and `dor` rows; if a Light-born Story with zero `dor` rows switches to Full Story, copies the Team's Full Story `dor` template rows (`not_done`) and logs it in History.

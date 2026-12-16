@@ -125,7 +125,7 @@ Only the latest estimate revision can be edited. An edit preserves `revision_num
 
 | Table or field | Stored data and constraints |
 | --- | --- |
-| `work_items` | Shared ID/audit columns and unique `WI-N` key. Required ART, Team, Project, Category, title, and type. Optional Feature, Owner, PI, Sprint, Milestone, and target date. Sprint requires PI and Owner. Sizing takes 0, 1, 2, 3, 5, 8, 13, 20, or null. Commitment designation is committed, stretch, or unplanned. |
+| `work_items` | Shared ID/audit columns and unique `WI-N` key. Required ART, Team, Project, Category, title, and type. Optional Feature, Owner, PI, Sprint, Milestone, and target date. Sprint requires PI. Owner is optional. Sizing takes 0, 1, 2, 3, 5, 8, 13, 20, or null. Commitment designation is committed, stretch, or unplanned. |
 | `work_items` content and lifecycle | Story statement and Bug report fields are mutually exclusive by type. Both types share description and blocking fields. Active items require a State and have empty removal fields. Removed items require a nonblank reason and a null State. A nonnegative mutation version protects confirmation previews. Duplicate provenance is a boolean. The optional related source link uses `ON DELETE SET NULL`. |
 | `work_item_key_sequences` | Singleton `global` scope with a nonnegative counter. Creation increments it atomically. Migration initializes it to zero. |
 | `workflow_states` | Shared unique slug, name, colour, waiting/active/done type, and system-seed flag. |
@@ -153,6 +153,7 @@ Migration `0009` seeds the ten shared States and both workflows for existing ART
 - `src/persistence/migrations/0007_preferences.sql`: Adds Member preferences. Existing clusters start unlinked.
 - `src/persistence/migrations/0008_project_feature_registry.sql`: Adds the four F006 registry tables and their constraints.
 - `src/persistence/migrations/0009_work_item_management.sql` and `meta/0009_snapshot.json`: Adds the fourteen F007 tables, seeds canonical workflow data and the global counter, and backfills development-category workflow references.
+- `src/persistence/migrations/0010_allow_unassigned_sprint_work_items.sql` and `meta/0010_snapshot.json`: Keeps the Sprint-to-PI constraint and allows a scheduled work item without an Owner.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.

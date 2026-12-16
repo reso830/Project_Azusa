@@ -108,7 +108,7 @@ it('serves strict lookup, lifecycle and editing routes with server-resolved acto
     'VALIDATION_ERROR',
   );
   const created = (await expectJson(
-    work.POST(request('POST', f.storyInput)),
+    work.POST(request('POST', { ...f.storyInput, sprintId: f.sprint })),
     201,
   )) as WorkItemDetail;
   const context = ctx({ id: created.id });
@@ -118,6 +118,9 @@ it('serves strict lookup, lifecycle and editing routes with server-resolved acto
     createdByDisplayName: 'Local Scrum Master',
     updatedByDisplayName: 'Local Scrum Master',
     layout: 'full_story',
+    sprintId: f.sprint,
+    piId: f.pi,
+    ownerId: null,
     pickerOptions: {
       features: expect.arrayContaining([
         expect.objectContaining({ id: f.feature, colorToken: 'sky' }),
@@ -224,6 +227,29 @@ it('serves strict lookup, lifecycle and editing routes with server-resolved acto
   );
   await expectJson(close.POST(request('POST', { force: true }), context), 200);
   await error(close.POST(request('POST'), context), 409, 'CONFLICT');
+  await error(
+    remove.POST(request('POST', { reason: 'Not needed anymore' }), context),
+    409,
+    'CONFLICT',
+  );
+  await error(
+    item.PATCH(request('PATCH', { title: 'Too late' }), context),
+    409,
+    'CONFLICT',
+  );
+  await error(
+    comments.POST(request('POST', { body: 'Closed discussion' }), context),
+    409,
+    'CONFLICT',
+  );
+  await error(
+    check.PATCH(
+      request('PATCH', { status: 'done' }),
+      ctx({ id: created.id, itemId: entry.id }),
+    ),
+    409,
+    'CONFLICT',
+  );
   await expectJson(reopen.POST(request('POST'), context), 200);
   await expectJson(
     remove.POST(request('POST', { reason: 'Not needed anymore' }), context),

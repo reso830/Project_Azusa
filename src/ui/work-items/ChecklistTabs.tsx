@@ -22,6 +22,11 @@ const labels = {
   dor: 'Definition of Ready',
   dod: 'Definition of Done',
 };
+const checklistTerms = {
+  ac: 'acceptance-criteria',
+  dor: 'definition-of-ready',
+  dod: 'definition-of-done',
+} as const;
 const statuses: Record<ChecklistStatus, string> = {
   not_done: 'Not done',
   done: 'Done',
@@ -60,17 +65,11 @@ export function ChecklistTabs({
           select(id);
         }}
       >
-        {kind !== 'ac' && (
-          <div className={styles.definition}>
-            <GlossaryTerm
-              termId={
-                kind === 'dor' ? 'definition-of-ready' : 'definition-of-done'
-              }
-            >
-              {labels[kind]}
-            </GlossaryTerm>
-          </div>
-        )}
+        <div className={styles.definition}>
+          <GlossaryTerm termId={checklistTerms[kind]}>
+            {labels[kind]}
+          </GlossaryTerm>
+        </div>
         {rows.length ? (
           <ul className={styles.rows} role="list">
             {rows.map(({ id, label, status, source }) => (

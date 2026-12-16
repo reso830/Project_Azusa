@@ -4,11 +4,7 @@ import { getFeaturePastel } from '@/domain/registry/feature-palette';
 import type { WorkItemDetail } from '@/domain/work-items/read-models';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { KumikoIcon } from '../icons/KumikoIcon';
-import {
-  WorkItemSelect,
-  WorkItemDatePicker,
-  type PickerOption,
-} from '../registry/WorkItemPickers';
+import { WorkItemSelect, type PickerOption } from '../registry/WorkItemPickers';
 import { EditableText } from './WorkItemContent';
 import { AuditTime } from './WorkItemFields';
 import type { WorkItemPatch } from './WorkItemDetailView';
@@ -54,8 +50,6 @@ export function SprintPicker({
         detail.pickerOptions.pis.find(({ id }) => id === sprint.piId)?.name ??
         'Other PI',
       sublabel: `${dateLabel(sprint.startDate)} – ${dateLabel(sprint.endDate)}`,
-      disabled:
-        sprint.disabled || (!detail.ownerId && sprint.id !== detail.sprintId),
     }),
   );
   return (
@@ -64,14 +58,7 @@ export function SprintPicker({
       variant={variant}
       value={detail.sprintId ?? ''}
       disabled={busy}
-      options={[
-        {
-          id: '',
-          name: 'No sprint',
-          sublabel: detail.ownerId ? undefined : 'Assign an Owner to schedule',
-        },
-        ...options,
-      ]}
+      options={[{ id: '', name: 'No sprint' }, ...options]}
       onChange={(id) => void patch({ sprintId: id || null })}
     />
   );
@@ -116,17 +103,23 @@ export function WorkItemPlanning({
       <section>
         <h2>Planning</h2>
         <div className={styles.planningFields}>
-          <WorkItemSelect
-            label="Project"
-            variant="field"
-            value={detail.projectId}
-            options={options.projects}
-            disabled={busy}
-            onChange={(projectId) => {
-              if (projectId !== detail.projectId)
-                void patch({ projectId, featureId: null });
-            }}
-          />
+          <div className={draft ? undefined : styles.projectField}>
+            <WorkItemSelect
+              label="Project"
+              variant="field"
+              value={detail.projectId}
+              options={
+                draft
+                  ? options.projects
+                  : options.projects.map(({ id, name }) => ({ id, name }))
+              }
+              disabled={busy}
+              onChange={(projectId) => {
+                if (projectId !== detail.projectId)
+                  void patch({ projectId, featureId: null });
+              }}
+            />
+          </div>
           {draft ? (
             <WorkItemSelect
               label="Team"
@@ -183,12 +176,17 @@ export function WorkItemPlanning({
             busy={busy}
             variant="field"
           />
-          <WorkItemDatePicker
-            variant="field"
-            value={detail.targetDate}
-            disabled={busy}
-            onChange={(targetDate) => void patch({ targetDate })}
-          />
+          <label className={styles.readField}>
+            <span>Target date</span>
+            <input
+              type="date"
+              value={detail.targetDate ?? ''}
+              disabled={busy}
+              onChange={(event) =>
+                void patch({ targetDate: event.currentTarget.value || null })
+              }
+            />
+          </label>
           <WorkItemSelect
             label="Milestone"
             variant="field"

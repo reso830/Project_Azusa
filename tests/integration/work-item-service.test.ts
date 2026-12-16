@@ -179,7 +179,6 @@ it('enforces merged Project, Feature, owner and PI/Sprint links with an effectiv
     { categoryId: f.externalFull },
     { teamId: f.nextTeam, featureId: f.feature },
     { teamId: f.nextTeam, ownerId: f.owner },
-    { sprintId: f.sprint },
     { teamId: f.nextTeam, milestoneId: f.milestone },
     { sizeSp: 4 },
   ])
@@ -193,7 +192,6 @@ it('enforces merged Project, Feature, owner and PI/Sprint links with an effectiv
   for (const input of [
     { projectId: f.nextProject },
     { piId: f.nextPi },
-    { ownerId: null },
     { teamId: f.nextTeam },
     { categoryId: f.bug },
   ])
@@ -223,6 +221,11 @@ it('enforces merged Project, Feature, owner and PI/Sprint links with an effectiv
       { today: '2027-01-22' },
     ),
   ).rejects.toEqual(rejected(400));
+  expect(await patch(story.id, { ownerId: null })).toMatchObject({
+    ownerId: null,
+    piId: f.pi,
+    sprintId: f.sprint,
+  });
   expect(await patch(story.id, { sprintId: null })).toMatchObject({
     piId: f.pi,
     sprintId: null,
@@ -301,7 +304,7 @@ it('copies and reorders templates without changing existing checklists and prese
   await expect(template('light_story', 'dor')).rejects.toEqual(rejected(400));
 });
 
-it('enforces Close, Reopen and Removed action boundaries and permits Root Cause edits in any lifecycle state', async () => {
+it('enforces Close, Reopen and Removed action boundaries and locks edits while Closed', async () => {
   const story = await create({ acceptanceCriteria: ['Incomplete'] });
   const workflow = story.workflow.states;
   const state = (slug: string) =>
@@ -319,7 +322,7 @@ it('enforces Close, Reopen and Removed action boundaries and permits Root Cause 
   });
   await expect(closeWorkItem(f.db, story.id)).rejects.toEqual(rejected(409));
   await expect(patch(story.id, { stateId: state('active') })).rejects.toEqual(
-    rejected(400),
+    rejected(409),
   );
   expect((await reopenWorkItem(f.db, story.id)).state?.slug).toBe('acceptance');
   await expect(
@@ -357,11 +360,14 @@ it('enforces Close, Reopen and Removed action boundaries and permits Root Cause 
   ).toBe(5);
   const bug = await create({ categoryId: f.bug });
   await closeWorkItem(f.db, bug.id);
+  await expect(
+    patch(bug.id, { bug: { rootCauseType: 'code' } }),
+  ).rejects.toEqual(rejected(409));
+  expect((await reopenWorkItem(f.db, bug.id)).state?.slug).toBe('verification');
   expect(
     (await patch(bug.id, { bug: { rootCauseType: 'code' } })).bug
       ?.rootCauseType,
   ).toBe('code');
-  expect((await reopenWorkItem(f.db, bug.id)).state?.slug).toBe('verification');
   await removeWorkItem(f.db, bug.id, { reason: 'Not reproducible' });
   expect(
     (await patch(bug.id, { bug: { rootCause: 'Only one browser' } })).bug

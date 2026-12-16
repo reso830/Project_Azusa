@@ -18,6 +18,7 @@ export type PickerOption = {
   name: string;
   recordStatus?: string;
   color?: string;
+  icon?: ReactNode;
   dot?: boolean;
   initials?: string;
   sublabel?: string;
@@ -34,12 +35,15 @@ function OptionLabel({
 }) {
   return (
     <>
+      {option.icon}
       {option.color && (
         <i
           className={
             option.initials
               ? detail.avatar
-              : `${styles.pickerSwatch} ${option.dot ? detail.dot : ''}`
+              : option.dot
+                ? detail.dot
+                : styles.pickerSwatch
           }
           style={{ backgroundColor: option.color }}
           aria-hidden="true"

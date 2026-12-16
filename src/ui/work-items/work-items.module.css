@@ -91,10 +91,14 @@
   font: inherit;
   color: inherit;
   overflow-wrap: anywhere;
-  cursor: text;
+  cursor: pointer;
 }
-.card h1 button:hover {
-  text-decoration: underline dotted;
+.card h1 button svg {
+  vertical-align: 0.05em;
+  visibility: hidden;
+}
+.card h1 button:is(:hover, :focus-visible) svg {
+  visibility: visible;
 }
 .actions {
   display: flex;
@@ -306,19 +310,26 @@
   color: #67635c;
 }
 .dot {
-  border-radius: 50% !important;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
 }
 .avatar {
   display: inline-grid;
   place-items: center;
   flex: none;
-  min-width: 27px;
+  width: 27px;
   height: 27px;
+  border: 0;
   border-radius: 50%;
-  padding: 0 3px;
+  box-shadow: none;
   background: #1a1b22;
   color: white;
-  text-shadow: 0 1px 3px #1a1b22;
+  text-shadow: none;
   font-size: 10px;
   font-weight: 700;
   font-style: normal;
@@ -451,6 +462,34 @@
 .planningFields > :last-child {
   border-bottom: 0;
 }
+.planningFields .picker[data-variant='field'] > button,
+.planningFields input[type='date'] {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  border: 1px solid #e6e2dc;
+  border-radius: 7px;
+  background: #fff;
+  color: #1a1b22;
+  font-size: 13px;
+}
+.planningFields input[type='date'] {
+  justify-self: start;
+  max-width: 100%;
+}
+.planningFields .projectField .picker[data-variant='field'] > button {
+  padding-left: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.projectField button > svg:last-child {
+  visibility: hidden;
+}
+.projectField
+  button:is(:hover, :focus-visible, [aria-expanded='true'])
+  > svg:last-child {
+  visibility: visible;
+}
 .planning section > .textSection {
   margin-top: 12px;
 }
@@ -497,9 +536,6 @@
 .definition {
   color: #67635c;
   font-size: 12px;
-}
-.copyFeedback {
-  color: #256b3b;
 }
 .story {
   line-height: 1.9;
@@ -568,7 +604,7 @@
   overflow-wrap: anywhere;
 }
 .definition {
-  text-align: right;
+  margin: 4px 0;
 }
 .checkRow small {
   margin-left: auto;
@@ -727,6 +763,10 @@
 }
 .history {
   padding-top: 16px;
+}
+.history > a {
+  display: inline-block;
+  margin-bottom: 12px;
 }
 .timeline > li {
   padding: 0 0 10px 14px;
