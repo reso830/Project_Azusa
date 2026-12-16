@@ -424,7 +424,7 @@ export function WorkItemDetailView({
     }
   }
   const body = (
-    <div className={styles.body}>
+    <div key={closed ? 'closed' : 'editable'} className={styles.body}>
       <WorkItemContent
         detail={detail}
         patch={patch}
@@ -504,7 +504,10 @@ export function WorkItemDetailView({
                   type="button"
                   className={styles.primary}
                   disabled={busy}
-                  onClick={() => void transition(closed ? 'reopen' : 'close')}
+                  onClick={() => {
+                    if (closed) editTitle(false);
+                    void transition(closed ? 'reopen' : 'close');
+                  }}
                 >
                   <KumikoIcon
                     name={closed ? 'refresh' : 'close-item'}
@@ -596,7 +599,12 @@ export function WorkItemDetailView({
           onAction={onAction}
           draft={Boolean(draft)}
         />
-        <TagStrip detail={detail} write={write} busy={fieldsDisabled} />
+        <TagStrip
+          key={closed ? 'closed' : 'editable'}
+          detail={detail}
+          write={write}
+          busy={fieldsDisabled}
+        />
         {detail.isRemoved && (
           <div className={styles.removed}>
             <GlossaryTerm termId="removed">Removed</GlossaryTerm>

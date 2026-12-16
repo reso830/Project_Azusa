@@ -581,10 +581,16 @@ it('deduplicates Tags, copies Bug report content, and protects or permits Undo b
   expect((await undoDuplicateWorkItem(f.db, copy.id)).undone).toBe(true);
   expect(await listTags(f.db)).toEqual([{ ...target, itemCount: 0 }]);
 
-  const story = await create();
+  const story = await create({ acceptanceCriteria: ['Checkout succeeds'] });
+  const criterion = story.checklists.ac!.items[0]!;
+  await updateChecklistItem(f.db, story.id, criterion.id, { status: 'done' });
   const copy2 = await duplicateWorkItem(f.db, story.id, {
     title: 'Edited copy',
+    copyAc: true,
   });
+  expect(copy2.checklists.ac?.items).toMatchObject([
+    { label: criterion.label, status: 'not_done' },
+  ]);
   const attached = await attachTag(f.db, copy2.id, { tagId: target.id });
   expect(attached.attached).toBe(true);
   expect((await attachTag(f.db, copy2.id, { tagId: target.id })).attached).toBe(

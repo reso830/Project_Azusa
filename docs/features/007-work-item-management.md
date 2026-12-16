@@ -709,7 +709,7 @@ Provide Duplicate with a new title and selectable copy options.
 Applicable options:
 
 - Description and User Story statement.
-- Acceptance Criteria.
+- Acceptance Criteria, reset to Not done.
 - DoR / DoD, reset to Not done.
 - Tags.
 - Relationship to the original as a related item.

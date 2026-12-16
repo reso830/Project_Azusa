@@ -12,6 +12,12 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 - Migration `0009_work_item_management.sql` adds work-item storage and seeds the canonical states and ART-level workflows. Database backups capture work items, their history, and their key sequence.
 - `npm run db:seed` fills a new throwaway database with mock organization, planning, and work-item data.
 
+### Changed
+
+- Migration `0010_allow_unassigned_sprint_work_items.sql` lets Stories and Bugs be scheduled into a Sprint before an Owner is assigned.
+- Closed work items are read-only until reopened.
+- Duplicated checklist items start at Not done. Target date edits save on blur or Enter, and Escape cancels the edit.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added

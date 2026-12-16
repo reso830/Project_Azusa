@@ -410,6 +410,50 @@ test('moves Teams with comments, converts layout with History and duplicates wit
   );
 });
 
+test('commits a keyboard-edited Target date once and cancels incomplete edits', async ({
+  page,
+  request,
+}) => {
+  const item = fixture.lite;
+  const endpoint = `work-items/${item.id}`;
+  const original = '2026-12-17';
+  await workItemRequest(request, endpoint, 'PATCH', { targetDate: original });
+  await page.goto(itemRoute(item));
+
+  const field = page.getByLabel('Target date', { exact: true });
+  await expect(field).toHaveValue(original);
+  await field.press('ArrowUp');
+  await field.press('ArrowUp');
+  const edited = await field.inputValue();
+  expect(edited).not.toBe(original);
+  expect(edited).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(await workItemRequest(request, endpoint)).toMatchObject({
+    targetDate: original,
+  });
+  await field.press('Enter');
+  await expect
+    .poll(() => workItemRequest(request, endpoint))
+    .toMatchObject({
+      targetDate: edited,
+    });
+
+  await field.press('2');
+  await field.press('0');
+  await expect(field).not.toHaveValue(edited);
+  expect(await workItemRequest(request, endpoint)).toMatchObject({
+    targetDate: edited,
+  });
+  await field.press('Escape');
+  await expect(field).toHaveValue(edited);
+  await field.press('Backspace');
+  await expect(field).toHaveValue('');
+  await page.getByRole('button', { name: /^Milestone:/ }).focus();
+  await expect(field).toHaveValue(edited);
+  expect(await workItemRequest(request, endpoint)).toMatchObject({
+    targetDate: edited,
+  });
+});
+
 test('handles Bug root cause, Close advisory, Reopen, Remove and Restore', async ({
   page,
 }) => {
@@ -417,6 +461,12 @@ test('handles Bug root cause, Close advisory, Reopen, Remove and Restore', async
   await expect(
     page.getByRole('button', { name: 'Type: Not identified yet' }),
   ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Edit root cause', exact: true })
+    .click();
+  await page
+    .getByRole('textbox', { name: 'Cause', exact: true })
+    .fill('Unsaved edit');
   await page.getByRole('button', { name: 'Close bug', exact: true }).click();
   const advisory = page.getByRole('dialog', { name: 'Close bug?' });
   await expect(advisory.getByText('Regression tested')).toBeVisible();
@@ -424,6 +474,9 @@ test('handles Bug root cause, Close advisory, Reopen, Remove and Restore', async
   await expect(
     page.getByRole('button', { name: 'State: Closed' }),
   ).toBeDisabled();
+  await expect(
+    page.getByRole('textbox', { name: 'Cause', exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Edit root cause', exact: true }),
   ).toBeDisabled();

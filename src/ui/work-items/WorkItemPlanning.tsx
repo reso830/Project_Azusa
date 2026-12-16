@@ -179,12 +179,34 @@ export function WorkItemPlanning({
           <label className={styles.readField}>
             <span>Target date</span>
             <input
+              key={detail.targetDate ?? ''}
               type="date"
-              value={detail.targetDate ?? ''}
+              defaultValue={detail.targetDate ?? ''}
               disabled={busy}
-              onChange={(event) =>
-                void patch({ targetDate: event.currentTarget.value || null })
-              }
+              onBlur={async (event) => {
+                const field = event.currentTarget;
+                const saved = detail.targetDate ?? '';
+                if (field.validity.badInput) {
+                  field.value = saved;
+                  return;
+                }
+                const value = field.value;
+                if (busy || value === saved) return;
+                if (!(await patch({ targetDate: value || null }))) {
+                  if (field.value === value) field.value = saved;
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.currentTarget.value = detail.targetDate ?? '';
+                  event.currentTarget.blur();
+                } else if (event.key === 'Enter') {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                }
+              }}
             />
           </label>
           <WorkItemSelect

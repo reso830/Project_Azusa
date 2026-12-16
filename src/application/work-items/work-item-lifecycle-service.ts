@@ -566,18 +566,16 @@ export async function duplicateWorkItem(
     );
     if (checklist.length)
       await tx.insert(workItemChecklistItems).values(
-        checklist.map(
-          ({ checklistKind, label, source, status, sortOrder }) => ({
-            workItemId: copy.id,
-            checklistKind,
-            label,
-            source,
-            status: checklistKind === 'ac' ? status : 'not_done',
-            sortOrder,
-            createdBy: actor,
-            updatedBy: actor,
-          }),
-        ),
+        checklist.map(({ checklistKind, label, source, sortOrder }) => ({
+          workItemId: copy.id,
+          checklistKind,
+          label,
+          source,
+          status: 'not_done' as const,
+          sortOrder,
+          createdBy: actor,
+          updatedBy: actor,
+        })),
       );
     if (data.copyDescription && item.itemType === 'bug') {
       const rows = await tx

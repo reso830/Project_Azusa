@@ -234,7 +234,7 @@ Every endpoint in §3 acquires `SELECT ... FOR UPDATE` on the parent `work_items
 ### `POST /api/work-items/[id]/duplicate`
 - Body: `{ "title": string, "copyDescription"?: boolean, "copyAc"?: boolean, "copyChecklists"?: boolean, "copyTags"?: boolean, "linkRelated"?: boolean }`.
 - Rejects with `409 CONFLICT` if the source item's ART, Team, or Category is `archived` (new work items cannot be created under archived organizational/category records).
-- Retains the same `projectId`, `teamId`, `categoryId`, and `featureId`, creating an unscheduled copy (`piId = null, sprintId = null, ownerId = null`, initial workflow state, `createdByDuplicate = true`, `mutationVersion = 0`) with new UUID and `WI-N` key, resetting copied DoR/DoD items to `not_done`. For Bugs, `copyDescription: true` also copies Bug report fields (`environment`, `version`, `deviceOs`, `reproSteps`, `expectedResult`, `actualResult`, `severity`, `rootCauseType`, `rootCause`).
+- Retains the same `projectId`, `teamId`, `categoryId`, and `featureId`, creating an unscheduled copy (`piId = null, sprintId = null, ownerId = null`, initial workflow state, `createdByDuplicate = true`, `mutationVersion = 0`) with new UUID and `WI-N` key, resetting copied AC, DoR and DoD items to `not_done`. For Bugs, `copyDescription: true` also copies Bug report fields (`environment`, `version`, `deviceOs`, `reproSteps`, `expectedResult`, `actualResult`, `severity`, `rootCauseType`, `rootCause`).
 - Returns `201 Created` `WorkItemDetail`.
 
 ### `POST /api/work-items/[id]/undo-duplicate`
