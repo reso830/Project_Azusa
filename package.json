@@ -15,7 +15,8 @@
     "glossary:formulas": "tsx scripts/glossary/render-formulas.ts",
     "db:migrate": "tsx scripts/db/migrate.ts",
     "db:backup": "tsx scripts/db/backup.ts",
-    "db:restore": "tsx scripts/db/restore.ts"
+    "db:restore": "tsx scripts/db/restore.ts",
+    "db:seed": "tsx scripts/db/seed.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.17",

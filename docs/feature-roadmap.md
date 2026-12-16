@@ -102,6 +102,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 
 - [ ] **F010 — Dependencies & Delivery Flow**
   - Internal Story dependencies with explicit predecessor → successor semantics, allowed across Features, Projects, and Teams; same-Feature links represent delivery flow. Support ExternalDependency records for prerequisites outside the ART/department, linked to internal Stories and optionally shown in a Dependencies swimlane. Render connector lines and advisory dependency/ordering checks. A Stretch Story dependency applies to the whole Story.
+  - Extend the `npm run db:seed` mock data with internal and external dependencies.
   - Dependencies: F007, F009.
 
 - [ ] **F011 — Team PI Brief**
@@ -111,6 +112,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 - [ ] **F012 — Plan Versioning & PI Commitment**
   - Explicit user-created complete PI plan versions (v1, v2, v3…), historical inspection and comparison, kept separate from commitment events. Admin/RTE Start PI records immutable PI Commitments for participating Teams. Preserve event timestamps and commitment trail; later plan versions never overwrite commitments.
   - Define the end-of-PI carry-over/continuation workflow consistently with the rule that Features, Stories, and StorySlices cannot cross PI boundaries; preserve the original history.
+  - Extend the `npm run db:seed` mock data with PI Commitments, so seeded work items show a commitment trail.
   - Dependencies: F009, F010, F011.
 
 ---
@@ -125,6 +127,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - Deliver the Sprint Planning workspace: Sprint goal, Team calendar preview, Team capacity card and plan views, Team member load strip, backlog → Sprint backlog, task creation/estimates/assignees, and Items / Buffer / Overhead tabs. Support Owner and Distributed planning styles, velocity override chain, PI-planned Buffers and OverheadReserves, Sprint-level adjustments, OverheadTickets, and advisory plan checks.
   - Start Sprint review shows the current plan, committed SP, Stretch, Buffers, capacity/load, dependencies and warnings. SM selects an effective date and explicitly confirms; the current reviewed plan is committed even when the effective start date is retroactive. Preserve scheduled dates and actual action timestamp separately.
   - Planning style and relevant Sprint assumptions are snapshotted in the Sprint Commitment.
+  - Extend the `npm run db:seed` mock data with Sprint Commitments.
   - Dependencies: F005, F007, F008, F009, F012.
 
 - [ ] **F014 — Iteration Board & Workflow Execution**

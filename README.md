@@ -35,11 +35,12 @@ No environment file is required. Set optional variables in the launching shell; 
 | `AZUSA_NEXT_DIST_DIR`     | `.next`               | Next.js output; browser tests use `.next-playwright`              |
 | `NEXT_TELEMETRY_DISABLED` | `1`                   | Disable Next.js telemetry; also configured by the project         |
 
-For an isolated development experiment, set both database and backup paths:
+For an isolated development experiment, set both database and backup paths. `npm run db:seed` is optional: it creates the database there and fills it with mock data, including work items. It refuses to run when either path is unset or a database already exists, so delete the sandbox directory to start again.
 
 ```powershell
 $env:AZUSA_DB_DIR = '.azusa/sandbox/db'
 $env:AZUSA_BACKUP_DIR = '.azusa/sandbox/backups'
+npm run db:seed
 npm run dev
 ```
 
