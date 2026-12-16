@@ -1,230 +1,483 @@
----
 
+---
 description: "Task list template for feature implementation"
 ---
 
 # Tasks: [FEATURE NAME]
 
 **Input**: Design documents from `/specs/[###-feature-name]/`
-**Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/
 
-**Tests**: Tests required by constitution Principle V are MANDATORY whether or not the
-specification requests them: domain invariants, boundary conditions, failure scenarios, state
-transitions, golden fixtures for capacity and reporting metrics, and integration/E2E coverage
-of important user workflows. Tests beyond that baseline are optional (only if requested).
+**Prerequisites**: `plan.md` (required), `spec.md` (required), `research.md`, `data-model.md`, `contracts/` where applicable.
 
-**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+**Tests**: Tests required by constitution Principle V are MANDATORY whether or not the specification explicitly requests them. These include domain invariants, boundary conditions, failure scenarios, state transitions, golden fixtures for capacity and reporting metrics, and integration/E2E coverage of important user workflows.
 
-## Format: `[ID] [P?] [Story] Description`
-
-- **[P]**: Can run in parallel (different files, no dependencies)
-- **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
-- Include exact file paths in descriptions
-
-## Path Conventions
-
-- **Single project**: `src/`, `tests/` at repository root
-- **Web app**: `backend/src/`, `frontend/src/`
-- **Mobile**: `api/src/`, `ios/src/` or `android/src/`
-- Paths shown below assume single project - adjust based on plan.md structure
-
-<!-- 
-  ============================================================================
-  IMPORTANT: The tasks below are SAMPLE TASKS for illustration purposes only.
-  
-  The /speckit.tasks command MUST replace these with actual tasks based on:
-  - User stories from spec.md (with their priorities P1, P2, P3...)
-  - Feature requirements from plan.md
-  - Entities from data-model.md
-  - Endpoints from contracts/
-  
-  Tasks MUST be organized by user story so each story can be:
-  - Implemented independently
-  - Tested independently
-  - Delivered as an MVP increment
-  
-  DO NOT keep these sample tasks in the generated tasks.md file.
-  ============================================================================
--->
-
-## Phase 1: Setup (Shared Infrastructure)
-
-**Purpose**: Project initialization and basic structure
-
-- [ ] T001 Create project structure per implementation plan
-- [ ] T002 Initialize [language] project with [framework] dependencies
-- [ ] T003 [P] Configure linting and formatting tools
+**Organization**: Tasks are grouped into implementation phases according to technical dependencies and engineering boundaries. User stories provide requirements traceability but do not dictate the organization of every implementation task.
 
 ---
 
-## Phase 2: Foundational (Blocking Prerequisites)
+## Task File Conventions
 
-**Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
+The generated tasks file MUST begin with:
 
-**⚠️ CRITICAL**: No user story work can begin until this phase is complete
+### Status Legend
 
-Examples of foundational tasks (adjust based on your project):
+- `[x]` Done.
+- `[ ]` Pending.
+- `[~]` Skipped (must include justification).
 
-- [ ] T004 Setup database schema and migrations framework
-- [ ] T005 [P] Implement authentication/authorization framework
-- [ ] T006 [P] Setup API routing and middleware structure
-- [ ] T007 Create base models/entities that all stories depend on
-- [ ] T008 Configure error handling and logging infrastructure
-- [ ] T009 Setup environment configuration management
+### Task Markers
 
-**Checkpoint**: Foundation ready - user story implementation can now begin in parallel
+- `[P]`: Can run in parallel without modifying shared files or depending on another parallel task.
+- `[US1]`, `[US2]`, etc.: Optional user-story reference when a task directly supports a particular user outcome.
+- Tasks without a user-story marker are valid for infrastructure, domain, persistence, integration, and other technical work.
 
----
+### Phase Dependencies
 
-## Phase 3: User Story 1 - [Title] (Priority: P1) 🎯 MVP
+Include an explicit dependency line showing the implementation order.
 
-**Goal**: [Brief description of what this story delivers]
+Example:
 
-**Independent Test**: [How to verify this story works on its own]
+`01 → 02 → 03 → 04 → Release Prep → Feature Verification`
 
-### Tests for User Story 1 (constitution-required tests MANDATORY; others if requested) ⚠️
+### Project Commands
 
-> **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
+Document the actual project commands relevant to implementation and verification.
 
-- [ ] T010 [P] [US1] Contract test for [endpoint] in tests/contract/test_[name].py
-- [ ] T011 [P] [US1] Integration test for [user journey] in tests/integration/test_[name].py
+For Azusa, check `package.json` for the available scripts, including:
 
-### Implementation for User Story 1
+- `npm run test:run`
+- `npm run lint`
+- `npm run format:check`
+- `npm run typecheck`
+- `npm run build`
+- `npm run test:visual`
+- `npm run test:e2e`
 
-- [ ] T012 [P] [US1] Create [Entity1] model in src/models/[entity1].py
-- [ ] T013 [P] [US1] Create [Entity2] model in src/models/[entity2].py
-- [ ] T014 [US1] Implement [Service] in src/services/[service].py (depends on T012, T013)
-- [ ] T015 [US1] Implement [endpoint/feature] in src/[location]/[file].py
-- [ ] T016 [US1] Add validation and error handling
-- [ ] T017 [US1] Add logging for user story 1 operations
+Do not invent commands or assume scripts exist.
 
-**Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
+### Phase Summary
 
----
+Add a phase summary table immediately after the conventions header.
 
-## Phase 4: User Story 2 - [Title] (Priority: P2)
+| Phase | Focus | Task IDs | User Stories |
+|---|---|---|---|
+| 01 | Example: Domain foundation | T001–T005 | US1, US2 |
+| 02 | Example: Application services | T006–T010 | US1 |
+| 03 | Example: UI integration | T011–T015 | US1, US2 |
+| N+1 | Release Prep | TXXX–TXXX | — |
+| N+2 | Feature Verification | TXXX–TXXX | US1, US2 |
 
-**Goal**: [Brief description of what this story delivers]
+Include one row per phase.
 
-**Independent Test**: [How to verify this story works on its own]
-
-### Tests for User Story 2 (constitution-required tests MANDATORY; others if requested) ⚠️
-
-- [ ] T018 [P] [US2] Contract test for [endpoint] in tests/contract/test_[name].py
-- [ ] T019 [P] [US2] Integration test for [user journey] in tests/integration/test_[name].py
-
-### Implementation for User Story 2
-
-- [ ] T020 [P] [US2] Create [Entity] model in src/models/[entity].py
-- [ ] T021 [US2] Implement [Service] in src/services/[service].py
-- [ ] T022 [US2] Implement [endpoint/feature] in src/[location]/[file].py
-- [ ] T023 [US2] Integrate with User Story 1 components (if needed)
-
-**Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
+Keep this table synchronized with the detailed task breakdown.
 
 ---
 
-## Phase 5: User Story 3 - [Title] (Priority: P3)
+## Task Format
 
-**Goal**: [Brief description of what this story delivers]
+Use the following format:
 
-**Independent Test**: [How to verify this story works on its own]
+`[ID] [P?] [US?] Description`
 
-### Tests for User Story 3 (constitution-required tests MANDATORY; others if requested) ⚠️
+Examples:
 
-- [ ] T024 [P] [US3] Contract test for [endpoint] in tests/contract/test_[name].py
-- [ ] T025 [P] [US3] Integration test for [user journey] in tests/integration/test_[name].py
+- `[ ] T001 Inspect existing domain model in src/domain/`
+- `[ ] T002 [P] Create validation tests in tests/unit/domain/`
+- `[ ] T003 [US1] Implement feature calculation in src/domain/feature.ts`
+- `[ ] T004 Integrate feature service with the application API`
 
-### Implementation for User Story 3
+Requirements:
 
-- [ ] T026 [P] [US3] Create [Entity] model in src/models/[entity].py
-- [ ] T027 [US3] Implement [Service] in src/services/[service].py
-- [ ] T028 [US3] Implement [endpoint/feature] in src/[location]/[file].py
-
-**Checkpoint**: All user stories should now be independently functional
-
----
-
-[Add more user story phases as needed, following the same pattern]
-
----
-
-## Phase N: Polish & Cross-Cutting Concerns
-
-**Purpose**: Improvements that affect multiple user stories
-
-- [ ] TXXX [P] Documentation updates in docs/
-- [ ] TXXX Code cleanup and refactoring
-- [ ] TXXX Performance optimization across all stories
-- [ ] TXXX [P] Additional unit tests (if requested) in tests/unit/
-- [ ] TXXX Security hardening
-- [ ] TXXX Run quickstart.md validation
+- Assign unique, sequential task IDs (T001, T002, etc.).
+- Include exact file paths whenever reasonably known.
+- State the expected behavior or deliverable.
+- Identify relevant constraints and dependencies.
+- Identify the appropriate validation or test location.
+- Keep each task independently understandable.
+- Avoid combining unrelated changes into one task.
+- Avoid splitting trivial changes into unnecessary micro-tasks.
 
 ---
 
-## Phase N+1: Release Prep (MANDATORY)
+## Task Organization
 
-**Purpose**: Synchronize version and documentation surfaces (constitution Principle VI and
-Definition of Done). Only affected documents need changes.
+### General Principles
 
-- [ ] TXXX Bump the app version (manifest + lockfile root version + any in-app version display)
-- [ ] TXXX Add a `CHANGELOG.md` entry (additions, changes, fixes, breaking changes)
-- [ ] TXXX Update `README.md` for new user-facing surface or setup/run/test changes
-- [ ] TXXX Update `docs/REPO_MAP.md` for new or moved modules, directories, entry points
-- [ ] TXXX Update `docs/architecture/domain-model.md` / `data-dictionary.md` for entity,
-  invariant, or field changes
-- [ ] TXXX Add an ADR in `docs/architecture/decisions/` for significant design choices
-- [ ] TXXX Update `docs/operations/` when migrations, backup, or recovery procedures change
-- [ ] TXXX Docs sanity check — no stale references, no duplicated specification content
+- Group tasks by implementation dependencies and engineering boundaries.
+- Organize work around the actual architecture of the feature.
+- User stories are traceability references, not mandatory task-group boundaries.
+- Do not create tasks for every technical component simply to mirror the specification.
+- Order phases additively.
+- Every phase must leave the working tree coherent.
+- Existing functionality must remain intact at phase boundaries.
+- Respect dependencies and shared-file constraints.
+
+### Phase Selection
+
+Determine the number of implementation phases based on:
+
+- Technical dependencies.
+- Architectural boundaries.
+- Integration requirements.
+- Risk classification.
+- Verification requirements.
+
+Do not prescribe an arbitrary number of phases.
+
+A small feature may require only a few implementation phases. A more complex feature may require additional phases.
+
+### Setup Phase (Conditional)
+
+Create a Setup phase only when new project infrastructure, dependencies, or foundational configuration is required.
+
+Examples:
+
+- New dependencies.
+- New project directories or module structure.
+- Build or test configuration.
+- Development tooling.
+
+Do not create an empty Setup phase when the existing infrastructure is sufficient.
+
+### Foundational Phase (Conditional)
+
+Create a Foundational phase when shared infrastructure or domain foundations must be completed before dependent implementation can proceed.
+
+Examples:
+
+- Shared domain models.
+- Common services.
+- Persistence foundations.
+- Shared application context.
+- Common validation infrastructure.
+
+Do not create a Foundational phase merely to satisfy a conventional task structure.
+
+### Implementation Phases
+
+Group implementation tasks according to actual technical boundaries.
+
+Examples:
+
+- Domain logic and validation.
+- Persistence and migrations.
+- Application services.
+- API and integration.
+- UI components and workflows.
+- Cross-feature integration.
+
+These are examples, not mandatory phase names.
+
+Every implementation phase must include:
+
+1. Purpose.
+2. Implementation tasks.
+3. Dependencies.
+4. Phase Verification subsection.
+5. Completion checkpoint.
+
+### Polish & Cross-Cutting Concerns (Conditional)
+
+Create a separate Polish phase only when meaningful work remains after the main implementation.
+
+Examples:
+
+- Cross-feature refinements.
+- Performance improvements.
+- Accessibility refinements.
+- Additional integration coverage.
+- Cleanup of implementation-specific technical debt.
+
+Do not use this phase as a catch-all for work that should have been included in the original implementation phases.
 
 ---
 
-## Phase N+2: Browser Smoke Test (MANDATORY for features with UI)
+## Testing Requirements
 
-**Purpose**: Walk each user story's **Independent Test** in a real browser against the
-to-be-merged state. Runs AFTER Release Prep so it exercises the actual merge state.
+Constitution Principle V makes the following mandatory where applicable:
 
-- [ ] TXXX [US1] Walk US1 Independent Test; record result
-- [ ] TXXX [US2] Walk US2 Independent Test; record result
-- [ ] TXXX Confirm empty / loading / error states, keyboard operation, and non-color status cues
+- Domain invariants.
+- Boundary conditions.
+- Failure scenarios.
+- State transitions.
+- Golden fixtures for capacity and reporting calculations.
+- Integration/E2E coverage of important user workflows.
+
+Use TDD where practical:
+
+1. Write tests before implementation.
+2. Confirm that tests fail for the expected reason.
+3. Implement the required behavior.
+4. Confirm that tests pass.
+
+Do not create redundant tests simply to increase test count.
+
+### Test Organization
+
+- Place tests in the established project test structure.
+- Keep unit, integration, contract, visual, and E2E tests appropriately separated.
+- Reuse existing test utilities and fixtures.
+- Avoid duplicating test infrastructure.
+- Ensure tests are deterministic and reproducible.
+
+---
+
+## Phase Verification
+
+Every implementation phase MUST include a `### Phase Verification` subsection.
+
+This subsection defines the verification required before considering the phase complete.
+
+Example:
+
+### Phase Verification
+
+- [ ] TXXX Run focused domain unit tests.
+- [ ] TXXX Run relevant integration tests.
+- [ ] TXXX Run applicable lint and type checks.
+
+**Expected result**: All required checks pass. No unintended regression is introduced.
+
+**Deferred verification**: Full repository regression testing is reserved for Feature Verification unless an earlier full regression gate is justified by the Risk & Verification Profile.
+
+### Verification Guidelines
+
+- Run focused tests during implementation.
+- Run relevant integration tests when crossing module boundaries.
+- Expand verification when changes affect shared services, persistence, migrations, concurrency, public contracts, or cross-feature workflows.
+- Do not run the entire repository test suite after every implementation phase without a specific technical justification.
+- Do not mark a task complete if its required verification has not been executed.
+- Document failed, skipped, and unavailable checks.
+
+The required verification depth must follow the Risk & Verification Profile defined in `plan.md`.
 
 ---
 
 ## Visual-Fidelity Task Pattern
 
-Use this pattern in place of generic target/expected-behavior prose for every visual task when
-`plan.md` declares Visual-Fidelity Mode `Visual-fidelity` or `Mixed` (constitution
-Principle II: the prototype is the fidelity target; deviations need a documented reason).
+Use this pattern for visual implementation tasks when `plan.md` declares Visual-Fidelity Mode as `Visual-fidelity` or `Mixed`.
 
-- **One scene/component per task** — never bundle several visual elements into one task.
-- **Match**: `<prototype file>#<section or Lnn-Lnn>` — reference the canonical source
-  directly; do not paraphrase its pixels, colors, spacing, or motion into prose.
-- **Breakpoints/checkpoints**: the viewport widths and interaction states to verify.
-- **Translation note** (cross-stack ports): lift the prototype's stylesheet/tokens wholesale
-  and replicate its DOM element-for-element — do not restructure.
-- **Provenance** per style block: `lifted from prototype CSS` or `recreated manually` (with
-  the reason if recreated).
-- **Done when**: Tier 1 (`test:visual` geometry checks) passes at every declared breakpoint
-  AND Tier 2 frozen-state screenshots have been reviewed against the prototype.
+The approved prototype is the visual and interaction source of truth, consistent with constitution Principle II.
 
-Example:
+### Task Definition
 
-- [ ] TXXX [US1] Sprint board column header in src/[location]/[file]
+- One coherent visual component, scene, or interaction slice per task.
+- Split tasks when components have independent implementation or verification requirements.
+- Do not create separate tasks for trivial styling changes belonging to the same coherent component.
+- Reference the canonical prototype directly:
+
+  `<prototype file>#<section or Lnn-Lnn>`
+
+- Identify affected breakpoints and interaction states.
+- Do not replace prototype references with generic descriptions of colors, spacing, geometry, or appearance.
+
+### Implementation Guidance
+
+- Reuse prototype CSS, design tokens, and established visual patterns wherever practical.
+- Preserve the prototype's intended layout, geometry, and interaction behavior.
+- Adapt implementation structure when required by the application's architecture.
+- Record material visual deviations with their specific reasons and operator acceptance.
+- Record style provenance:
+
+  - `lifted from prototype CSS`
+  - `recreated manually`
+
+  Include a reason when styles are recreated manually.
+
+### Acceptance Criteria
+
+A visual task is complete when:
+
+1. Relevant Tier 1 geometry checks pass at affected declared breakpoints.
+2. Tier 2 frozen-state screenshots have been reviewed against the approved prototype.
+3. Documented deviations have appropriate justification and acceptance.
+
+Final Feature Verification must execute the applicable full visual regression suite.
+
+### Example
+
+- [ ] TXXX [US1] Implement Sprint board column header in src/[location]/[file]
   - Match: `prototypes/board.html#L120-L188`
-  - Breakpoints: 1440, 1024, 768; states: default, hover, drag-over
+  - Breakpoints: 1440, 1024, 768
+  - States: default, hover, drag-over
   - Provenance: lifted from prototype CSS
-  - Done when: Tier 1 green at all breakpoints; Tier 2 screenshots reviewed
+  - Done when: Relevant Tier 1 geometry checks pass and Tier 2 screenshots are reviewed.
 
-Supporting tasks:
+### Supporting Tasks
 
-- Foundational phase: stand up the `test:visual` Tier 1 harness if it does not exist yet
-  (built once, reused across features).
-- Deviation ledger: add only when a real deviation is proposed — record what differs, the
-  specific reason, and operator acceptance. Never create it speculatively.
-- `visual-artifacts.md` manifest: add only when Tier 2 review is handed off between agents.
+- Establish the reusable Tier 1 visual test harness only if it does not already exist.
+- Create a deviation ledger only when a real deviation is proposed.
+- Record what differs, the specific reason, and operator acceptance.
+- Create `visual-artifacts.md` only when Tier 2 review requires a separate handoff between agents.
 
-The pattern applies at full strength even to small visual tweaks; only the harness setup
-and conditional artifacts scale down.
+Do not introduce unnecessary visual-testing infrastructure or documentation for isolated changes.
+
+---
+
+## Mandatory Final Phases
+
+The final two phases of EVERY feature MUST be the following, in this order.
+
+## Phase N+1: Release Prep (MANDATORY)
+
+**Purpose**: Synchronize release metadata and affected documentation in accordance with constitution Principle VI and the Definition of Done.
+
+Only documents affected by the feature need to be updated.
+
+### Version and Release Metadata
+
+- [ ] TXXX Synchronize the application version in `package.json` and the root version in `package-lock.json`.
+- [ ] TXXX Update in-app version display or metadata where applicable.
+- [ ] TXXX Add a `CHANGELOG.md` entry covering additions, changes, fixes, and breaking changes.
+
+### Documentation
+
+- [ ] TXXX Update `README.md` for new user-facing functionality, setup, or operational changes.
+- [ ] TXXX Update `docs/REPO_MAP.md` for new or moved modules, directories, and entry points.
+- [ ] TXXX Update `docs/architecture/domain-model.md` and `data-dictionary.md` for relevant entity, invariant, or field changes.
+- [ ] TXXX Add an ADR under `docs/architecture/decisions/` for significant architectural decisions.
+- [ ] TXXX Update `docs/operations/` when migrations, backup, or recovery procedures change.
+- [ ] TXXX Update `docs/feature-roadmap.md` to reflect the actual feature status.
+
+### Sanity Checks
+
+- [ ] TXXX Verify version consistency.
+- [ ] TXXX Check documentation for stale references and duplicated specification content.
+- [ ] TXXX Confirm all affected documentation is synchronized.
+
+**Checkpoint**: Release metadata and affected documentation are synchronized.
+
+**Important**:
+
+- Do not mark the feature complete before explicit operator UAT acceptance.
+- Do not check the roadmap completion box before operator acceptance.
+- Full repository regression testing belongs in the next phase.
+
+---
+
+## Phase N+2: Feature Verification (MANDATORY)
+
+**Purpose**: Execute final verification against the completed feature candidate AFTER Release Prep.
+
+This phase is executed using:
+
+`agent-07-feature-verification.md`
+
+### Standard Quality Gates
+
+- [ ] TXXX Run the full unit/domain test suite using `npm run test:run`.
+- [ ] TXXX Run lint using `npm run lint`.
+- [ ] TXXX Run formatting checks using `npm run format:check`.
+- [ ] TXXX Run type checking using `npm run typecheck`.
+- [ ] TXXX Run the production build using `npm run build`.
+
+Confirm the actual scripts exist before execution. If a required check is unavailable, record the limitation rather than inventing an alternative or silently skipping it.
+
+### Integration and Domain Verification
+
+- [ ] TXXX Verify applicable domain invariants and boundary conditions.
+- [ ] TXXX Verify failure scenarios and state transitions.
+- [ ] TXXX Run relevant integration and contract tests.
+- [ ] TXXX Verify persistence and migration behavior where applicable.
+- [ ] TXXX Verify backup and recovery workflows where applicable.
+- [ ] TXXX Verify capacity and reporting calculations against established golden fixtures where applicable.
+
+### UI Verification (Conditional)
+
+For features with user-facing UI:
+
+- [ ] TXXX Run visual regression tests using `npm run test:visual`.
+- [ ] TXXX Run E2E tests using `npm run test:e2e`.
+- [ ] TXXX Walk every user story's Independent Test in a real browser.
+- [ ] TXXX Verify declared viewport widths and responsive breakpoints.
+- [ ] TXXX Verify empty, loading, and error states.
+- [ ] TXXX Verify keyboard operation and non-color status indicators.
+- [ ] TXXX Review Tier 2 screenshots against the approved prototype when applicable.
+
+For non-UI features, replace browser-specific checks with relevant API, CLI, domain, data, persistence, or operational verification.
+
+### Verification Record
+
+- [ ] TXXX Record verification date, branch, and source commit SHA.
+- [ ] TXXX Record working-tree status at verification.
+- [ ] TXXX Record executed commands and their results.
+- [ ] TXXX Record integration and browser workflows executed.
+- [ ] TXXX Record skipped checks, failures, and residual risks.
+
+Update the `## Verification Record` section in tasks.md.
+
+Use explicit results:
+
+- `PASS`
+- `FAIL`
+- `BLOCKED`
+- `SKIPPED` (with justification)
+
+**Checkpoint**:
+
+All mandatory verification requirements must pass before proceeding to operator UAT.
+
+A skipped mandatory check cannot result in a successful verification verdict.
+
+### Operator UAT Handoff
+
+After successful Feature Verification:
+
+- Prepare a concise UAT checklist based on the feature's acceptance criteria and Independent Tests.
+- Present the checklist to the operator.
+- Wait for explicit operator acceptance.
+
+UAT is a human-owned acceptance activity. It is NOT automatically completed by passing automated tests.
+
+The roadmap completion checkbox must remain unchecked until operator acceptance.
+
+---
+
+## Verification Record
+
+Initialize the following section when generating tasks.md.
+
+Update it only after actual verification has been executed.
+
+### Verification Summary
+
+- Status: NOT RUN
+- Feature:
+- Branch:
+- Verified source SHA:
+- Verification date:
+- Working-tree status:
+
+### Quality Gates
+
+| Check | Result | Notes |
+|---|---|---|
+| Unit/domain tests | NOT RUN | |
+| Lint | NOT RUN | |
+| Formatting | NOT RUN | |
+| Type checking | NOT RUN | |
+| Production build | NOT RUN | |
+| Integration | NOT RUN | |
+| Visual | NOT RUN / N/A | |
+| E2E | NOT RUN / N/A | |
+| Browser walkthrough | NOT RUN / N/A | |
+
+### Additional Verification
+
+| Workflow | Result | Evidence / Notes |
+|---|---|---|
+| Migration | NOT RUN / N/A | |
+| Backup and recovery | NOT RUN / N/A | |
+| Golden fixtures | NOT RUN / N/A | |
+| Other | NOT RUN / N/A | |
+
+### Known Failures and Residual Risks
+
+- None recorded.
+
+### Skipped Checks
+
+- None recorded.
 
 ---
 
@@ -232,91 +485,87 @@ and conditional artifacts scale down.
 
 ### Phase Dependencies
 
-- **Setup (Phase 1)**: No dependencies - can start immediately
-- **Foundational (Phase 2)**: Depends on Setup completion - BLOCKS all user stories
-- **User Stories (Phase 3+)**: All depend on Foundational phase completion
-  - User stories can then proceed in parallel (if staffed)
-  - Or sequentially in priority order (P1 → P2 → P3)
-- **Polish**: Depends on all desired user stories being complete
-- **Release Prep**: Depends on Polish — always the second-to-last phase
-- **Browser Smoke Test**: Depends on Release Prep — always the last phase for UI features
+The actual phase dependencies must reflect the implementation plan.
 
-### User Story Dependencies
+General rules:
 
-- **User Story 1 (P1)**: Can start after Foundational (Phase 2) - No dependencies on other stories
-- **User Story 2 (P2)**: Can start after Foundational (Phase 2) - May integrate with US1 but should be independently testable
-- **User Story 3 (P3)**: Can start after Foundational (Phase 2) - May integrate with US1/US2 but should be independently testable
+- Setup: No dependencies when required.
+- Foundational: Depends on Setup when required.
+- Implementation phases: Depend on their actual technical prerequisites.
+- Polish: Depends on all relevant implementation work.
+- Release Prep: Depends on implementation and polish.
+- Feature Verification: Depends on Release Prep.
+- Operator UAT: Depends on successful Feature Verification.
+- PR Review: Depends on the completed verification and acceptance evidence.
 
-### Within Each User Story
+Release Prep and Feature Verification MUST remain the final two implementation phases.
 
-- Tests MUST be written and FAIL before implementation
-- Models before services
-- Services before endpoints
-- Core implementation before integration
-- Story complete before moving to next priority
+### Task Dependencies
+
+- Identify explicit dependencies between tasks.
+- Do not mark tasks as parallel when they modify shared files.
+- Respect the architecture and contracts defined in plan.md.
+- Avoid unnecessary dependencies between unrelated tasks.
+- Ensure tests and implementation work are ordered appropriately.
 
 ### Parallel Opportunities
 
-- All Setup tasks marked [P] can run in parallel
-- All Foundational tasks marked [P] can run in parallel (within Phase 2)
-- Once Foundational phase completes, all user stories can start in parallel (if team capacity allows)
-- All tests for a user story marked [P] can run in parallel
-- Models within a story marked [P] can run in parallel
-- Different user stories can be worked on in parallel by different team members
+Tasks may be marked `[P]` when:
 
----
+- They modify different files or isolated areas.
+- They have no unmet dependencies.
+- Their implementation can proceed independently.
+- Their integration points are clearly defined.
 
-## Parallel Example: User Story 1
+Do not assume different user stories can be implemented in parallel when they share domain logic, services, state, or files.
 
-```bash
-# Launch all tests for User Story 1 together:
-Task: "Contract test for [endpoint] in tests/contract/test_[name].py"
-Task: "Integration test for [user journey] in tests/integration/test_[name].py"
-
-# Launch all models for User Story 1 together:
-Task: "Create [Entity1] model in src/models/[entity1].py"
-Task: "Create [Entity2] model in src/models/[entity2].py"
-```
+Parallelism is determined by technical independence, not user-story numbering.
 
 ---
 
 ## Implementation Strategy
 
-### MVP First (User Story 1 Only)
+### Incremental Phase Delivery
 
-1. Complete Phase 1: Setup
-2. Complete Phase 2: Foundational (CRITICAL - blocks all stories)
-3. Complete Phase 3: User Story 1
-4. **STOP and VALIDATE**: Test User Story 1 independently
-5. Deploy/demo if ready
+1. Complete any required Setup and Foundational phases.
+2. Implement the first technical phase.
+3. Execute its Phase Verification.
+4. Review and resolve applicable findings.
+5. Proceed to the next implementation phase.
+6. Repeat until implementation and polish are complete.
+7. Execute Release Prep.
+8. Execute Feature Verification.
+9. Hand off to the operator for UAT.
+10. Proceed to final PR review and merge readiness.
 
-### Incremental Delivery
+Each phase should leave the working tree coherent and its required verification complete.
 
-1. Complete Setup + Foundational → Foundation ready
-2. Add User Story 1 → Test independently → Deploy/Demo (MVP!)
-3. Add User Story 2 → Test independently → Deploy/Demo
-4. Add User Story 3 → Test independently → Deploy/Demo
-5. Each story adds value without breaking previous stories
+### Parallel Execution Strategy
 
-### Parallel Team Strategy
+When multiple agents or developers are available:
 
-With multiple developers:
+1. Identify tasks that can safely run in parallel.
+2. Assign distinct files or isolated areas.
+3. Establish clear ownership of shared contracts and integration points.
+4. Integrate completed work at defined phase boundaries.
+5. Execute Phase Verification before proceeding.
 
-1. Team completes Setup + Foundational together
-2. Once Foundational is done:
-   - Developer A: User Story 1
-   - Developer B: User Story 2
-   - Developer C: User Story 3
-3. Stories complete and integrate independently
+Do not introduce parallel execution merely to increase throughput when coordination overhead exceeds the benefit.
 
 ---
 
 ## Notes
 
-- [P] tasks = different files, no dependencies
-- [Story] label maps task to specific user story for traceability
-- Each user story should be independently completable and testable
-- Verify tests fail before implementing
-- Commit after each task or logical group
-- Stop at any checkpoint to validate story independently
-- Avoid: vague tasks, same file conflicts, cross-story dependencies that break independence
+- Task IDs must be unique and sequential.
+- `[P]` means technically independent, not merely convenient to execute simultaneously.
+- `[US#]` is optional and exists for user-story traceability.
+- Every implementation phase must have a Phase Verification subsection.
+- Tests required by constitution Principle V are mandatory.
+- Follow the Risk & Verification Profile in plan.md.
+- Do not repeat full repository regression testing after every phase without justification.
+- Do not create unnecessary phases, abstractions, or supporting documents.
+- Release Prep and Feature Verification are mandatory final phases.
+- Feature Verification must record the actual source commit SHA.
+- Operator UAT is separate from automated verification.
+- Roadmap completion requires explicit operator acceptance.
+- Keep tasks specific, executable, and traceable to the specification and plan.

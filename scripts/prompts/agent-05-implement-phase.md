@@ -1,51 +1,88 @@
+
 Implement one Spec Kit phase.
 
-Instructions:
-- Always read the workflow ledger if present, tasks, plan, and spec.
-- Read contracts, quickstart, checklists, repo map, roadmap, release docs, or related source files only when the phase references them, the change touches public/API/storage/release behavior, there is ambiguity, or implementation requires deleting or migrating an existing contract.
+## Instructions
+
+- Always read the workflow ledger if present, tasks, plan, and specification.
+- Read contracts, quickstart, checklists, repo map, roadmap, release documentation, or related source files only when relevant to the requested phase.
 - Use the workflow ledger to identify standing findings, user notes, and accepted resolutions.
-- Address findings marked `New` for this phase unless the user marked them `Accepted`.
+- Address findings marked `New` for this phase unless explicitly accepted by the user.
 - Implement only the requested phase.
-- Stop after completing this phase.
-- Do not proceed to the next phase.
-- If phase numbering, target files, or task scope conflict, stop and ask one clarification instead of guessing.
+- Stop after completing the requested phase.
+- Do not proceed to subsequent phases.
 
-Context discipline:
+If phase numbering, target files, or task scope conflict, stop and ask one clarification instead of guessing.
+
+## Context Discipline
+
 - Do not scan the entire repository.
-- Start by identifying the minimal set of files required.
-- Prefer targeted search over broad exploration.
-- If expanding scope, explicitly state why.
+- Identify the minimum files needed.
+- Prefer targeted searches over broad exploration.
+- Expand the scope only when technically necessary and explain why.
+- Respect the `Affected Areas` section in plan.md.
 
-Before editing, briefly state:
-- requested phase
-- in-scope task IDs
-- out-of-scope tasks or phases
-- files likely to change
-- extra artifacts read, if any, and why
+## Before Editing
 
-Implementation rules:
+Briefly state:
+
+- Requested phase.
+- In-scope task IDs.
+- Out-of-scope tasks/phases.
+- Files likely to change.
+- Additional artifacts read and why.
+
+## Implementation Rules
+
 - Follow the project constitution.
 - Do not add unrequested features.
 - Keep changes small and testable.
-- Respect target files defined in `tasks.md`.
+- Respect target files defined in tasks.md.
 - Do not modify out-of-scope areas unless required and justified.
-- Do not add attribution comments to source, tests, specs, or generated app content unless the user explicitly requests it.
-- Update `tasks.md`, checklists, or workflow ledger items only after the corresponding implementation and validation are complete.
-- If a task or check is intentionally skipped, document the reason and residual risk.
-- For release-prep phases, keep version and release surfaces synchronized: `package.json`, `package-lock.json`, app metadata, README, CHANGELOG, repo map, roadmap, and release metadata tests when present.
+- Preserve established architectural patterns.
+- Avoid unnecessary abstractions and dependencies.
+- Do not add attribution comments to source, tests, specifications, or generated app content unless explicitly requested.
+- Update tasks.md and checklists only after corresponding work and validation are complete.
+- If a task is intentionally skipped, document the reason and residual risk.
 
-Testing:
+## Testing
+
+- Follow the requested phase's `Phase Verification` subsection in tasks.md.
 - Add or update tests according to the phase tasks.
-- Run the narrowest useful tests first.
-- Run broader lint/test/diff checks when the phase touches shared services, persistence, release metadata, cross-module contracts, or user-facing workflows.
+- Follow TDD where practical.
+- Run focused tests first.
+- Run broader lint/test/diff checks when the phase affects shared services, persistence, release metadata, cross-module contracts, or user-facing workflows.
+- Do not run the entire repository test suite after every phase by default.
+- Reserve comprehensive regression checks for final Feature Verification.
 - For migrations, deletions, or renamed contracts, run targeted searches for stale references.
-- Report any tests that could not be run and why.
+- Report tests that could not be run and explain why.
+- Never mark an unverified task complete.
 
-Output:
-- summary of changes
-- files modified
-- tests added/updated
-- tests run
-- assumptions made
-- skipped checks or residual risks
-- attribution line: `Co-developed by OpenAI Codex`
+If the requested phase is `Feature Verification`, do not implement it as ordinary feature work. Stop and use `agent-07-feature-verification.md`.
+
+## Release Prep
+
+For Release Prep phases:
+
+- Synchronize `package.json` and `package-lock.json`.
+- Update in-app version metadata where applicable.
+- Update CHANGELOG.md.
+- Update README.md, REPO_MAP.md, architecture documentation, and operations documentation where affected.
+- Verify release metadata consistency.
+- Do not mark the Feature complete before explicit operator UAT acceptance.
+
+## Output
+
+Provide:
+
+1. Summary of changes.
+2. Files modified.
+3. Tasks completed.
+4. Tests added or updated.
+5. Tests run and their results.
+6. Assumptions made.
+7. Skipped checks or residual risks.
+8. Remaining work for subsequent phases.
+
+Include the attribution line:
+
+`Co-developed by OpenAI Codex`

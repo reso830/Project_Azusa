@@ -1,61 +1,151 @@
+
 Create a technical plan for this Spec Kit feature.
 
-Instructions:
-- Read the spec before writing the plan.
-- Use the design reference only if one is provided.
+## Instructions
+
+- Read the specification before writing the plan.
+- Read the project constitution and relevant architecture documentation.
+- Use approved design references when provided.
+- Inspect existing implementation patterns when necessary.
 - Do not assume missing information.
 - Do not implement code.
 - Keep the plan practical and scoped to the feature.
 
 Write or update:
-- `plan.md` in the feature directory (`specs/###-name/`)
-- Supporting artifacts by this heuristic: if the feature adds/changes data or has
-  more than ~2 phases, produce `data-model.md`, `contracts/api.md`, `research.md`,
-  `quickstart.md`, and `checklists/plan-review.md`. Trivial UI-only tweaks may skip
-  these.
 
-`checklists/plan-review.md` is a **pre-implementation plan-review gate** — it is read
-and verified before any code is written. Scope its items to things checkable against
-the plan itself: spec/plan scope alignment, architecture soundness, data-model risks,
-contract correctness, test strategy, and constitution compliance. Do NOT include items
-that can only be confirmed after implementation (e.g. "Release Prep done", "no remaining
-imports of X", "grep confirms…", "full test suite passes") — those are post-implementation
-verification and belong to the final review/verification step, not this checklist.
+- `plan.md` in `specs/###-name/`
+- Supporting artifacts when justified by the feature's actual technical needs.
+
+## Supporting Artifacts
+
+Create artifacts based on actual requirements, not phase count.
+
+- `data-model.md`: Required when introducing or changing persistent entities, significant domain structures, or lifecycle/state-transition rules.
+- `contracts/`: Required when introducing or changing API, service-boundary, or public integration contracts.
+- `research.md`: Create when meaningful technical uncertainty or alternatives require investigation.
+- `quickstart.md`: Create when new setup, migration, operational, or manual verification instructions are needed.
+- `checklists/plan-review.md`: Always create. This is the mandatory pre-implementation review gate.
+
+Do not create duplicate documentation or artifacts without a clear purpose.
+
+## Required Plan Content
 
 Include:
-- architecture
-- data flow
-- affected components
-- risks and tradeoffs
-- validation approach
 
-If the feature touches the data layer, address explicit migrations, data validation,
-backup/recovery impact, and recoverable error handling (constitution Principle IV).
+- Summary
+- Technical context
+- Architecture
+- Data flow
+- Affected components
+- Affected areas
+- Risks and tradeoffs
+- Validation approach
+- Constitution compliance
 
-If an approved prototype exists, declare **Visual-Fidelity Mode** (`Visual-fidelity`,
-`Mixed`, or `Functional-only`) and the prototype path(s). List every planned deviation
-from the prototype with its specific reason for operator acceptance (Principle II).
+If the feature touches the data layer, address:
 
-Add a constitution compliance note covering:
-- domain-integrity impact (Principle III): Plan Versions / PI Commitments / Sprint
-  Commitments / Actuals kept distinct, history preserved, traceable state transitions
-- business rules and derived metrics enforced in the domain layer through single,
-  authoritative, reusable rules — not duplicated per screen
-- justification for any new dependency (established, maintained, open source; runs fully
-  locally with no paid APIs)
-- documentation impact (Principle VI)
+- Explicit migrations
+- Data validation
+- Backup and recovery impact
+- Recoverable error handling
 
-Add this required section:
+If the feature introduces dependencies, justify why they are necessary. Prefer established, maintained, open-source dependencies that support local operation. No paid APIs.
+
+## Risk & Verification Profile
+
+Classify the feature as Low, Medium, or High risk.
+
+Risk must be based on technical impact, coupling, and recoverability, not feature size or number of implementation tasks.
+
+**Low risk**
+- Isolated presentation or content changes.
+- No persistence changes.
+- No shared domain logic.
+- No significant integration impact.
+
+**Medium risk**
+- New workflows spanning multiple modules.
+- Changes to shared components.
+- Non-trivial domain behavior.
+- Cross-feature integration.
+
+**High risk**
+- Database migrations or persistence changes.
+- Backup and recovery.
+- Core planning calculations.
+- Commitment and historical data integrity.
+- Concurrency.
+- Destructive operations.
+- Changes with significant data-loss implications.
+
+Record:
+
+1. Risk classification and rationale.
+2. Affected high-risk components and integration boundaries.
+3. Recommended review depth.
+4. Required verification by implementation phase.
+5. Final verification requirements.
+6. Checks that are intentionally unnecessary and why.
+
+### Review Depth
+
+Use risk to determine the appropriate scrutiny:
+
+- Low: Focused scope and overengineering review.
+- Medium: Architecture and implementation-perspective reviews, with attention to integration boundaries.
+- High: Independent architecture and implementation reviews, including explicit examination of high-risk domain, persistence, migration, and concurrency concerns.
+
+Do not prescribe arbitrary review rounds or weaken acceptance criteria for lower-risk features.
+
+The operator retains authority over which reviews to invoke.
+
+## Prototype and Visual Fidelity
+
+If an approved prototype exists:
+
+- Declare Visual-Fidelity Mode: `Visual-fidelity`, `Mixed`, or `Functional-only`.
+- Reference the prototype path.
+- Identify planned deviations and their specific reasons.
+- Respect constitution Principle II.
 
 ## Affected Areas
 
 Include:
-- files/components likely to be inspected
-- files/components likely to be modified
-- tests likely to be added or updated
-- areas explicitly out of scope
 
-Token/context discipline:
-- Prefer precise affected areas over broad repo exploration.
-- Do not list unrelated files just to be exhaustive.
-- If uncertain, mark the area as "inspect only" rather than "modify".
+- Files/components likely to be inspected.
+- Files/components likely to be modified.
+- Tests likely to be added or updated.
+- Areas explicitly out of scope.
+
+Prefer precise file paths. If uncertain, mark an area as inspect-only rather than assuming it needs modification.
+
+## Plan Review Checklist
+
+Create `checklists/plan-review.md`.
+
+This is a pre-implementation gate. Its items must be verifiable from the specification, plan, contracts, and other planning artifacts.
+
+Include checks for:
+
+- Scope alignment.
+- Architecture soundness.
+- Data-model risks.
+- Contract correctness.
+- Test strategy.
+- Constitution compliance.
+- Risk classification and proportionality.
+
+Do not include post-implementation checks such as completed Release Prep, passing full test suites, or successful browser verification.
+
+## Constitution Compliance
+
+Explicitly address:
+
+- Principle II: Prototype fidelity.
+- Principle III: Domain integrity and historical preservation.
+- Principle IV: Architecture and data safety.
+- Principle V: Deterministic testing.
+- Principle VI: Documentation.
+- Principle VII: UX and accessibility.
+
+Do not implement code.
