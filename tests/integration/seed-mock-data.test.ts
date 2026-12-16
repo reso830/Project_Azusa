@@ -1,0 +1,46 @@
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import { expect, it } from 'vitest';
+import {
+  getWorkItemDetail,
+  listWorkItems,
+} from '@/application/work-items/work-item-service';
+import { seedMockData } from '../../scripts/db/mock-data';
+
+// A Sunday: the week must still start on the preceding Monday.
+it('seeds work items in every layout and key state', async () => {
+  const client = new PGlite();
+  try {
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: 'src/persistence/migrations' });
+    expect(await seedMockData(db, '2027-01-03')).toEqual({ workItems: 17 });
+
+    const { items } = await listWorkItems(db, { includeRemoved: true });
+    expect(new Set(items.map(({ layout }) => layout))).toEqual(
+      new Set(['full_story', 'light_story', 'bug']),
+    );
+    expect(items.filter(({ isRemoved }) => isRemoved)).toHaveLength(2);
+    expect(items.filter(({ isBlocked }) => isBlocked)).toHaveLength(1);
+    expect(items.filter(({ state }) => state?.slug === 'closed')).toHaveLength(
+      1,
+    );
+
+    const detail = (title: string) =>
+      getWorkItemDetail(db, items.find((item) => item.title === title)!.id);
+    const story = await detail('Preselect the default saved card at checkout');
+    expect(
+      story.comments.map(({ authorDisplayName }) => authorDisplayName),
+    ).toEqual(expect.arrayContaining(['Pat Okafor', 'Lee Tanaka']));
+    expect(
+      story.pickerOptions.sprints.find(({ id }) => id === story.sprintId),
+    ).toMatchObject({ startDate: '2026-12-28', endDate: '2027-01-08' });
+    const wallet = await detail('Show wallet buttons on the payment step');
+    expect(wallet.warnings.map(({ code }) => code)).toEqual([
+      'featurePiMismatch',
+      'targetAfterMilestone',
+    ]);
+  } finally {
+    await client.close();
+  }
+}, 120_000);

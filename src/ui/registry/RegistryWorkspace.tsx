@@ -12,6 +12,8 @@ import { KumikoIcon } from '../icons/KumikoIcon';
 import { useOrganizationContext } from '../shell/OrganizationContext';
 import { ProjectsPanel } from './ProjectsPanel';
 import { FeaturesPanel, type FeatureFilters } from './FeaturesPanel';
+import { NewWorkItemModal } from '../work-items/NewWorkItemModal';
+import { WorkItemModal } from '../work-items/WorkItemModal';
 import { ProjectModal } from './ProjectModal';
 import { FeatureModal } from './FeatureModal';
 import { FeatureDetailModal } from './FeatureDetailModal';
@@ -25,6 +27,8 @@ import styles from './registry.module.css';
 type Dialog =
   | { type: 'project'; project?: ProjectSummary }
   | { type: 'create-feature' }
+  | { type: 'create-work-item' }
+  | { type: 'work-item'; id: string }
   | { type: 'feature'; feature: FeatureSummary }
   | { type: 'estimate'; feature: FeatureSummary }
   | { type: 'delete'; target: DeleteTarget };
@@ -224,6 +228,15 @@ function Registry({
                 >
                   New project
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismiss();
+                    setDialog({ type: 'create-work-item' });
+                  }}
+                >
+                  New work item
+                </button>
               </>
             )}
           </RegistryMenu>
@@ -292,6 +305,21 @@ function Registry({
               close={close}
               onSaved={saved}
             />
+          )}
+          {dialog?.type === 'create-work-item' && (
+            <NewWorkItemModal
+              trainId={art.id}
+              projectId={selectedFilters.project || undefined}
+              close={close}
+              created={(item, another) => {
+                if (another)
+                  setToast({ message: 'created.', key: item.workItemKey });
+                else setDialog({ type: 'work-item', id: item.id });
+              }}
+            />
+          )}
+          {dialog?.type === 'work-item' && (
+            <WorkItemModal workItemId={dialog.id} onClose={close} />
           )}
           {dialog?.type === 'feature' && (
             <FeatureDetailModal

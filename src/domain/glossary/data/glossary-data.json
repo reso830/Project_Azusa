@@ -1509,13 +1509,13 @@
       "id": "story",
       "name": "Story",
       "also": [],
-      "def": "A development work item with a Story Point estimate, category and optional parent Feature. Every Story belongs to a Project and owning Team.",
+      "def": "A development work item that can be estimated in Story Points. Its category determines whether it uses the Full Story or Light Story layout. Every Story belongs to a Project and owning Team and may have a parent Feature.",
       "origin": "practice",
       "status": "settled",
       "examples": [],
       "rules": [],
       "legacy": [],
-      "where": [],
+      "where": ["settings-work-item-templates", "work-item"],
       "confuse": [
         {
           "name": "Bug",
@@ -1960,9 +1960,11 @@
       "origin": "practice",
       "status": "settled",
       "examples": [],
-      "rules": [],
+      "rules": [
+        "New Full Stories and Bugs copy their Team's template. Light Stories have no Definition of Ready."
+      ],
       "legacy": [],
-      "where": [],
+      "where": ["settings-work-item-templates", "work-item"],
       "confuse": [],
       "related": [],
       "category": "work"
@@ -1976,9 +1978,11 @@
       "origin": "scrum",
       "status": "settled",
       "examples": [],
-      "rules": [],
+      "rules": [
+        "Each new work item copies its Team's template for its layout. Later template edits apply to new work items."
+      ],
       "legacy": [],
-      "where": [],
+      "where": ["settings-work-item-templates", "work-item"],
       "confuse": [],
       "related": [],
       "category": "work"

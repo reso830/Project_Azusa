@@ -180,6 +180,8 @@ it('upgrades all F003 rows and normalizes only stale workday settings', async ()
       categories: before.categories!.map((category) => ({
         ...category,
         color: category.id === 'training' ? '#00B0F0' : category.color,
+        workflow_id:
+          category.kind === 'development' ? expect.any(String) : null,
       })),
       iterations: before.iterations!.map((iteration) => ({
         ...iteration,

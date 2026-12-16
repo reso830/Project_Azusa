@@ -234,16 +234,21 @@ it('enforces category and allocation SQL constraints and restricts referenced de
         client.query(`DELETE FROM "${table}" WHERE id = $1`, [id]),
       ).rejects.toMatchObject({ code: '23001', table: reference });
     }
-    const foreignKeys = await client.query<{ confdeltype: string }>(`
-      SELECT confdeltype FROM pg_constraint
+    const foreignKeys = await client.query<{
+      conname: string;
+      confdeltype: string;
+    }>(`
+      SELECT conname, confdeltype FROM pg_constraint
       WHERE contype = 'f' AND conrelid IN ('categories'::regclass, 'team_category_allocations'::regclass)
     `);
-    expect(foreignKeys.rows.map(({ confdeltype }) => confdeltype)).toEqual([
-      'r',
-      'r',
-      'r',
-      'r',
-    ]);
+    expect(foreignKeys.rows).toHaveLength(5);
+    expect(
+      foreignKeys.rows.every(({ confdeltype }) => confdeltype === 'r'),
+    ).toBe(true);
+    expect(foreignKeys.rows).toContainEqual({
+      conname: 'categories_workflow_id_workflows_id_fk',
+      confdeltype: 'r',
+    });
   });
 }, 90000);
 

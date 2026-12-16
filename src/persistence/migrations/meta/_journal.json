@@ -64,6 +64,20 @@
       "when": 1796964391254,
       "tag": "0008_project_feature_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797216776545,
+      "tag": "0009_work_item_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797352828844,
+      "tag": "0010_allow_unassigned_sprint_work_items",
+      "breakpoints": true
     }
   ]
 }

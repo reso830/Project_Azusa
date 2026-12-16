@@ -1,0 +1,2 @@
+ALTER TABLE "work_items" DROP CONSTRAINT "work_items_sprint_requires_pi_and_owner";--> statement-breakpoint
+ALTER TABLE "work_items" ADD CONSTRAINT "work_items_sprint_requires_pi" CHECK ("work_items"."sprint_id" is null or "work_items"."pi_id" is not null);

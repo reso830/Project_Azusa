@@ -27,7 +27,9 @@ import {
   sprintCeremonies,
   teams,
   trains,
+  workItems,
 } from '../../persistence/schema';
+import { guardWorkItemReferences } from '../work-items/work-item-store';
 import { readTeamPiCapacityInput } from '../capacity/capacity-service';
 import {
   holidayWindow,
@@ -939,6 +941,11 @@ export function deleteMilestone(db: PgliteDatabase, id: string) {
       'Milestone',
     );
     await writableTeam(tx, current.teamId);
+    await guardWorkItemReferences(
+      tx,
+      eq(workItems.milestoneId, id),
+      'Milestone',
+    );
     await tx.delete(milestones).where(eq(milestones.id, id));
     return { deleted: true as const, id };
   });

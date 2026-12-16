@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import * as service from '../../src/application/categories/category-service';
 import {
+  createTrain,
   deleteTrain,
   deleteTeam,
 } from '../../src/application/organization/organization-service';
@@ -29,8 +30,7 @@ beforeEach(async () => {
 afterEach(async () => client.close());
 
 async function createArt(name: string) {
-  const [row] = await db.insert(trains).values({ name }).returning();
-  return row!.id;
+  return (await createTrain(db, { name }, options)).id;
 }
 
 async function setup() {

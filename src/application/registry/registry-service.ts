@@ -6,6 +6,7 @@ import {
   getTableColumns,
   inArray,
   max,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -42,6 +43,8 @@ import {
   projects,
   teams,
   trains,
+  workItems,
+  workItemTeamChanges,
 } from '@/persistence/schema';
 import {
   ConflictError,
@@ -51,6 +54,11 @@ import {
   ValidationError,
   writeOrganization,
 } from '../organization/errors';
+import { resolveWorkItemActor } from '../work-items/actor-resolver';
+import {
+  guardWorkItemReferences,
+  reconcileFeatureWorkItems,
+} from '../work-items/work-item-store';
 
 type Project = typeof projects.$inferSelect;
 type Feature = typeof features.$inferSelect;
@@ -386,6 +394,15 @@ export async function deleteProject(db: PgliteDatabase, projectId: string) {
     db,
     async (tx) => {
       await requireActiveArt(tx, (await findProject(tx, id)).trainId);
+      await guardWorkItemReferences(
+        tx,
+        eq(workItems.projectId, id),
+        'Project',
+        or(
+          eq(workItemTeamChanges.fromProjectId, id),
+          eq(workItemTeamChanges.toProjectId, id),
+        ),
+      );
       const count = await tx.$count(features, eq(features.projectId, id));
       if (count > 0) {
         const label = count === 1 ? 'Feature' : 'Features';
@@ -438,6 +455,13 @@ export async function moveProjectFeatures(
       .set({ projectId: target.id, updatedBy: resolveActor(options.actor) })
       .where(eq(features.projectId, id))
       .returning({ id: features.id });
+    if (rows.length)
+      await reconcileFeatureWorkItems(
+        tx,
+        rows.map(({ id }) => id),
+        target.id,
+        await resolveWorkItemActor(tx),
+      );
     const owned = await readFeatureSummaries(
       tx,
       eq(features.projectId, target.id),
@@ -569,7 +593,11 @@ export async function updateFeature(
     db,
     async (tx) => {
       const current = requireRecord(
-        await tx.select().from(features).where(eq(features.id, id)),
+        await tx
+          .select()
+          .from(features)
+          .where(eq(features.id, id))
+          .for('update'),
         'Feature',
       );
       await requireActiveArt(tx, current.trainId);
@@ -585,10 +613,23 @@ export async function updateFeature(
         data.piId ?? current.piId,
         current,
       );
+      if (data.owningTeamId && data.owningTeamId !== current.owningTeamId)
+        await guardWorkItemReferences(
+          tx,
+          eq(workItems.featureId, id),
+          'Feature',
+        );
       await tx
         .update(features)
         .set({ ...data, updatedBy: resolveActor(options.actor) })
         .where(eq(features.id, id));
+      if (project.id !== current.projectId)
+        await reconcileFeatureWorkItems(
+          tx,
+          [id],
+          project.id,
+          await resolveWorkItemActor(tx),
+        );
       return readFeatureDetail(tx, id);
     },
     duplicateFeature,
@@ -605,6 +646,7 @@ export async function deleteFeature(db: PgliteDatabase, featureId: string) {
         'Feature',
       );
       await requireActiveArt(tx, current.trainId);
+      await guardWorkItemReferences(tx, eq(workItems.featureId, id), 'Feature');
       await tx.delete(features).where(eq(features.id, id));
       return { deletedId: id };
     },

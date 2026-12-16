@@ -40,6 +40,15 @@ class ConfirmationRequired extends Error {
   }
 }
 
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 export async function api<T>(
   path: string,
   signal?: AbortSignal,
@@ -67,10 +76,11 @@ export async function api<T>(
     const fieldMessages = details.flatMap(({ message }) =>
       message ? [message] : [],
     );
-    throw new Error(
+    throw new ApiRequestError(
       fieldMessages.length
         ? fieldMessages.join('. ')
         : (error?.message ?? 'Organization data is unavailable.'),
+      response.status,
     );
   }
   return response.json() as Promise<T>;

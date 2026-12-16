@@ -16,6 +16,7 @@ import {
   copyDevelopmentDefaults,
   deleteDependentConfiguration,
 } from '../categories/category-service';
+import { ensureDefaultWorkflowsForTrain } from '../work-items/workflow-seed-service';
 import { getServerTodayIsoDate } from '../../domain/calendar/iso-week';
 import { computeTeamIterationSchedule } from '../../domain/organization/cadence';
 import { contributesToDevCapacity } from '../../domain/organization/roles';
@@ -46,7 +47,10 @@ import {
   teams,
   teamPiVelocityOverrides,
   trains,
+  workItems,
+  workItemTeamChanges,
 } from '../../persistence/schema';
+import { guardWorkItemReferences } from '../work-items/work-item-store';
 import {
   ConflictError,
   NotFoundError,
@@ -103,14 +107,17 @@ export async function createTrain(
   const actor = resolveActor(options.actor);
   return writeOrganization(
     db,
-    async (tx) =>
-      requireRecord(
+    async (tx) => {
+      const train = requireRecord(
         await tx
           .insert(trains)
           .values({ ...data, createdBy: actor, updatedBy: actor })
           .returning(),
         'ART',
-      ),
+      );
+      await ensureDefaultWorkflowsForTrain(tx, train.id, actor);
+      return train;
+    },
     'An ART with this name already exists.',
   );
 }
@@ -143,6 +150,15 @@ export async function deleteTrain(db: PgliteDatabase, trainId: string) {
   return writeOrganization(
     db,
     async (tx) => {
+      await guardWorkItemReferences(
+        tx,
+        eq(workItems.trainId, id),
+        'ART',
+        or(
+          eq(workItemTeamChanges.fromTrainId, id),
+          eq(workItemTeamChanges.toTrainId, id),
+        ),
+      );
       if (
         (await tx.$count(projects, eq(projects.trainId, id))) ||
         (await tx.$count(features, eq(features.trainId, id)))
@@ -326,6 +342,15 @@ export async function deleteTeam(
   return writeOrganization(
     db,
     async (tx) => {
+      await guardWorkItemReferences(
+        tx,
+        eq(workItems.teamId, id),
+        'Team',
+        or(
+          eq(workItemTeamChanges.fromTeamId, id),
+          eq(workItemTeamChanges.toTeamId, id),
+        ),
+      );
       if (await tx.$count(features, eq(features.owningTeamId, id)))
         throw new ConflictError(
           'Reassign or remove this Team’s Features before deleting it.',
@@ -615,6 +640,7 @@ export async function deleteMember(db: PgliteDatabase, memberId: string) {
   return writeOrganization(
     db,
     async (tx) => {
+      await guardWorkItemReferences(tx, eq(workItems.ownerId, id), 'Member');
       if (
         await tx.$count(overheadDeductions, eq(overheadDeductions.memberId, id))
       )

@@ -5,3 +5,5 @@ export * from './categories';
 export * from './capacity';
 export * from './preferences';
 export * from './registry';
+export * from './workflows';
+export * from './work-items';

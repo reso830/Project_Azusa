@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 7 / 22 features implemented and accepted (F001–F005, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, and F021 on 2026-12-11. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 is ready for UAT in 0.9.0. F007–F019 remain planned.
+**Progress:** 8 / 22 features implemented and accepted (F001–F005, F007, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, F021 on 2026-12-11, and F007 on 2026-12-16. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F007](../specs/007-work-item-management/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 is ready for UAT in 0.9.0. F008–F019 remain planned.
 
 ---
 
@@ -84,10 +84,11 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - F022 owns the canonical terminology dataset, destination registry, and shared contextual cards. F007 and later features extend these resources. See the [feature brief](features/022-glossary-contextual-help.md) and [tasks and verification](../specs/022-glossary-contextual-help/tasks.md).
   - Dependencies: F001, F006, F020, F021.
 
-- [ ] **F007 — Work Item Management**
+- [x] **F007 — Work Item Management**
+  - Accepted for 0.10.0 on 2026-12-16. See the [feature brief](features/007-work-item-management.md) and [verification tasks](../specs/007-work-item-management/tasks.md).
   - Create and manage Stories and Bugs. Stories are Project-parented with optional Feature; Bugs are a separate type, Project-parented, and restricted to the Bugs category. Implement full Story, light Story (Enabler/Estimation/Tech debt), and Bug layouts; detail page/modal; user-story statement where applicable; bug severity/environment/version/device-OS/repro steps/expected-actual fields; AC/DoR/DoD three-state checklists and per-kind templates; tags; discussion; ownership/planning fields; close/reopen; Removed with reason; and history.
   - No separate priority field: backlog rank is priority. Task planning/hour assignment is completed in F013; work-item task presentation can be integrated with that capability.
-  - Resolve the Bug SP/velocity convention in this feature or explicitly carry the decision to F016 before metrics are implemented.
+  - Bugs use the same SP sizing scale as Stories. F016 owns their treatment in velocity and throughput.
   - Dependencies: F003, F006, F022.
 
 - [ ] **F008 — Team Backlog**
@@ -101,6 +102,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 
 - [ ] **F010 — Dependencies & Delivery Flow**
   - Internal Story dependencies with explicit predecessor → successor semantics, allowed across Features, Projects, and Teams; same-Feature links represent delivery flow. Support ExternalDependency records for prerequisites outside the ART/department, linked to internal Stories and optionally shown in a Dependencies swimlane. Render connector lines and advisory dependency/ordering checks. A Stretch Story dependency applies to the whole Story.
+  - Extend the `npm run db:seed` mock data with internal and external dependencies.
   - Dependencies: F007, F009.
 
 - [ ] **F011 — Team PI Brief**
@@ -110,6 +112,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 - [ ] **F012 — Plan Versioning & PI Commitment**
   - Explicit user-created complete PI plan versions (v1, v2, v3…), historical inspection and comparison, kept separate from commitment events. Admin/RTE Start PI records immutable PI Commitments for participating Teams. Preserve event timestamps and commitment trail; later plan versions never overwrite commitments.
   - Define the end-of-PI carry-over/continuation workflow consistently with the rule that Features, Stories, and StorySlices cannot cross PI boundaries; preserve the original history.
+  - Extend the `npm run db:seed` mock data with PI Commitments, so seeded work items show a commitment trail.
   - Dependencies: F009, F010, F011.
 
 ---
@@ -124,6 +127,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - Deliver the Sprint Planning workspace: Sprint goal, Team calendar preview, Team capacity card and plan views, Team member load strip, backlog → Sprint backlog, task creation/estimates/assignees, and Items / Buffer / Overhead tabs. Support Owner and Distributed planning styles, velocity override chain, PI-planned Buffers and OverheadReserves, Sprint-level adjustments, OverheadTickets, and advisory plan checks.
   - Start Sprint review shows the current plan, committed SP, Stretch, Buffers, capacity/load, dependencies and warnings. SM selects an effective date and explicitly confirms; the current reviewed plan is committed even when the effective start date is retroactive. Preserve scheduled dates and actual action timestamp separately.
   - Planning style and relevant Sprint assumptions are snapshotted in the Sprint Commitment.
+  - Extend the `npm run db:seed` mock data with Sprint Commitments.
   - Dependencies: F005, F007, F008, F009, F012.
 
 - [ ] **F014 — Iteration Board & Workflow Execution**
@@ -145,7 +149,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 
 - [ ] **F016 — Metrics Engine & Charting Evaluation**
   - Pure, independently testable metrics engine with golden fixtures for planned vs actual capacity, velocity, normalized velocity, throughput, say/do, PI predictability, Sprint predictability, flow efficiency, and plan-trail comparisons. Evaluate charting options against actual dashboard interactions (cross-filtering, drill-through, tooltips, and responsive charts), then select and document the library.
-  - Resolve the Sprint predictability formula with the operator; define state typing/thresholds for flow efficiency; finalize Bug SP/velocity treatment if not resolved in F007. Metrics must read the correct commitment level, not simply the latest Plan Version.
+  - Resolve the Sprint predictability formula with the operator, define state typing and thresholds for flow efficiency, and decide how Bugs count in velocity and throughput. Metrics use the appropriate commitment level.
   - Dependencies: F012, F015.
 
 - [ ] **F017 — Team Dashboard**
@@ -215,7 +219,7 @@ These are not reasons to block the roadmap. Carry each item into the first featu
 | Item | Owning feature |
 |---|---|
 | Bug and light-story modal layouts; final severity indicator on list cards; Feature category short label | F007 / F008 |
-| Bug SP and velocity/throughput convention | F007 / F016 |
+| Treatment of Bugs in velocity and throughput | F016 |
 | End-of-PI carry-over/continuation behavior | F012 |
 | Stretch reason popover; exact plan-check presentation; any remaining Team PI board interaction details | F009 |
 | Start Sprint review dialog and effective-date interaction | F013 |

@@ -1,8 +1,10 @@
 # Azusa
 
-Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.9.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
+Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.10.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
 
 Use **Capacity Planner** and **Team calendar** for capacity and availability, and **PI → Projects & features** for the Project and Feature registry. The profile menu opens **Preferences**, **Settings**, **Glossary**, and **About**. The [feature roadmap](docs/feature-roadmap.md) tracks implementation and operator acceptance.
+
+In **Projects & features**, use **+ Work item** to create a Story or Bug and **View work items** to open the selected Project's list. Open `/work-items` to find items by key or title and filter by Team, Project, Type, or State. Rows open the detail modal, and `/work-items/[id]` opens the shareable full-page view. Use **Settings → Work item templates** to manage Team checklist defaults and **Settings → Tags** to manage shared Tags.
 
 Open **Profile → Glossary** (`/glossary`) to search 311 terms and 23 aliases by name, abbreviation, older name, or definition. Filter by topic, source, or status. **Copy link to this term** shares a specific entry, such as `/glossary#normalized-velocity`. The 13 formulas use locally bundled KaTeX (`katex`) styles and fonts and work offline.
 
@@ -33,11 +35,12 @@ No environment file is required. Set optional variables in the launching shell; 
 | `AZUSA_NEXT_DIST_DIR`     | `.next`               | Next.js output; browser tests use `.next-playwright`              |
 | `NEXT_TELEMETRY_DISABLED` | `1`                   | Disable Next.js telemetry; also configured by the project         |
 
-For an isolated development experiment, set both database and backup paths:
+For an isolated development experiment, set both database and backup paths. `npm run db:seed` is optional: it creates the database there and fills it with mock data, including work items. It refuses to run when either path is unset or a database already exists, so delete the sandbox directory to start again.
 
 ```powershell
 $env:AZUSA_DB_DIR = '.azusa/sandbox/db'
 $env:AZUSA_BACKUP_DIR = '.azusa/sandbox/backups'
+npm run db:seed
 npm run dev
 ```
 

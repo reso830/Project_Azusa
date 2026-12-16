@@ -158,7 +158,15 @@ test('Board 10.1 capacity formula and bottom edge placement', async ({
   test.setTimeout(120000);
   await setCapacityFixtureActive(request, true);
   try {
-    await page.goto('/capacity?teamId=' + ids.team + '&piId=' + ids.pi);
+    await page.addInitScript(
+      (context) =>
+        localStorage.setItem(
+          'azusa:active-context:v1',
+          JSON.stringify(context),
+        ),
+      { trainId: ids.art, teamId: ids.team, piId: ids.pi, explicit: true },
+    );
+    await page.goto('/capacity');
     const kpis = page.getByRole('region', { name: 'Capacity summary' });
     for (const width of widths) {
       await page.setViewportSize({ width, height: 800 });

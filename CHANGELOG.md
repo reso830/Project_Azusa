@@ -2,6 +2,24 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.10.0] - 2026-12-14
+
+### Added
+
+- **Work Item Management** with Story and Bug creation from Projects & features, a searchable `/work-items` lookup, and shared detail views in a modal and at `/work-items/[id]`. Items have stable `WI-N` keys and Full Story, Light Story, or Bug layouts.
+- Planning and ownership fields, workflow transitions, checklists, Bug repro steps, Tags, discussion, and history. Work-item actions include Close, Reopen, Remove, Restore, Move to another team, Change type, and Duplicate with Undo.
+- **Settings → Work item templates** for Team checklist defaults and **Settings → Tags** for app-wide Tags.
+- Migration `0009_work_item_management.sql` adds work-item storage and seeds the canonical states and ART-level workflows. Database backups capture work items, their history, and their key sequence.
+- `npm run db:seed` fills a new throwaway database with mock organization, planning, and work-item data.
+
+### Changed
+
+- Migration `0010_allow_unassigned_sprint_work_items.sql` lets Stories and Bugs be scheduled into a Sprint before an Owner is assigned.
+- Closed work items are read-only until reopened.
+- Duplicated checklist items start at Not done. Target date edits save on blur or Enter, and Escape cancels the edit.
+
+The operator accepted F007 on 2026-12-16. See the [verification record](specs/007-work-item-management/tasks.md).
+
 ## [0.9.0] - 2026-12-13
 
 ### Added

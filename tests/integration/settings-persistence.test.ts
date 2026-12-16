@@ -14,7 +14,10 @@ import {
   updateCategory,
 } from '@/application/categories/category-service';
 import { createPi } from '@/application/organization/cadence-service';
-import { createTeam } from '@/application/organization/organization-service';
+import {
+  createTeam,
+  createTrain,
+} from '@/application/organization/organization-service';
 import {
   getAboutMetadata,
   getBackupAndDataView,
@@ -32,7 +35,6 @@ import {
   teamCategoryAllocations,
   teamCategoryDefaults,
   teamOverheadDefaults,
-  trains,
 } from '@/persistence/schema';
 import { APP_VERSION } from '@/persistence/version';
 
@@ -59,11 +61,11 @@ afterEach(async () => {
 }, 30000);
 
 async function settingsFixture() {
-  const [train] = await db
-    .insert(trains)
-    .values({ name: 'Settings ART' })
-    .returning();
-  const trainId = train!.id;
+  const { id: trainId } = await createTrain(
+    db,
+    { name: 'Settings ART' },
+    clock,
+  );
   const team = await createTeam(db, { trainId, name: 'Settings Team' }, clock);
   const [feature, maintenance, training] = await db
     .insert(categories)
@@ -337,7 +339,7 @@ it('exposes database health and About metadata even when the active database fai
   expect(await getBackupAndDataView(options)).toMatchObject({
     database: {
       status: 'healthy',
-      schemaVersion: '0008_project_feature_registry',
+      schemaVersion: '0010_allow_unassigned_sprint_work_items',
       issue: null,
       nextSteps: null,
     },
