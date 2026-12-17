@@ -1,5 +1,6 @@
 import type { DestinationId, GlossaryDestination } from './types';
 export const IMPLEMENTED_DESTINATION_ROUTES = {
+  'team-backlog': '/backlog',
   'capacity-planner': '/capacity',
   'team-calendar': '/calendar',
   'projects-and-features': '/projects',
@@ -89,7 +90,7 @@ export const GLOSSARY_DESTINATIONS: Record<DestinationId, GlossaryDestination> =
     'team-pi-board': future('team-pi-board', 'Team PI board'),
     'art-program-board': future('art-program-board', 'ART program board'),
     'team-pi-brief': future('team-pi-brief', 'Team PI brief'),
-    'team-backlog': future('team-backlog', 'Team backlog'),
+    'team-backlog': implemented('team-backlog', 'Team backlog'),
     'sprint-planning': future('sprint-planning', 'Sprint planning'),
     'sprint-board': future('sprint-board', 'Sprint board'),
     'start-sprint': future('start-sprint', 'Start sprint'),

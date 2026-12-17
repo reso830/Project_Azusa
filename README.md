@@ -1,10 +1,12 @@
 # Azusa
 
-Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.10.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
+Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.11.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
 
 Use **Capacity Planner** and **Team calendar** for capacity and availability, and **PI → Projects & features** for the Project and Feature registry. The profile menu opens **Preferences**, **Settings**, **Glossary**, and **About**. The [feature roadmap](docs/feature-roadmap.md) tracks implementation and operator acceptance.
 
 In **Projects & features**, use **+ Work item** to create a Story or Bug and **View work items** to open the selected Project's list. Open `/work-items` to find items by key or title and filter by Team, Project, Type, or State. Rows open the detail modal, and `/work-items/[id]` opens the shareable full-page view. Use **Settings → Work item templates** to manage Team checklist defaults and **Settings → Tags** to manage shared Tags.
+
+Open **Sprint → Team backlog** (`/backlog`) to prioritize and schedule Stories and Bugs for the selected Team and PI. Filter by key or title, Type, Feature, Owner, State, or Blocked status. Drag rows using their handles, use keyboard reordering, or select destinations and Move up / Move down from the row menu. Click a title to edit the item or use **+ Work item** to create an unscheduled item for the selected Team. Ended Sprint sections appear while they contain unfinished work and permit moves out of the Sprint. See the [F008 feature brief](docs/features/008-team-backlog.md).
 
 Open **Profile → Glossary** (`/glossary`) to search 311 terms and 23 aliases by name, abbreviation, older name, or definition. Filter by topic, source, or status. **Copy link to this term** shares a specific entry, such as `/glossary#normalized-velocity`. The 13 formulas use locally bundled KaTeX (`katex`) styles and fonts and work offline.
 

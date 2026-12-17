@@ -1,12 +1,5 @@
 import { execFile } from 'node:child_process';
-import {
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -34,10 +27,10 @@ import {
   workflows,
   workflowStateOrder,
 } from '@/persistence/schema';
+import { copyMigrationsThrough } from '../support/backup-fixture';
 
-const migrations = path.resolve('src/persistence/migrations');
 const baselineTag = '0008_project_feature_registry';
-const latestTag = '0010_allow_unassigned_sprint_work_items';
+const latestTag = '0011_team_backlog_ranking';
 const actor = 'local:f007-test';
 
 const workItemTables = [
@@ -56,32 +49,6 @@ const workItemTables = [
   'workflow_states',
   'workflows',
 ];
-
-async function copyBaseline(folder: string) {
-  const journal = JSON.parse(
-    await readFile(path.join(migrations, 'meta', '_journal.json'), 'utf8'),
-  ) as {
-    entries: { tag: string }[];
-  };
-  const baselineIndex = journal.entries.findIndex(
-    ({ tag }) => tag === baselineTag,
-  );
-  expect(baselineIndex).toBeGreaterThanOrEqual(0);
-  const entries = journal.entries.slice(0, baselineIndex + 1);
-  await mkdir(path.join(folder, 'meta'), { recursive: true });
-  await writeFile(
-    path.join(folder, 'meta', '_journal.json'),
-    JSON.stringify({ ...journal, entries }),
-  );
-  await Promise.all(
-    entries.map(({ tag }) =>
-      copyFile(
-        path.join(migrations, `${tag}.sql`),
-        path.join(folder, `${tag}.sql`),
-      ),
-    ),
-  );
-}
 
 async function readPublicRows(
   client: PGlite,
@@ -187,10 +154,10 @@ async function insertStory(client: PGlite, id: string) {
     )
     INSERT INTO work_items
       (id, work_item_key, item_type, train_id, project_id, team_id, feature_id,
-       category_id, pi_id, sprint_id, owner_id, state_id, size_sp, title, milestone_id)
+       category_id, pi_id, sprint_id, owner_id, state_id, size_sp, title, milestone_id, backlog_rank)
     SELECT $1, 'WI-' || next_key.last_number, 'story', 'art', 'project', 'team', 'feature',
        'story-category', 'pi', 'sprint', '61daaf34-dacf-413c-8691-0797a3ce40ab',
-       workflow_states.id, 5, 'Saved card selector', 'milestone'
+       workflow_states.id, 5, 'Saved card selector', 'milestone', next_key.last_number * 1024
     FROM next_key CROSS JOIN workflow_states WHERE workflow_states.slug = 'new'
     RETURNING work_item_key`,
     [id],
@@ -208,9 +175,9 @@ async function seedWorkItemRecords(client: PGlite) {
     INSERT INTO work_items
       (id, work_item_key, item_type, train_id, project_id, team_id, category_id,
        state_id, title, bug_severity, bug_environment, bug_root_cause_type,
-       created_by_duplicate, related_source_item_id, mutation_version)
+       created_by_duplicate, related_source_item_id, mutation_version, backlog_rank)
     SELECT 'bug', 'WI-' || last_number, 'bug', 'art', 'project', 'team', 'bug-category',
-       workflow_states.id, 'Card fails to load', 's2', 'qa', 'code', true, 'story', 3
+       workflow_states.id, 'Card fails to load', 's2', 'qa', 'code', true, 'story', 3, last_number * 1024
     FROM next_key CROSS JOIN workflow_states WHERE workflow_states.slug = 'triage';
     INSERT INTO work_item_repro_steps (id, work_item_id, sort_order, step_text)
       VALUES ('step', 'bug', 0, 'Open the saved-card selector');
@@ -247,7 +214,7 @@ it('upgrades a populated 0008 database and round-trips the complete F007 data th
   const baseline = path.join(root, 'migrations');
   const restoredDir = path.join(root, 'restored');
   try {
-    await copyBaseline(baseline);
+    await copyMigrationsThrough(baseline, baselineTag);
     const original = await getDbContext({
       ...options,
       migrationsFolder: baseline,
@@ -265,7 +232,7 @@ it('upgrades a populated 0008 database and round-trips the complete F007 data th
     expect(upgraded.startupBackup.trigger).toBe('auto');
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       applied: true,
-      count: 11,
+      count: 12,
       latestTag,
     });
     expect(await readPublicRows(upgraded.client, Object.keys(before))).toEqual(

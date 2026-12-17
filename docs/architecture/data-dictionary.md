@@ -1,6 +1,6 @@
 # Physical data dictionary
 
-F001–F007 and F020–F021 / application 0.10.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
+F001–F008 and F020–F021 / application 0.11.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
 
 ## `app_metadata` and `auditColumns()`
 
@@ -20,7 +20,7 @@ Timestamps represent UTC instants and serialize as ISO strings (`Z`) in generate
 
 | Key                     | `value` payload                                                                                                           | Write semantics                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.10.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
+| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.11.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
 | `local_operator_member_id` | `memberId` (Member ID) | Written after explicit selection of an active Member and removed on unlink. The JSON value has no foreign key. The service detects missing or archived Members on read. |
 | `diagnostic.last_check` | `note` nonempty string up to 280 characters, `checkCount` nonnegative integer, `checkedAt` ISO datetime                   | Strict request trims note, defaults to `Manual diagnostic check`; blank/unknown fields rejected. First count 1; SQL-side increment on subsequent writes preserves ID/creation audit. |
 
@@ -141,6 +141,18 @@ Only the latest estimate revision can be edited. An edit preserves `revision_num
 
 Migration `0009` seeds the ten shared States and both workflows for existing ARTs. ART creation seeds both workflows for new ARTs, and category creation resolves Feature and Standard to Delivery and Maintenance Bugs to Bug. Owned checklist, repro, comment, history, and Tag-link rows cascade on permanent work-item deletion. The [F007 data model](../../specs/007-work-item-management/data-model.md) details field-level constraints and service validation.
 
+## F008 Team Backlog
+
+| Field or index | Storage and invariants |
+| --- | --- |
+| `work_items.backlog_rank` | `integer NOT NULL`, one persisted ordering spanning all items owned by a Team. Settled ranks are positive, normally spaced by 1024. Migration backfills by `created_at`, numeric `WI-N` key suffix, then `id` within each Team. |
+| `work_items_team_backlog_rank_unique` | Unique B-tree index on `(team_id, backlog_rank)`, including Removed rows. Enforces one unique rank per Team. |
+| `work_items_team_active_rank_idx` | B-tree index on `(team_id, is_removed, backlog_rank)` for active list reads. |
+
+`rebalanceTeamBacklogRanks` in the [work-item store](../../src/application/work-items/work-item-store.ts) uses a Team-locked transaction with two raw SQL updates: assign distinct negative positions, then multiply by -1024 to restore positive gaps. No positive `CHECK` is imposed so the transient negative values are valid within that transaction. Existing item audit fields and `mutation_version` are preserved during rebalancing. Anchored moves validate the moved item and anchor mutation versions before computing rank. Creation, duplication, restoration, transfers, menu section moves, and modal/page Sprint changes allocate a bottom rank.
+
+Sprint assignment continues to use `sprint_id` and `pi_id`. A changed Sprint resets Stretch (`commitment_type = committed`, `stretch_reason = NULL`) when applicable and records the planning change in existing History. Ended-Sprint sections, the Team-scoped started-Sprint guard, section counts, and flags are derived. Carry-over metadata is a read-model contract for F015 and introduces no persisted columns. See the [F008 data model](../../specs/008-team-backlog/data-model.md) and [ADR 0010](decisions/0010-team-backlog.md).
+
 ## Migration structures
 
 - `src/persistence/migrations/0000_foundation_init.sql`: initial table and constraints.
@@ -154,6 +166,7 @@ Migration `0009` seeds the ten shared States and both workflows for existing ART
 - `src/persistence/migrations/0008_project_feature_registry.sql`: Adds the four F006 registry tables and their constraints.
 - `src/persistence/migrations/0009_work_item_management.sql` and `meta/0009_snapshot.json`: Adds the fourteen F007 tables, seeds canonical workflow data and the global counter, and backfills development-category workflow references.
 - `src/persistence/migrations/0010_allow_unassigned_sprint_work_items.sql` and `meta/0010_snapshot.json`: Keeps the Sprint-to-PI constraint and allows a scheduled work item without an Owner.
+- `src/persistence/migrations/0011_team_backlog_ranking.sql` and `meta/0011_snapshot.json`: Adds and deterministically backfills Team-scoped ranks, sets `NOT NULL`, and creates the Team/rank uniqueness and active-read indexes. Existing work-item IDs, fields, versions, and audit history are preserved.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.

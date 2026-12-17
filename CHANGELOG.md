@@ -2,6 +2,24 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.11.0] - 2026-12-18
+
+### Added
+
+- **Team Backlog** (`/backlog`) groups ranked Stories and Bugs by selected Team and PI into temporary Ended Sprint, Current Sprint, Upcoming Sprint, and unscheduled Backlog sections. Section totals reflect current estimates, and rows show applicable Blocked, Aging, Missed target, and Stretch indicators.
+- An always-visible filter bar supports search by key or title, Type, Feature, Owner, State, and Blocked status. Drag-and-drop with `@dnd-kit`, keyboard reordering, and Move up / Move down or section destinations in the move menu support ranking and scheduling.
+- Migration `0011_team_backlog_ranking.sql` adds deterministically backfilled, gap-spaced Team-scoped `backlog_rank` with a unique Team/rank index and transactional rebalancing.
+- The Glossary's Team Backlog destination now links to `/backlog`.
+
+### Changed
+
+- Sprint changes through the Backlog and shared Work Item views use one operation. Changing or clearing a Sprint resets Stretch to Committed, clears its reason, and records the change in History. Same-Sprint reorders preserve Stretch. Clearing Sprint from the Backlog preserves PI.
+- New, duplicated, restored, transferred, menu-moved, and modal/page-rescheduled items append at the destination's bottom. Anchored moves validate item and anchor versions and refetch authoritative order after conflicts or deleted anchors.
+- Ended Sprints remain visible while they contain unfinished active work and cannot receive incoming work. Closed items must be reopened before changing Sprint. A Team-scoped started-Sprint guard reserves mid-Sprint replanning for F013 when lifecycle state becomes available.
+- Shared creation and detail modals refresh Backlog immediately after saving and use the same viewer timezone for scheduling decisions.
+
+F008 is implemented and awaits final verification and operator UAT. See the [F008 tasks](specs/008-team-backlog/tasks.md).
+
 ## [0.10.0] - 2026-12-14
 
 ### Added

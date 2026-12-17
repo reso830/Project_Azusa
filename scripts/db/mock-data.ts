@@ -87,7 +87,7 @@ export async function seedMockData(
         role,
         avatarColor,
       },
-      { today },
+      { today: day(-14) },
     );
   const sam = await member(kestrel, 'Sam Rivera', 'SR', 'SM', '#2F62C8');
   const pat = await member(kestrel, 'Pat Okafor', 'PO', 'PO', '#7A4CC2');
@@ -239,7 +239,12 @@ export async function seedMockData(
       });
 
   // Work items
-  const work = (title: string, category: string, fields: object = {}) =>
+  const work = (
+    title: string,
+    category: string,
+    fields: object = {},
+    creationDate = today,
+  ) =>
     createWorkItem(
       db,
       {
@@ -249,7 +254,7 @@ export async function seedMockData(
         title,
         ...fields,
       },
-      { today },
+      { today: creationDate },
     );
   const setState = (item: WorkItemDetail, slug: string) =>
     updateWorkItem(
@@ -421,11 +426,18 @@ export async function seedMockData(
       acceptanceCriteria: ['Cards show brand, last four digits and expiry'],
       tagNames: ['cards'],
     },
+    day(-14),
   );
   await setChecklist(closed, 'ac', ['done']);
   await setChecklist(closed, 'dor', ['done', 'done', 'done']);
   await setChecklist(closed, 'dod', ['done', 'done', 'done']);
   await closeWorkItem(db, closed.id, {}, { today });
+  await work(
+    'Review saved-card expiry edge cases',
+    feature,
+    { ...planned(sprint1, lee), sizeSp: 2 },
+    day(-14),
+  );
 
   const parked = await work(
     'Explain why a card was declined in plain language, including the next step the customer can take and when they should contact their bank instead of support',

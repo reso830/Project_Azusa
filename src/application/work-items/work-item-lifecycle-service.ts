@@ -36,7 +36,10 @@ import {
   type OrganizationTransaction,
 } from '../organization/errors';
 import { readWorkItemDetail } from './work-item-read-service';
+import { applySprintChangeInTx } from '../backlog/sprint-change';
 import {
+  allocateNextBottomBacklogRank,
+  assertWorkItemEditable,
   bugColumns,
   bugFields,
   categoryType,
@@ -45,6 +48,7 @@ import {
   getWorkflow,
   insertWorkItem,
   lockEditableWorkItem,
+  lockItemWithTeamLock,
   lockWorkItem,
   readChecklists,
   recordHistory,
@@ -206,7 +210,7 @@ export async function restoreWorkItem(
 ) {
   const { stateId } = validate(RestoreWorkItemSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockWorkItem(tx, id);
+    const item = await lockItemWithTeamLock(tx, id);
     if (!item.isRemoved)
       throw new ConflictError('Only a Removed work item can be restored.');
     const workflow = await getWorkflow(
@@ -228,6 +232,7 @@ export async function restoreWorkItem(
         isRemoved: false,
         removedReason: null,
         removedNote: null,
+        backlogRank: await allocateNextBottomBacklogRank(tx, item.teamId),
       },
       actor,
       'restored',
@@ -388,7 +393,8 @@ export async function moveWorkItemTeam(
 ) {
   const data = validate(MoveTeamSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockEditableWorkItem(tx, id);
+    const item = await lockItemWithTeamLock(tx, id, data.targetTeamId);
+    await assertWorkItemEditable(tx, item);
     if (item.mutationVersion !== data.expectedMutationVersion)
       throw new ConflictError(
         'Work item changed since preview; refresh Move dialog before confirming',
@@ -458,9 +464,15 @@ export async function moveWorkItemTeam(
           .from(features)
           .where(eq(features.id, item.featureId))
       : [];
+    const sprintChange = await applySprintChangeInTx(tx, item, null, actor, {
+      ...options,
+      skipHistoryWrite: true,
+    });
     const after = await updateLockedItem(tx, id, actor, {
+      ...sprintChange.patch,
       trainId: train.id,
       teamId: team.id,
+      backlogRank: await allocateNextBottomBacklogRank(tx, team.id),
       projectId,
       categoryId,
       stateId,
@@ -489,7 +501,9 @@ export async function moveWorkItemTeam(
       id,
       actor,
       'team_moved',
-      'Moved work item to another Team',
+      sprintChange.stretchWasReset
+        ? 'Moved work item to another Team; Sprint cleared and Stretch reset to Committed'
+        : 'Moved work item to another Team',
       {
         fromTeamId: item.teamId,
         toTeamId: team.id,
@@ -503,6 +517,13 @@ export async function moveWorkItemTeam(
         clearedOwnerId: item.ownerId,
         clearedPiId: item.piId,
         clearedSprintId: item.sprintId,
+        ...(sprintChange.stretchWasReset
+          ? {
+              fromCommitmentType: item.commitmentType,
+              toCommitmentType: after.commitmentType,
+              clearedStretchReason: item.stretchReason,
+            }
+          : {}),
         clearedMilestoneId: item.milestoneId,
       },
     );
@@ -518,7 +539,7 @@ export async function duplicateWorkItem(
 ) {
   const data = validate(DuplicateWorkItemSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockWorkItem(tx, id);
+    const item = await lockItemWithTeamLock(tx, id);
     const category = await getCategory(tx, item.categoryId);
     requireActive(category, 'Category');
     requireActive(
@@ -544,6 +565,7 @@ export async function duplicateWorkItem(
       trainId: item.trainId,
       projectId: item.projectId,
       teamId: item.teamId,
+      backlogRank: await allocateNextBottomBacklogRank(tx, item.teamId),
       categoryId: item.categoryId,
       featureId: item.featureId,
       title: data.title,

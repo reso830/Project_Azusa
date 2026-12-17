@@ -1,5 +1,9 @@
-import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
+import {
+  BACKLOG_RANK_STEP,
+  computeNextBottomRank,
+} from '@/domain/backlog/ranking';
 import { getServerTodayIsoDate } from '@/domain/calendar/iso-week';
 import {
   deriveWorkItemLayout,
@@ -10,6 +14,7 @@ import {
 } from '@/domain/work-items';
 import {
   categories,
+  teams,
   workflowStates,
   workflows,
   workflowStateOrder,
@@ -29,6 +34,7 @@ import {
   type OrganizationTransaction,
 } from '../organization/errors';
 import { resolveWorkItemActor } from './actor-resolver';
+import type { SprintStartedCheck } from '../backlog/sprint-change';
 
 export type WorkItem = typeof workItems.$inferSelect;
 export type WorkItemInsert = typeof workItems.$inferInsert;
@@ -39,6 +45,8 @@ export type CommitmentHistoryCheck = (
 ) => boolean | Promise<boolean>;
 export type WorkItemOptions = {
   today?: string;
+  tz?: string;
+  isSprintStarted?: SprintStartedCheck;
   hasCommitmentHistory?: CommitmentHistoryCheck;
 };
 
@@ -113,11 +121,112 @@ export async function lockWorkItem(tx: OrganizationTransaction, id: string) {
   );
 }
 
+export async function lockTeamForRanking(
+  tx: OrganizationTransaction,
+  teamId: string,
+) {
+  requireRecord(
+    await tx
+      .select({ id: teams.id })
+      .from(teams)
+      .where(eq(teams.id, teamId))
+      .for('update'),
+    'Team',
+  );
+}
+
+export async function lockTeamsForTransfer(
+  tx: OrganizationTransaction,
+  fromTeamId: string,
+  toTeamId: string,
+) {
+  await tx
+    .select({ id: teams.id })
+    .from(teams)
+    .where(inArray(teams.id, [fromTeamId, toTeamId]))
+    .orderBy(asc(teams.id))
+    .for('update');
+}
+
+export async function lockItemWithTeamLock(
+  tx: OrganizationTransaction,
+  id: string,
+  toTeamId?: string,
+) {
+  const { teamId } = requireRecord(
+    await tx
+      .select({ teamId: workItems.teamId })
+      .from(workItems)
+      .where(eq(workItems.id, id)),
+    'Work item',
+  );
+  if (toTeamId === undefined) await lockTeamForRanking(tx, teamId);
+  else await lockTeamsForTransfer(tx, teamId, toTeamId);
+
+  const item = await lockWorkItem(tx, id);
+  if (item.teamId !== teamId)
+    throw new ConflictError(
+      'Work item changed Teams; refresh before retrying.',
+    );
+  return item;
+}
+
+// The caller holds the Team lock. Raw updates leave unrelated audit fields intact.
+export async function rebalanceTeamBacklogRanks(
+  tx: OrganizationTransaction,
+  teamId: string,
+) {
+  await tx.execute(sql`
+    WITH ranked AS (
+      SELECT id, row_number() OVER (ORDER BY backlog_rank) AS position
+      FROM work_items
+      WHERE team_id = ${teamId}
+    )
+    UPDATE work_items AS item
+    SET backlog_rank = -ranked.position
+    FROM ranked
+    WHERE item.id = ranked.id
+  `);
+  await tx.execute(sql`
+    UPDATE work_items
+    SET backlog_rank = -backlog_rank * ${BACKLOG_RANK_STEP}
+    WHERE team_id = ${teamId}
+  `);
+}
+
+export async function allocateNextBottomBacklogRank(
+  tx: OrganizationTransaction,
+  teamId: string,
+) {
+  async function readBottomRank() {
+    const [row] = await tx
+      .select({ maxRank: max(workItems.backlogRank) })
+      .from(workItems)
+      .where(eq(workItems.teamId, teamId));
+    return computeNextBottomRank(row?.maxRank ?? null);
+  }
+
+  const next = await readBottomRank();
+  if ('rank' in next) return next.rank;
+  await rebalanceTeamBacklogRanks(tx, teamId);
+  const rebalanced = await readBottomRank();
+  if ('rank' in rebalanced) return rebalanced.rank;
+  throw new ConflictError('The Team backlog has no room for another rank.');
+}
+
 export async function lockEditableWorkItem(
   tx: OrganizationTransaction,
   id: string,
 ) {
   const item = await lockWorkItem(tx, id);
+  await assertWorkItemEditable(tx, item);
+  return item;
+}
+
+export async function assertWorkItemEditable(
+  tx: OrganizationTransaction,
+  item: WorkItem,
+) {
   if (item.stateId) {
     const [state] = await tx
       .select({ slug: workflowStates.slug })
@@ -126,7 +235,6 @@ export async function lockEditableWorkItem(
     if (state?.slug === 'closed')
       throw new ConflictError('Reopen the work item before editing it.');
   }
-  return item;
 }
 
 export function touchFields(actor: string) {
@@ -156,8 +264,15 @@ export async function updateLockedItem(
 export async function insertWorkItem(
   tx: OrganizationTransaction,
   actor: string,
-  values: Omit<WorkItemInsert, 'workItemKey'>,
+  values: Omit<WorkItemInsert, 'workItemKey' | 'backlogRank'> & {
+    backlogRank?: number;
+  },
 ) {
+  let backlogRank = values.backlogRank;
+  if (backlogRank === undefined) {
+    await lockTeamForRanking(tx, values.teamId);
+    backlogRank = await allocateNextBottomBacklogRank(tx, values.teamId);
+  }
   const { lastNumber } = requireRecord(
     await tx
       .update(workItemKeySequences)
@@ -174,6 +289,7 @@ export async function insertWorkItem(
       .insert(workItems)
       .values({
         ...values,
+        backlogRank,
         workItemKey: `WI-${lastNumber}`,
         createdBy: actor,
         updatedBy: actor,

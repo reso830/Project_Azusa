@@ -80,7 +80,11 @@ it('keeps registry estimates distinct from Story roll-ups and retains older name
   expect(getTermById('estimate-history')?.def).toContain('read-only');
 });
 it('links only shipped screens', () => {
-  expect(Object.keys(routes)).toHaveLength(16);
+  expect(Object.keys(routes)).toHaveLength(17);
+  expect(destinations['team-backlog']).toMatchObject({
+    implemented: true,
+    route: '/backlog',
+  });
   expect(Object.keys(destinations)).toHaveLength(30);
   for (const [key, d] of Object.entries(destinations)) {
     expect(d.id).toBe(key);

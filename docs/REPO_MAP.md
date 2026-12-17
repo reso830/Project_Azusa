@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.10.0 includes F001–F007, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
+Azusa 0.11.0 includes F001–F008, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
 
 ## Entry points and boundaries
 
@@ -134,6 +134,19 @@ See the [F022 package](../specs/022-glossary-contextual-help/) and [ADR 0008](ar
 | [Domain](../tests/unit/work-items-domain.test.ts), [service](../tests/integration/work-item-service.test.ts), [API](../tests/integration/work-item-api.test.ts), [migration/backup](../tests/integration/work-item-migration-backup.test.ts), [E2E](../tests/e2e/work-items.spec.ts), and [visual](../tests/visual/work-items.spec.ts) | Work-item rules, contracts, persistence, browser interactions, and layout checks. |
 
 See the [F007 package](../specs/007-work-item-management/) and [ADR 0009](architecture/decisions/0009-work-item-management.md).
+
+## F008 Team Backlog
+
+| Location | Responsibility |
+| --- | --- |
+| [Backlog domain](../src/domain/backlog/) | Pure rank math, section grouping, filters, flags, and move/read-model contracts. |
+| [Backlog application](../src/application/backlog/) and [work-item store](../src/application/work-items/work-item-store.ts) | Team-scoped transactional reads and moves, shared Sprint-change rules, rank allocation and rebalancing. |
+| [Backlog API](../src/app/api/backlog/) | `GET /api/backlog` and `POST /api/backlog/move`, including validated viewer timezone and versioned anchor placement. |
+| [Backlog route](../src/app/backlog/) and [workspace UI](../src/ui/backlog/) | Shell Team/PI context, filters, sections, sortable rows, keyboard and move-menu actions. Reuses the F007 creation/detail modals and F022 Glossary. |
+| [Work-item schema](../src/persistence/schema/work-items.ts) and [migration 0011](../src/persistence/migrations/0011_team_backlog_ranking.sql) | Team-scoped `backlog_rank`, deterministic upgrade and unique/read indexes. |
+| [Domain](../tests/unit/backlog-domain.test.ts), [service](../tests/integration/backlog-service.test.ts), [API](../tests/integration/backlog-api.test.ts), [migration/backup](../tests/integration/backlog-migration-backup.test.ts), [E2E](../tests/e2e/backlog.spec.ts), and [visual](../tests/visual/backlog.spec.ts) | Rank and grouping rules, concurrency, persistence, scheduling and browser behavior. |
+
+See the [F008 package](../specs/008-team-backlog/) and [ADR 0010](architecture/decisions/0010-team-backlog.md).
 
 ## Common modification paths
 

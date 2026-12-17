@@ -1,6 +1,7 @@
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { z } from 'zod';
-import { validate } from '@/application/organization/errors';
+import { validate, ValidationError } from '@/application/organization/errors';
+import { BacklogTimezoneSchema } from '@/domain/backlog';
 import {
   organizationDb,
   organizationResponse,
@@ -12,6 +13,24 @@ import {
 } from '@/app/api/organization/http';
 
 const emptyBody = z.strictObject({});
+export const sprintClockQuery = z.strictObject({
+  tz: BacklogTimezoneSchema.optional(),
+});
+
+export function viewerTimezone(request: Request, queryTz?: string) {
+  const header = request.headers.get('X-Azusa-Time-Zone');
+  const headerTz =
+    header === null ? undefined : validate(BacklogTimezoneSchema, header);
+  if (queryTz && headerTz && queryTz !== headerTz)
+    throw new ValidationError('Conflicting viewer timezones.');
+  return queryTz ?? headerTz;
+}
+
+export function readSprintClock(request: Request) {
+  return {
+    tz: viewerTimezone(request, readQuery(request, sprintClockQuery).tz),
+  };
+}
 type QueryOperation<T> = (db: PgliteDatabase, value: T) => Promise<unknown>;
 type ItemOperation = (db: PgliteDatabase, id: string) => Promise<unknown>;
 type ItemBodyOperation<T> = (

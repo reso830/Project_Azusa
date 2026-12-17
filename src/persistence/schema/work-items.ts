@@ -10,6 +10,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import {
   CHECKLIST_KINDS,
@@ -134,6 +135,7 @@ export const workItems = pgTable(
       .notNull()
       .default(false),
     mutationVersion: integer('mutation_version').notNull().default(0),
+    backlogRank: integer('backlog_rank').notNull(),
   },
   (t) => [
     foreignKey({
@@ -206,6 +208,15 @@ export const workItems = pgTable(
     index('work_items_sprint_idx').on(t.sprintId),
     index('work_items_state_idx').on(t.stateId),
     index('work_items_removed_updated_idx').on(t.isRemoved, t.updatedAt),
+    uniqueIndex('work_items_team_backlog_rank_unique').on(
+      t.teamId,
+      t.backlogRank,
+    ),
+    index('work_items_team_active_rank_idx').on(
+      t.teamId,
+      t.isRemoved,
+      t.backlogRank,
+    ),
   ],
 );
 

@@ -203,7 +203,7 @@ export function NewWorkItemModal({
   close: () => void;
   created: (item: WorkItemDetail, another: boolean) => void;
 }) {
-  const { selected } = useOrganizationContext();
+  const { selected, timeZone } = useOrganizationContext();
   const [scope, setScope] = useState(trainId ?? selected.train?.id ?? '');
   const [catalog, setCatalog] = useState<{
     scope: string;
@@ -258,7 +258,7 @@ export function NewWorkItemModal({
     const query = new URLSearchParams({ teamId });
     Promise.all([
       api<WorkItemDetail['pickerOptions']>(
-        `/api/work-items/draft-options?${query}`,
+        `/api/work-items/draft-options?${query}&tz=${encodeURIComponent(timeZone)}`,
         abort.signal,
       ),
       api<TeamTemplatesView>(
@@ -275,7 +275,7 @@ export function NewWorkItemModal({
       },
     );
     return () => abort.abort();
-  }, [teamId, editing]);
+  }, [teamId, editing, timeZone]);
 
   const current = catalog?.scope === scope ? catalog : undefined;
   const registry = current?.registry;
@@ -408,7 +408,7 @@ export function NewWorkItemModal({
     const { userStory, bug, ...fields } = draft.fields;
     try {
       const item = await api<WorkItemDetail>(
-        '/api/work-items',
+        '/api/work-items?tz=' + encodeURIComponent(timeZone),
         undefined,
         'POST',
         {

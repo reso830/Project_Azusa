@@ -39,10 +39,12 @@ vi.mock(import('@/persistence/client'), async (original) => ({
 }));
 let f: Awaited<ReturnType<typeof workItemFixture>>;
 beforeAll(async () => {
+  vi.setSystemTime(new Date('2027-01-20T12:00:00Z'));
   f = await workItemFixture();
 }, 30000);
 afterAll(async () => {
   await f?.client.close();
+  vi.useRealTimers();
 });
 beforeEach(() => {
   vi.resetAllMocks();
