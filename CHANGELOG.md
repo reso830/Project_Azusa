@@ -7,12 +7,14 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 ### Added
 
 - **Team Backlog** (`/backlog`) groups ranked Stories and Bugs by selected Team and PI into temporary Ended Sprint, Current Sprint, Upcoming Sprint, and unscheduled Backlog sections. Section totals reflect current estimates, and rows show applicable Blocked, Aging, Missed target, and Stretch indicators.
-- An always-visible filter bar supports search by key or title, Type, Feature, Owner, State, and Blocked status. Drag-and-drop with `@dnd-kit`, keyboard reordering, and Move up / Move down or section destinations in the move menu support ranking and scheduling.
+- Team Backlog shows complete sections without a filter bar. Search through Work items (`/work-items`), or use API filters. Select a linked Feature to open its details. Drag-and-drop with `@dnd-kit`, keyboard reordering, and Move up / Move down or section destinations in the move menu support ranking and scheduling.
 - Migration `0011_team_backlog_ranking.sql` adds deterministically backfilled, gap-spaced Team-scoped `backlog_rank` with a unique Team/rank index and transactional rebalancing.
-- The Glossary's Team Backlog destination now links to `/backlog`.
+- The Glossary links to `/backlog` and scrolls the term list to the selected entry.
 
 ### Changed
 
+- Backlog columns scale on wide screens. Move destinations show dates, and successful moves display a toast. Sprint Board and Plan Sprint controls remain disabled.
+- Full-page work items link to Team Backlog without an extra breadcrumb. Updated action menus include disabled Follow. Tag entry uses compact confirm and cancel controls, and category tooltips dismiss on pointer exit.
 - Sprint changes through the Backlog and shared Work Item views use one operation. Changing or clearing a Sprint resets Stretch to Committed, clears its reason, and records the change in History. Same-Sprint reorders preserve Stretch. Clearing Sprint from the Backlog preserves PI.
 - New, duplicated, restored, transferred, menu-moved, and modal/page-rescheduled items append at the destination's bottom. Anchored moves validate item and anchor versions and refetch authoritative order after conflicts or deleted anchors.
 - Ended Sprints remain visible while they contain unfinished active work and cannot receive incoming work. Closed items must be reopened before changing Sprint. A Team-scoped started-Sprint guard reserves mid-Sprint replanning for F013 when lifecycle state becomes available.

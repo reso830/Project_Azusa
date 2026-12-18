@@ -12,12 +12,14 @@
 
 ## Phase Summary
 
+> **Round 1 UAT supersedes the original Phase 04–06 filter-bar requirements and checks below.** D2 was retired. The UI shows complete sections, with search in F007 Work items and filtering retained in the API. D3 now shows disabled Sprint Board and Plan Sprint buttons. The original tasks and their results are retained for traceability.
+
 | Phase | Focus | Task IDs | User Stories |
 |---|---|---|---|
 | **01** | Setup (`@dnd-kit`) & Pure Backlog Domain Rules + Unit Tests | `T001–T005` | `US1, US2, US3, US4` |
 | **02** | Persistence Schema, Additive Migration `0011`, Bottom-Append Hooks & Migration/Backup Tests | `T006–T009` | `US2, US5, US6` |
 | **03** | Shared Sprint-Change Service, Ended/Started Guards, Backlog Services, HTTP API, Seed Alignment & Integration/Contract Tests | `T010–T015` | `US1, US2, US3, US4, US5, US6` |
-| **04** | Team Backlog UI (Board 5b + v4.1 Visual Fidelity), Drag-and-Drop, Filter Bar, Modal Refresh, Glossary Promotion & Playwright Suites | `T016–T023` | `US1, US2, US3, US4, US5` |
+| **04** | Team Backlog UI (Board 5b + v4.1 Visual Fidelity), Drag-and-Drop, Feature Details, Modal Refresh, Glossary Promotion & Playwright Suites | `T016–T023` | `US1, US2, US3, US4, US5` |
 | **05** | Release Prep (Version Sync `0.11.0` & Living Documentation) | `T024–T029` | `US6` |
 | **06** | Feature Verification (Full Quality Gates, Real-Browser Walkthrough & UAT Handoff) | `T030–T036` | `US1, US2, US3, US4, US5, US6` |
 
@@ -201,7 +203,7 @@
 
 ---
 
-## Phase 04: Team Backlog UI (Board 5b + v4.1 Visual Fidelity), Drag-and-Drop, Filter Bar, Modal Refresh, Glossary Promotion & Playwright Suites
+## Phase 04: Team Backlog UI (Board 5b + v4.1 Visual Fidelity), Drag-and-Drop, Feature Details, Modal Refresh, Glossary Promotion & Playwright Suites
 
 **Purpose**: Activate `/backlog` with Board 5b + Handoff v4.1 visual fidelity (`1440px` baseline; responsive `1024px`/`768px`), `@dnd-kit` drag-and-drop and keyboard/`Move up`/`Move down` reordering, always-visible compact filter bar (`A5`), temporary Ended Sprint sections (`A6`), shared F007 modals with refresh-on-save (`onMutated`), F022 Glossary destination promotion (published when `/backlog` ships), and Playwright visual/E2E/a11y suites (`Constitution Principles II, V & VII`).
 
@@ -221,7 +223,7 @@
   - **Constraints**: Never restore a stale pre-drag snapshot after `409`; omit Sprint Board/Planning icons (`D3`).
   - **Done when**: Tier 1 geometry checks (`T021`) pass and Tier 2 screenshots are reviewed against Board 5b.
 
-- [x] **T017** `[P]` `[US4]` Implement always-visible compact `BacklogFilterBar` directly below the title row
+- [x] **T017** **(superseded by Round 1 UAT, D2 retired)** `[P]` `[US4]` Implement always-visible compact `BacklogFilterBar` directly below the title row
   - **Target files/components**: `src/ui/backlog/BacklogFilterBar.tsx`
   - **Expected behavior**:
     - Render compact, always-visible filter bar (`A5`, `D2` — no collapsible toggle) directly below the title row: Search input (by `WI-N` key or title), Type picker (`All`, `Story`, `Bug`), Feature picker (in-scope Features + `No feature`), Owner picker (Team Members + `Unassigned`), State picker (all workflow states, matching across all sections even where State column is hidden), Blocked toggle, and Clear button (visible when any filter is active).
@@ -363,7 +365,13 @@
 
 ## Verification Record
 
-### Verification Summary
+### Round 1 UAT and PR #17 follow-up
+
+- `160ea60` removed the filter bar, restored disabled section controls, added linked Feature details, proportional columns, destination notes and transient move feedback. Work items gained streamlined actions and tags, corrected tooltip dismissal and full-page navigation without the extra breadcrumb. Glossary links now scroll the list to the selected term.
+- The operator confirmed all Round 1 issues were addressed and reported no further Round 2 findings. Sprint Goal creation remains deferred.
+- [Run 50340456460](https://github.com/reso830/Project_Azusa/actions/runs/50340456460) on `b4fcb3c` failed because the shell expected the retired filter bar. Both shell suites now assert its absence and still require the creation control and implemented screen.
+
+### Earlier Phase 06 verification summary
 
 - Status: PASS
 - Feature: F008 — Team Backlog

@@ -155,7 +155,7 @@ test('keyboard-only shell navigation reaches all ten destinations', async ({
       const main = page.getByRole('main');
       await expect(
         main.getByRole('group', { name: 'Backlog filters' }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       await expect(
         main.getByRole('button', { name: '+ Work item', exact: true }),
       ).toBeVisible();

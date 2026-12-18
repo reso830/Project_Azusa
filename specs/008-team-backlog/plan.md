@@ -213,7 +213,7 @@ flowchart TD
 - **Pages & UI**:
   - Modify `src/app/backlog/page.tsx`
   - Modify `src/ui/work-items/WorkItemModal.tsx`, `src/ui/work-items/WorkItemPageClient.tsx`, `src/ui/work-items/WorkItemDetailView.tsx`, and `src/ui/work-items/NewWorkItemModal.tsx` (add optional `onMutated?: () => void` callback on `WorkItemModal`/`WorkItemRecord` for refresh-on-save, and forward the resolved viewer timezone `X-Azusa-Time-Zone` / `tz` on F007 draft-options, detail, create, and PATCH browser calls so F007 pickers and writes stay aligned with `/backlog` around midnight when no home timezone is saved)
-  - Add `src/ui/backlog/` (`TeamBacklogWorkspace.tsx`, `BacklogFilterBar.tsx`, `BacklogSectionCard.tsx`, `BacklogItemRow.tsx`, `BacklogMoveMenu.tsx`, `backlog.module.css`)
+  - Add `src/ui/backlog/` (`TeamBacklogWorkspace.tsx`, `BacklogFeatureModal.tsx`, `dateRange.ts`, `BacklogSectionCard.tsx`, `BacklogItemRow.tsx`, `BacklogMoveMenu.tsx`, `backlog.module.css`)
 - **Documentation**:
   - Add `docs/architecture/decisions/0010-team-backlog.md`
   - Modify `docs/architecture/domain-model.md`, `docs/architecture/data-dictionary.md`, `docs/architecture/overview.md`, `docs/REPO_MAP.md`, `docs/feature-roadmap.md`, `README.md`, `docs/operations/database-and-recovery.md`, `CHANGELOG.md`

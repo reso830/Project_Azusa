@@ -92,8 +92,8 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - Dependencies: F003, F006, F022.
 
 - [ ] **F008 — Team Backlog**
-  - Implemented and verified for 0.11.0, pending operator UAT. See the [feature brief](features/008-team-backlog.md) and [verification tasks](../specs/008-team-backlog/tasks.md).
-  - PO-ranked Team work list grouped into temporary Ended Sprints, Current Sprint, Upcoming Sprints, and Backlog. Supports ranking, filtering/search, scheduling changes, and the F015 carry-over display contract. Rank is the priority for all work-item types. Sprint Planning entry belongs to F013.
+  - Implemented for 0.11.0. The operator confirmed all Round 1 issues were addressed and had no further Round 2 findings. See the [feature brief](features/008-team-backlog.md) and [verification tasks](../specs/008-team-backlog/tasks.md).
+  - PO-ranked Team work list grouped into temporary Ended Sprints, Current Sprint, Upcoming Sprints, and Backlog. Shows complete sections with linked Feature details. Search is available in Work items and filtering through the API. Supports ranking, scheduling changes, and the F015 carry-over display contract. Rank is the priority for all work-item types. Sprint Planning entry belongs to F013.
   - Dependencies: F006, F007, F002.
 
 - [ ] **F009 — Team PI Board & Allocation**
