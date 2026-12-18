@@ -79,7 +79,7 @@ test('F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths', asyn
     const modal = page.getByRole('dialog', { name: 'Work item details' });
     await expect(
       modal.getByRole('heading', { name: fixture.story.title, exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 20_000 });
     await shot('detail-modal', width, modal);
     await modal
       .getByRole('button', { name: 'Close story', exact: true })

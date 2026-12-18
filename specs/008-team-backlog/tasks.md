@@ -335,25 +335,25 @@
 
 **Purpose**: Execute full final verification against the completed F008 candidate AFTER Release Prep using `scripts/prompts/agent-07-feature-verification.md`.
 
-- [ ] **T030** `[US1–US6]` Execute all standard quality gates
+- [x] **T030** `[US1–US6]` Execute all standard quality gates
   - **Commands**: `npm run test:run`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`
   - **Expected result**: All 5 commands exit `0` with zero failures.
 
-- [ ] **T031** `[US6]` Verify migration `0010 → 0011` and `db:backup`/`db:restore` recovery
+- [x] **T031** `[US6]` Verify migration `0010 → 0011` and `db:backup`/`db:restore` recovery
   - **Expected result**: `tests/integration/backlog-migration-backup.test.ts` and full integration suite pass on real PGlite, verifying deterministic `backlog_rank` backfill, `UNIQUE (team_id, backlog_rank)`, and full backup/restore round-trip.
 
 - [ ] **T032** `[US1, US2, US4]` Execute full visual regression suite and review Tier 2 screenshots
   - **Commands**: `npm run test:visual`
   - **Expected result**: All visual specs pass; Tier 2 screenshots of `/backlog` at `1440px` reviewed against `screenshots/05b-team-backlog.png` + v4.1 §1.3 (confirming documented deviations `D1–D8`).
 
-- [ ] **T033** `[US1–US5]` Execute full E2E and accessibility suite
+- [x] **T033** `[US1–US5]` Execute full E2E and accessibility suite
   - **Commands**: `npm run test:e2e`
   - **Expected result**: All E2E specs and `@axe-core/playwright` checks (`1440px`, `1024px`, `768px`) pass with zero violations.
 
 - [ ] **T034** `[US1–US6]` Perform real-browser walkthrough of US1–US6 Independent Tests
   - **Expected result**: Verified in real browser: Ended/Current/Upcoming/Backlog grouping (Ended Sprint disappearing when last open item is closed/moved out), Team/PI switching, drag-and-drop & keyboard/`Move up`/`Move down` reorder, cross-section move + Stretch auto-reset + single visible History entry + Backlog `pi_id` preservation + Closed-item rules + `409` refetch, always-visible filter bar & filtered reorder safety, empty/loading/error states, non-color status indicators, `+ Work item` bottom-append + ended-Sprint selector exclusion, F007 `WorkItemModal` refresh-on-save + modal Sprint bottom-append, and `/glossary` `team-backlog` link.
 
-- [ ] **T035** `[US6]` Populate `## Verification Record` below with exact date, branch, verified source commit SHA, working-tree status, command results, and any residual risks.
+- [x] **T035** `[US6]` Populate `## Verification Record` below with exact date, branch, verified source commit SHA, working-tree status, command results, and any residual risks.
 
 - [ ] **T036** `[US1–US6]` Prepare concise Operator UAT checklist from US1–US6 Independent Tests and hand off for explicit operator acceptance (keep roadmap checkbox unchecked until operator accepts).
 
@@ -365,40 +365,56 @@
 
 ### Verification Summary
 
-- Status: NOT RUN
+- Status: NEEDS CHANGES
 - Feature: F008 — Team Backlog
 - Branch: `008-team-backlog`
-- Verified source SHA:
-- Verification date:
-- Working-tree status:
+- Verified source SHA: `265561771d3cc1dd746736314d583d8892b3a10b`
+- Verification date: `2026-12-18`
+- Working-tree status: Clean source tree at verification start (only `specs/008-team-backlog/tasks.md` modified to record Phase 06 results)
 
 ### Quality Gates
 
 | Check | Result | Notes |
 |---|---|---|
-| Unit/domain tests (`npm run test:run`) | NOT RUN | |
-| Lint (`npm run lint`) | NOT RUN | |
-| Formatting (`npm run format:check`) | NOT RUN | |
-| Type checking (`npm run typecheck`) | NOT RUN | |
-| Production build (`npm run build`) | NOT RUN | |
-| Integration (`tests/integration/backlog-*.test.ts`) | NOT RUN | |
-| Visual (`npm run test:visual`) | NOT RUN | |
-| E2E (`npm run test:e2e`) | NOT RUN | |
-| Browser walkthrough | NOT RUN | |
+| Unit/domain tests (`npm run test:run`) | PASS | `58/58` files (`382/382` tests) passed (`57/58` in sandbox; `tests/integration/lock-alias.test.ts` `3/3` passed outside Windows sandbox symlink restriction) |
+| Lint (`npm run lint`) | PASS | Exit `0` |
+| Formatting (`npm run format:check`) | PASS | Exit `0` |
+| Type checking (`npm run typecheck`) | PASS | Exit `0` |
+| Production build (`npm run build`) | PASS | Exit `0` (all 36 routes including `/backlog`, `/api/backlog`, `/api/backlog/move`) |
+| Integration (`tests/integration/backlog-*.test.ts`) | PASS | Included in `test:run`; `backlog-service.test.ts`, `backlog-api.test.ts`, `backlog-migration-backup.test.ts` all passed |
+| Visual (`npm run test:visual`) | FAIL | `38 passed, 1 failed` (reproduced twice): `tests/visual/work-items.spec.ts:82` timed out at default `5000ms` while the `Work item details` dialog was still showing `Loading work item…`. All F008 visual checks (`tests/visual/backlog.spec.ts`, `tests/visual/shell-fidelity.spec.ts`, `tests/visual/team-calendar.spec.ts`) passed |
+| E2E (`npm run test:e2e`) | PASS | `43/43` tests passed (including all 3 `tests/e2e/backlog.spec.ts` specs + `@axe-core/playwright` at `1440px`/`1024px`/`768px`, `foundation-smoke.spec.ts`, `preferences.spec.ts`, and `work-items.spec.ts`) |
+| Browser walkthrough | SKIPPED | Deferred until `tests/visual/work-items.spec.ts:82` timeout is resolved so `npm run test:visual` exits `0` |
 
 ### Additional Verification
 
 | Workflow | Result | Evidence / Notes |
 |---|---|---|
-| Migration (`0010 → 0011`) | NOT RUN | |
-| Backup and recovery (`db:backup` / `db:restore`) | NOT RUN | |
+| Migration (`0010 → 0011`) | PASS | `tests/integration/backlog-migration-backup.test.ts` verified deterministic `backlog_rank` backfill and `UNIQUE (team_id, backlog_rank)` on real PGlite |
+| Backup and recovery (`db:backup` / `db:restore`) | PASS | `tests/integration/backlog-migration-backup.test.ts` verified full CLI backup and restore round-trip |
 | Golden fixtures | N/A | F008 does not modify capacity or reporting engines |
-| Accessibility (`@axe-core/playwright` 1440/1024/768) | NOT RUN | |
+| Accessibility (`@axe-core/playwright` 1440/1024/768) | PASS | `tests/e2e/backlog.spec.ts:497` (`no axe violations at supported viewport widths`) passed with zero violations |
 
 ### Known Failures and Residual Risks
 
-- None recorded.
+- **FAIL (`T032` — `npm run test:visual`)**: `tests/visual/work-items.spec.ts:82` (`F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths`) timed out at `5000ms` waiting for `modal.getByRole('heading', { name: fixture.story.title, exact: true })` while the dialog was still rendering `status: Loading work item…` (verified via `error-context.md`, reproduced on two consecutive full visual runs). Smallest fix: add `{ timeout: 20_000 }` to line 82 of `tests/visual/work-items.spec.ts` (matching line 51).
 
 ### Skipped Checks
 
-- None recorded.
+- **Browser walkthrough (`T034`) & Operator UAT handoff (`T036`)**: Skipped for commit `265561771d3cc1dd746736314d583d8892b3a10b` because `npm run test:visual` exited `1` (`NEEDS CHANGES`). Must be executed after `tests/visual/work-items.spec.ts:82` is fixed and `npm run test:visual` exits `0`.
+
+### Remediation follow-up (2026-12-18)
+
+- Base source: `2a852d1ea4bbc7b18478f796b96389eb1e9a233f` on `008-team-backlog`. The corrections below were exercised in the uncommitted working tree following the failed verification. The original commit's verification record above is retained.
+- **Addressed — T030**: Formatted `src/ui/backlog/backlog.module.css`. `npm run format:check`, `npm run lint`, and `npm run typecheck` exited 0. The prior unit/integration and production-build passes remain recorded against the base SHA.
+- **Addressed — T032**: Updated the shell-fidelity destination test to assert the implemented Backlog filters and creation control. Allowed bounded cold-navigation/data-loading waits on the Calendar and Work Item visual paths. All three previously failing visual tests passed in the full browser rerun (39 visual tests, no failure artifacts).
+- **Addressed — T033**: Updated keyboard-only shell navigation to assert the implemented Backlog controls. Allowed a bounded wait for the Capacity member row. The delayed Preferences startup test now holds every matching initial request until navigation completes, including duplicate reads during development remounts. All three previously failing E2E tests passed in the full browser rerun (43 E2E tests, no failure artifacts). The Backlog Axe test passed at all three supported widths.
+- **Browser rerun evidence**: `npx playwright test --project=visual --project=e2e --workers=1 --reporter=list` ran both complete projects on a shared isolated server. The runner reached and reported success for test 82 of 82, with no `error-context.md` failure artifacts. The process stalled during teardown and was interrupted after the test results, so a normal process exit and final aggregate summary were not obtained. Development-server Fast Refresh and listener warnings were observed.
+- **Remaining final verification**: Commit the remediation changes before recording a new clean-source verification SHA. T030, T032, and T033 remain open for the formal gate record, and T034/T036 remain pending for the browser walkthrough and operator UAT handoff. The roadmap completion checkbox remains unchecked.
+
+### Second remediation follow-up (2026-12-18)
+
+- Base source: `265561771d3cc1dd746736314d583d8892b3a10b` on `008-team-backlog`. The latest formal verification passed T030, T031, and T033 and isolated the remaining T032 failure to Work Item modal loading.
+- **Addressed — T032**: Set the `Work item details` heading readiness assertion in `tests/visual/work-items.spec.ts` to a 20-second timeout, matching the existing full-page Work Item assertion. The test continues to require the actual content before taking screenshots.
+- `npm run test:visual -- --workers=1 --reporter=list` reported all 39 visual tests passed, including the previously failing Work Item spec at 1440px, 1024px, and 768px (1.0 minute). No failure artifacts were produced. The runner stalled after reporting the last test success and was interrupted during teardown, so its normal exit status is unverified.
+- `npx prettier --check tests/visual/work-items.spec.ts` and `git diff --check` passed. The correction remains uncommitted. T032 awaits formal verification against the committed correction, with T034 and T036 pending thereafter.
