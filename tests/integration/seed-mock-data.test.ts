@@ -14,14 +14,14 @@ it('seeds work items in every layout and key state', async () => {
   try {
     const db = drizzle(client);
     await migrate(db, { migrationsFolder: 'src/persistence/migrations' });
-    expect(await seedMockData(db, '2027-01-03')).toEqual({ workItems: 18 });
+    expect(await seedMockData(db, '2027-01-03')).toEqual({ workItems: 47 });
 
     const { items } = await listWorkItems(db, { includeRemoved: true });
     expect(new Set(items.map(({ layout }) => layout))).toEqual(
       new Set(['full_story', 'light_story', 'bug']),
     );
     expect(items.filter(({ isRemoved }) => isRemoved)).toHaveLength(2);
-    expect(items.filter(({ isBlocked }) => isBlocked)).toHaveLength(1);
+    expect(items.filter(({ isBlocked }) => isBlocked)).toHaveLength(2);
     expect(items.filter(({ state }) => state?.slug === 'closed')).toHaveLength(
       1,
     );

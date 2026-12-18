@@ -1,3 +1,4 @@
+import { eq, sql } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { createMilestone } from '@/application/calendar/calendar-service';
 import { applySampleCatalog } from '@/application/categories/category-service';
@@ -37,6 +38,10 @@ import {
 import { getServerTodayIsoDate } from '@/domain/calendar/iso-week';
 import type { ChecklistKind, ChecklistStatus } from '@/domain/work-items';
 import type { WorkItemDetail } from '@/domain/work-items/read-models';
+import {
+  workItemStateChanges,
+  workItems,
+} from '@/persistence/schema/work-items';
 
 type Ref = { id: string };
 
@@ -105,8 +110,31 @@ export async function seedMockData(
     'Team member',
     '#E8890C',
   );
+  const mia = await member(
+    kestrel,
+    'Mia Santos',
+    'MS',
+    'Team member',
+    '#C0392B',
+  );
+  const raj = await member(
+    kestrel,
+    'Raj Patel',
+    'RP',
+    'Team member',
+    '#5D6D7E',
+  );
   const kim = await member(heron, 'Kim Novak', 'KN', 'Team member', '#11806F');
-  await member(osprey, 'Ash Moreau', 'AM', 'Team member', '#B8407E');
+  const eli = await member(heron, 'Eli Brooks', 'EB', 'Team member', '#8E6C2F');
+  const rosa = await member(heron, 'Rosa Lima', 'RL', 'PO', '#3D5A99');
+  const ash = await member(
+    osprey,
+    'Ash Moreau',
+    'AM',
+    'Team member',
+    '#B8407E',
+  );
+  const jo = await member(osprey, 'Jo Bennett', 'JB', 'Team member', '#6B8E23');
   const linkOperator = ({ id }: Ref) =>
     setLocalOperator(db, { memberId: id, detectedTimeZone: 'Asia/Manila' });
   await linkOperator(sam);
@@ -136,14 +164,19 @@ export async function seedMockData(
     startDate: day(42),
     endDate: day(95),
   });
-  await createPi(db, {
+  const otherPi = await createPi(db, {
     trainId: otherArt.id,
     name: 'PI 1',
     startDate: day(-14),
     endDate: day(39),
   });
-  const sprint = (name: string, start: number, kind = 'development') =>
-    createIteration(db, pi.id, {
+  const sprint = (
+    name: string,
+    start: number,
+    kind = 'development',
+    inPi: Ref = pi,
+  ) =>
+    createIteration(db, inPi.id, {
       name,
       kind,
       startDate: day(start),
@@ -153,6 +186,12 @@ export async function seedMockData(
   const sprint2 = await sprint('Sprint 2', 0);
   const sprint3 = await sprint('Sprint 3', 14);
   await sprint('IP Sprint', 28, 'ip');
+  // Backlog rows show Sprint names without the PI, so numbering continues.
+  const sprint4 = await sprint('Sprint 4', 42, 'development', nextPi);
+  const sprint5 = await sprint('Sprint 5', 56, 'development', nextPi);
+  await sprint('Sprint 1', -14, 'development', otherPi);
+  const platform2 = await sprint('Sprint 2', 0, 'development', otherPi);
+  const platform3 = await sprint('Sprint 3', 14, 'development', otherPi);
   const { milestone: freeze } = await createMilestone(db, {
     teamId: kestrel.id,
     name: 'Code freeze',
@@ -207,6 +246,13 @@ export async function seedMockData(
     piId: pi.id,
     name: 'Address book',
     colorToken: 'moss',
+  });
+  const passkeys = await createFeature(db, {
+    projectId: identity.id,
+    owningTeamId: osprey.id,
+    piId: otherPi.id,
+    name: 'Passkeys',
+    colorToken: 'sky',
   });
 
   // Heron and Osprey keep no templates, to show that state.
@@ -577,6 +623,218 @@ export async function seedMockData(
     },
     { today },
   );
+
+  // Backlog volume: every section, flag and Team has rows.
+  const item = async (
+    title: string,
+    category: string,
+    fields: object,
+    state?: string,
+    creationDate = today,
+  ) => {
+    const created = await work(title, category, fields, creationDate);
+    if (state) await setState(created, state);
+    return created;
+  };
+  // Mock-only: services stamp the real clock, so shift timestamps back to show Aging.
+  const backdate = async ({ id }: Ref, days: number) => {
+    const shift = sql`${days} * interval '1 day'`;
+    await db
+      .update(workItemStateChanges)
+      .set({ changedAt: sql`${workItemStateChanges.changedAt} - ${shift}` })
+      .where(eq(workItemStateChanges.workItemId, id));
+    await db
+      .update(workItems)
+      .set({ createdAt: sql`${workItems.createdAt} - ${shift}` })
+      .where(eq(workItems.id, id));
+  };
+  await backdate(blocked, 6);
+  await backdate(keys, 4);
+
+  const vaultExport = await item(
+    'Mask card numbers in support exports',
+    enabler,
+    { ...planned(sprint1, raj), sizeSp: 3, targetDate: day(-6) },
+    'active',
+    day(-14),
+  );
+  await updateWorkItem(
+    db,
+    vaultExport.id,
+    { isBlocked: true, blockedReason: 'Security review not yet scheduled' },
+    { today },
+  );
+  await backdate(vaultExport, 8);
+
+  await backdate(
+    await item(
+      'Validate card expiry before saving',
+      feature,
+      { ...planned(sprint2, raj), sizeSp: 3, tagNames: ['cards'] },
+      'active',
+    ),
+    3,
+  );
+  await item('Show the card brand logo on the payment step', feature, {
+    ...planned(sprint2, mia),
+    sizeSp: 2,
+    targetDate: day(-3),
+    tagNames: ['checkout', 'cards'],
+  });
+  await item(
+    'Add audit log entries for card deletions',
+    enabler,
+    { ...planned(sprint2, raj), sizeSp: 3, tagNames: ['security'] },
+    'quality_check',
+  );
+  await item(
+    'Card form loses focus after a validation error',
+    bug,
+    {
+      ...planned(sprint2, mia),
+      sizeSp: 1,
+      commitmentType: 'stretch',
+      stretchReason: 'Only if the Android flicker fix lands early',
+      bug: { severity: 's3', environment: 'production' },
+    },
+    'investigating',
+  );
+  await item(
+    'Refund email links to the wrong order',
+    bug,
+    {
+      projectId: refunds.id,
+      ...planned(sprint2, raj, partialRefunds),
+      sizeSp: 2,
+      tagNames: ['refunds'],
+      bug: { severity: 's2', environment: 'production' },
+    },
+    'triage',
+  );
+
+  await item('Delete a saved card from the profile', feature, {
+    ...planned(sprint3, lee),
+    sizeSp: 3,
+    tagNames: ['cards'],
+  });
+  await item('Confirm before removing the last saved card', feature, {
+    ...planned(sprint3, mia),
+    sizeSp: 2,
+    tagNames: ['cards'],
+  });
+  await item('Refund to the original payment method', feature, {
+    projectId: refunds.id,
+    ...planned(sprint3, noor, partialRefunds),
+    sizeSp: 5,
+    tagNames: ['refunds'],
+  });
+  await item('Load test the card vault API', enabler, {
+    ...planned(sprint3, raj),
+    sizeSp: 5,
+  });
+  await item('Add Apple Pay to checkout', feature, {
+    ...planned(sprint4, noor, wallets),
+    sizeSp: 8,
+    tagNames: ['wallets', 'mobile'],
+  });
+  await item('Add Google Pay to checkout', feature, {
+    ...planned(sprint4, mia, wallets),
+    sizeSp: 8,
+    tagNames: ['wallets', 'mobile'],
+  });
+  await item('Track wallet payment conversion', enabler, {
+    ...planned(sprint5, raj, wallets),
+    sizeSp: 3,
+    tagNames: ['wallets'],
+  });
+
+  const unscheduled: [string, string, object][] = [
+    [
+      'Remember the last used card on each device',
+      feature,
+      { featureId: savedCards.id, piId: pi.id, sizeSp: 5 },
+    ],
+    [
+      'Set the default card from checkout',
+      feature,
+      { featureId: savedCards.id, piId: pi.id, sizeSp: 3 },
+    ],
+    [
+      'Show refund status in order history',
+      feature,
+      { projectId: refunds.id, featureId: partialRefunds.id, piId: pi.id },
+    ],
+    ['Allow refunds as store credit', feature, { projectId: refunds.id }],
+    [
+      'Upgrade the payment SDK to v5',
+      categoryId('Technical debt'),
+      { sizeSp: 8, tagNames: ['cleanup'] },
+    ],
+    ['Document the card vault runbook', enabler, { sizeSp: 2 }],
+    [
+      'Screen readers skip the saved card list',
+      bug,
+      { bug: { severity: 's2', environment: 'production' } },
+    ],
+    [
+      'Expired cards still appear in the card picker',
+      bug,
+      { sizeSp: 2, bug: { severity: 's3', environment: 'production' } },
+    ],
+  ];
+  for (const [title, category, fields] of unscheduled)
+    await item(title, category, fields);
+
+  const heronWork = { teamId: heron.id };
+  await item(
+    'Validate postcodes for saved addresses',
+    feature,
+    { ...heronWork, ...planned(sprint2, eli, addressBook), sizeSp: 3 },
+    'active',
+  );
+  await item('Autocomplete street names', feature, {
+    ...heronWork,
+    ...planned(sprint2, rosa, addressBook),
+    sizeSp: 5,
+  });
+  await item('Set a default delivery address', feature, {
+    ...heronWork,
+    ...planned(sprint3, kim, addressBook),
+    sizeSp: 3,
+  });
+  await item('Import addresses from the old profile', feature, {
+    ...heronWork,
+    featureId: addressBook.id,
+    piId: pi.id,
+  });
+  await item('Address form clears on back navigation', bug, {
+    ...heronWork,
+    bug: { severity: 's3', environment: 'production' },
+  });
+
+  const ospreyWork = (fields: object) => ({
+    projectId: identity.id,
+    teamId: osprey.id,
+    ...fields,
+  });
+  const platformFeature = categoryId('Feature development', otherCategories);
+  await item(
+    'Register a passkey from account settings',
+    platformFeature,
+    ospreyWork({ ...planned(platform2, ash, passkeys), sizeSp: 5 }),
+    'active',
+  );
+  await item(
+    'Fall back to a password when passkeys fail',
+    platformFeature,
+    ospreyWork({ ...planned(platform3, jo, passkeys), sizeSp: 3 }),
+  );
+  await item(
+    'Passkey sign-in fails on older Safari',
+    categoryId('SW maintenance (bugs)', otherCategories),
+    ospreyWork({ bug: { severity: 's2', environment: 'production' } }),
+  );
+
   await createTag(db, { name: 'unused-tag' });
 
   const { items } = await listWorkItems(db, { includeRemoved: true });
