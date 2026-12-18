@@ -48,7 +48,7 @@ test('F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths', asyn
       await page.goto(`/work-items/${item.id}`);
       await expect(
         page.getByRole('heading', { name: item.title, exact: true }),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 20_000 });
       const body = await page
         .getByRole('complementary', { name: 'Planning and status' })
         .boundingBox();

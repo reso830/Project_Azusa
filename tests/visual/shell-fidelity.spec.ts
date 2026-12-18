@@ -697,6 +697,19 @@ test('all ten destinations render with their intended screen', async ({
       );
       continue;
     }
+    if (destination.href === '/backlog') {
+      const main = page.getByRole('main');
+      await expect(
+        main.getByRole('group', { name: 'Backlog filters' }),
+      ).toBeVisible();
+      await expect(
+        main.getByRole('button', { name: '+ Work item', exact: true }),
+      ).toBeVisible();
+      await expect(main).not.toContainText(
+        'This feature is not yet implemented.',
+      );
+      continue;
+    }
     await expect(page.locator('main')).toContainText(
       `${destination.milestone} · ${destination.feature}`,
     );

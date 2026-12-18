@@ -403,10 +403,9 @@
 }
 @media (max-width: 1200px) {
   .row {
-    grid-template-columns: 16px 84px minmax(0, 1fr) minmax(
-        80px,
-        145px
-      ) 88px 26px 56px 28px;
+    grid-template-columns:
+      16px 84px minmax(0, 1fr) minmax(80px, 145px)
+      88px 26px 56px 28px;
     gap: 8px;
   }
 }
