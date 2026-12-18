@@ -368,7 +368,7 @@
 - Status: PASS
 - Feature: F008 — Team Backlog
 - Branch: `008-team-backlog`
-- Verified source SHA: `3167a8389766864d7e8de536560611208722532f`
+- Verified source SHA: `1829215b927ccf3a1485d527c5bd5cf4664cf0ac` (full CI green in [run 50257853478](https://github.com/reso830/Project_Azusa/actions/runs/50257853478); prior local Phase 06 pass on `3167a8389766864d7e8de536560611208722532f`)
 - Verification date: `2026-12-18`
 - Working-tree status: Clean at verification start (only `specs/008-team-backlog/tasks.md` updated after verification to record `PASS`)
 
@@ -382,9 +382,9 @@
 | Type checking (`npm run typecheck`) | PASS | Exit `0` on `3167a83` |
 | Production build (`npm run build`) | PASS | Exit `0` on `2655617` (all 36 routes including `/backlog`, `/api/backlog`, `/api/backlog/move`; no `src/` changes in `d560b66` or `3167a83`) |
 | Integration (`tests/integration/backlog-*.test.ts`) | PASS | Included in `test:run`; `backlog-service.test.ts`, `backlog-api.test.ts`, `backlog-migration-backup.test.ts` all passed |
-| Visual (`npm run test:visual`) | PASS | `39/39` passed on `3167a83` (`tests/visual/backlog.spec.ts` + Tier 2 screenshots at `1440px`/`768px`/menu reviewed against `screenshots/05b-team-backlog.png` + v4.1 §1.3, confirming `D1–D8`); also passed in [CI run 50240903341](https://github.com/reso830/Project_Azusa/actions/runs/50240903341) on `89d0ba2` |
-| E2E (`npm run test:e2e`) | PASS | `43/43` passed locally on `2655617`; `3167a83` subsequently changed the shared Playwright expectation timeout. Both E2E and visual checks passed in [CI run 50240903341](https://github.com/reso830/Project_Azusa/actions/runs/50240903341) on `89d0ba2`, including Backlog Axe coverage at all three widths. |
-| Browser walkthrough | PASS (automated real-Chromium) | US1–US6 Independent Tests verified in real Chromium via `tests/e2e/backlog.spec.ts` + Tier 2 visual screenshots; interactive Chrome DevTools attach was unavailable (`DevToolsActivePort` not enabled on host) and is covered in the Operator UAT checklist |
+| Visual (`npm run test:visual`) | PASS | `39/39` passed locally on `3167a83` (`tests/visual/backlog.spec.ts` + Tier 2 screenshots at `1440px`/`768px`/menu reviewed against `screenshots/05b-team-backlog.png` + v4.1 §1.3, confirming `D1–D8`); passed in [CI run 50240903341](https://github.com/reso830/Project_Azusa/actions/runs/50240903341) on `89d0ba2` and [CI run 50257853478](https://github.com/reso830/Project_Azusa/actions/runs/50257853478) on `1829215` |
+| E2E (`npm run test:e2e`) | PASS | `43/43` passed locally on `2655617`; passed in [CI run 50240903341](https://github.com/reso830/Project_Azusa/actions/runs/50240903341) on `89d0ba2` and [CI run 50257853478](https://github.com/reso830/Project_Azusa/actions/runs/50257853478) on `1829215`, including Backlog Axe coverage at all three widths and lifecycle timezone regressions |
+| Browser walkthrough | PASS (headless real-Chromium) | US1–US6 Independent Tests verified in real Chromium via `tests/e2e/backlog.spec.ts`, Tier 2 visual screenshots, and a headless Chromium walkthrough against the production build (`0` console/page errors); interactive host Chrome DevTools attach was unavailable (`DevToolsActivePort` not enabled) and is covered in the Operator UAT checklist |
 
 ### Additional Verification
 
@@ -422,6 +422,6 @@
 
 ### PR #17 review follow-up
 
-- The timezone review finding is addressed in the working tree based on `89d0ba2`. All seven detail-returning lifecycle routes and their F007 browser callers now forward the validated viewer timezone. The returned Sprint picker options use the same server-derived calendar day as the initial detail read. The midnight-boundary API regression covers Close, Reopen, Remove, Restore, Duplicate, Change type, and Team transfer, including conflicting or invalid timezone inputs.
-- Focused API and documentation tests passed (`39/39`), along with type checking, changed-file lint/formatting and `git diff --check`. All nine Backlog and Work Item E2E tests reported success, including the extended browser timezone journey and Axe checks. Playwright stalled during teardown and was interrupted after the last success, so a normal exit status was not obtained. Full CI on the corrected head is pending.
-- The earlier remediation notes are historical and superseded by the recorded Phase 06 PASS. The release documentation reflects completed verification and pending operator UAT. The optional drag-and-drop optimism suggestion is deferred; moves retain the authoritative server order and refetch on conflicts, as required by FR-005.
+- The lifecycle timezone review finding was committed in `1829215b927ccf3a1485d527c5bd5cf4664cf0ac`. All seven detail-returning lifecycle routes and their F007 browser callers forward the validated viewer timezone so returned Sprint picker options use the same server-derived calendar day as the initial detail read. The midnight-boundary API regression covers Close, Reopen, Remove, Restore, Duplicate, Change type, and Team transfer, including conflicting or invalid timezone inputs.
+- Full CI on `1829215` passed in [CI run 50257853478](https://github.com/reso830/Project_Azusa/actions/runs/50257853478): both `Lint, typecheck, test, build` and `Playwright (e2e + visual)` completed with `SUCCESS`, covering the extended browser timezone journey, Axe checks, and all visual/E2E suites cleanly without teardown interruption.
+- The earlier remediation notes are historical and superseded by the recorded Phase 06 PASS and passing CI run `50257853478` on `1829215`. The release documentation reflects completed verification and pending operator UAT. The optional drag-and-drop optimism suggestion is deferred; moves retain the authoritative server order and refetch on conflicts, as required by FR-005.
