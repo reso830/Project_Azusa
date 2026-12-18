@@ -845,6 +845,8 @@ test('Accessibility covers populated calendar, entry and milestone dialogs, and 
     for (const width of [1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/calendar?${calendar.query()}`);
+      // The deep link renders data before the router replaces the URL and page metadata.
+      await expect(page).toHaveURL(/\/calendar$/);
       await expect(page).toHaveTitle('Team calendar · Azusa');
       const milestoneDate = dateHeader(page, dates.planning);
       await expect(milestoneDate).toHaveCSS(
