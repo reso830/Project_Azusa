@@ -12,17 +12,7 @@ import { BacklogFlag, BacklogItemRow } from './BacklogItemRow';
 import { type MoveBacklogRow } from './BacklogMoveMenu';
 import styles from './backlog.module.css';
 
-const monthDay = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
-function dateRange(start: string, end: string) {
-  const from = new Date(start + 'T00:00:00Z');
-  const to = new Date(end + 'T00:00:00Z');
-  return `${monthDay.format(from)} – ${start.slice(0, 7) === end.slice(0, 7) ? to.getUTCDate() : monthDay.format(to)}`;
-}
-
+import { dateRange } from './dateRange';
 const status = {
   ended_sprint: 'ENDED',
   current_sprint: 'CURRENT',
@@ -33,15 +23,15 @@ export const sectionDropId = (key: string) => 'section:' + key;
 export function BacklogSectionCard({
   section,
   sections,
-  filtered,
   disabled,
+  onFeature,
   onOpen,
   onMove,
 }: {
   section: BacklogSection;
   sections: BacklogSection[];
-  filtered: boolean;
   disabled: boolean;
+  onFeature: (id: string) => void;
   onOpen: (id: string) => void;
   onMove: MoveBacklogRow;
 }) {
@@ -52,9 +42,11 @@ export function BacklogSectionCard({
     data: { sectionKey: section.key, row: false },
   });
   const { flags } = section;
-  const total = filtered
-    ? `${section.filteredCount} of ${section.totalCount} items · ${section.filteredSp} of ${section.totalSp} SP`
-    : `${section.totalCount} ${section.totalCount === 1 ? 'item' : 'items'} · ${section.totalSp} SP`;
+  const current = section.kind === 'current_sprint';
+  const canPlan =
+    section ===
+    sections.find((candidate) => candidate.kind === 'upcoming_sprint');
+  const total = `${section.totalCount} ${section.totalCount === 1 ? 'item' : 'items'} · ${section.totalSp} SP`;
   return (
     <section
       className={styles.section}
@@ -114,6 +106,19 @@ export function BacklogSectionCard({
           />
         )}
         <span className={styles.total}>{total}</span>
+        {(current || canPlan) && (
+          <button
+            type="button"
+            className={styles.sectionAction}
+            disabled
+            aria-label={
+              current ? 'Open the Sprint board' : 'Plan ' + section.name
+            }
+            title={current ? 'Open the Sprint board' : 'Plan ' + section.name}
+          >
+            <KumikoIcon name={current ? 'iteration' : 'capacity'} size={24} />
+          </button>
+        )}
       </header>
       {expanded && (
         <>
@@ -135,6 +140,7 @@ export function BacklogSectionCard({
                     section={section}
                     sections={sections}
                     disabled={disabled}
+                    onFeature={onFeature}
                     onOpen={onOpen}
                     onMove={onMove}
                   />
@@ -142,9 +148,7 @@ export function BacklogSectionCard({
               </ul>
             ) : (
               <p className={styles.empty}>
-                {section.totalCount > 0
-                  ? 'No matching items in this section.'
-                  : 'Nothing here. Drag items in from another section.'}
+                Nothing here. Drag items in from another section.
               </p>
             )}
           </SortableContext>

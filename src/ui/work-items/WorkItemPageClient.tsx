@@ -228,13 +228,6 @@ export function WorkItemRecord({
 
   return (
     <>
-      {mode === 'page' && (
-        <nav aria-label="Work item location" className={styles.breadcrumb}>
-          <span>{detail.trainName}</span>
-          <KumikoIcon name="chevron" size={13} />
-          <span>{detail.teamName}</span>
-        </nav>
-      )}
       <WorkItemDetailView
         key={detail.id}
         detail={detail}

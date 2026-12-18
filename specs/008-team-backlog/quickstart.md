@@ -30,7 +30,7 @@
 1. **Navigation & Section Grouping**:
    - Open Azusa → **Sprint → Team backlog** (`/backlog`).
    - Verify the page respects the active header `ART › Team › PI` selection and renders sections in order: **Ended Sprints** (only while containing ≥ 1 non-Closed item, `ENDED` pill, never accepts incoming moves from other sections while within-section reordering stays enabled) → **Current Sprint** → **Upcoming Sprints** (chronological) → **Backlog**.
-   - Verify no Sprint Board (F014) or Sprint Planning (F013) icons appear in section headers, and no fabricated Sprint goal or carry-over indicator appears.
+   - Verify disabled Sprint Board and Plan Sprint buttons beside Current and first Upcoming totals respectively. Confirm no fabricated goal or carry-over appears.
 2. **Row Details, Stretch Badge & Flags**:
    - Verify rows use F007 `WI-N` keys, Category bars, Feature swatches, Owner avatars, SP (`08 SP` / `—`), and `⋯` menu.
    - Verify Stretch items show the 16px yellow Stretch hexagon (`#F2C230`, ink tilde) after the title with tooltip.
@@ -43,10 +43,12 @@
    - Drag a `Stretch` item into another Sprint; confirm it moves directly without a dialog, resets to `Committed` (Stretch hexagon removed), derives `pi_id`, updates both sections' counts/SP, and records **one** History entry whose summary visibly names the automatic Stretch reset.
    - Use the `⋯` menu to move an item to **Backlog**; confirm it appends to the bottom of Backlog, clears `sprint_id`, and **preserves `pi_id`**.
    - Verify Ended Sprints are never listed in the `⋯` menu and reject incoming drops from other sections (while reordering within the Ended Sprint works); verify Closed items show no Sprint/Backlog destinations in `⋯` and reject cross-section drops with `"Reopen the work item before changing its Sprint."`.
-5. **Filter Bar & Filtered Reorder Safety**:
-   - Use the always-visible filter bar under the title row to combine Search, Type, Feature, Owner, State, and Blocked filters.
-   - Verify section totals distinguish filtered vs. complete counts/SP and filtered-empty sections display `"No matching items in this section."` distinct from genuinely empty sections.
-   - Reorder two visible items while filtered, click **Clear**, and verify all hidden items retained their valid relative order.
+5. **Round 1 UAT**
+   - Check the PI selector remains, the filter bar is absent and columns scale from 1440px to 2560px.
+   - Open a Feature from a row and close it. Check Move up/down, destination dates, Here now, Unscheduled and transient move feedback.
+   - Open Team backlog help and check the selected term scrolls into view in the Glossary list.
+   - In New work item, move off a category and verify its tooltip closes. Verify the inline Tag field has check and cancel icons without suggestions.
+   - Compare the action menu with Board 5w, including disabled Follow. On the full page verify there is no extra breadcrumb, Sprint board is disabled and Team backlog opens the item’s Team.
 6. **Shared F007 Modals, Sprint Selectors & F022 Glossary**:
    - Click a row title → verify F007 `WorkItemModal` opens over `/backlog`; change Sprint in the modal → verify ended Sprints are excluded from the picker, the item appends to the bottom of the destination section, and `/backlog` refreshes immediately on save.
    - Click `+ Work item` → verify ended Sprints are excluded from the Sprint picker, create an unscheduled Story → verify it appends to the bottom of Backlog.

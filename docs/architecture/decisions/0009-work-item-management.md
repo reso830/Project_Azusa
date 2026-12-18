@@ -11,7 +11,7 @@ The [F007 brief](../../features/007-work-item-management.md) and [approved clari
 | A3 / D6 | A same-ART Team move retains Project and Category and clears incompatible Feature, Owner, Milestone, and PI/Sprint assignments. A cross-ART move requires an active destination Project and compatible development Category. The transaction preserves identity and work-item history, maps the state where applicable, and appends a Team change. Removed items retain their removal details. Task reassignment belongs to F013. |
 | A4 / D4 | Projects & features supplies contextual create and lookup links. `/work-items` provides search and filters, rows share the detail modal, and `/work-items/[id]` is the canonical full page. Primary navigation is unchanged. F008 owns Team Backlog and rank management. |
 | A5 / D5 | Ordinary Full ↔ Light recategorization preserves hidden Story statement and DoR values. First-time Full Story DoR items can come from the Team template. Explicit Story ↔ Bug conversion validates the preview against the current item, writes dropped values to an immutable History snapshot, clears incompatible fields, and loads applicable target templates. Restore a Removed item before converting it. |
-| D2 / D3 | Follow is omitted. Tasks, Dependencies, and Commitment trail use read-only unavailable states until their owning features ship. |
+| D2 / D3 | Round 1 F008 UAT replaces omission with disabled Follow. Tasks, Dependencies, and Commitment trail use read-only unavailable states until their owning features ship. |
 | D7 / D8 | Duplicate offers applicable content, checklist, Tag, and related-link options. Copied DoR/DoD entries start at Not done. Creation Step 1 lists active development categories only. |
 
 ## Deletion and recovery

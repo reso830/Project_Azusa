@@ -76,7 +76,7 @@ async function drag(
 const sectionKeys = (page: Page, name: string) =>
   backlogSection(page, name).locator('[data-backlog-row]');
 
-test('grouping, accessible reordering, guarded movement, filters and modal refresh', async ({
+test('grouping, accessible reordering, guarded movement, feature details and modal refresh', async ({
   page,
   request,
 }) => {
@@ -108,6 +108,23 @@ test('grouping, accessible reordering, guarded movement, filters and modal refre
   await expect(backlogSection(page, 'Sprint upcoming')).toContainText(
     'UPCOMING',
   );
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Open the Sprint board' }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Plan Sprint upcoming' }),
+  ).toBeDisabled();
+  await backlogRow(page, f.stretch)
+    .getByRole('button', { name: f.feature.featureKey + ' ' + f.feature.name })
+    .click();
+  const featureDialog = page.getByRole('dialog', { name: 'Feature details' });
+  await expect(featureDialog.getByLabel('Feature title')).toHaveValue(
+    f.feature.name,
+  );
+  await featureDialog
+    .getByRole('button', { name: 'Close', exact: true })
+    .click();
   await expect(backlogRow(page, f.closed)).toBeVisible();
   await expect(backlogRow(page, f.other)).toHaveCount(0);
   await expect(backlogRow(page, removed)).toHaveCount(0);
@@ -239,6 +256,11 @@ test('grouping, accessible reordering, guarded movement, filters and modal refre
     detail.history.filter((h) => h.summary.includes('Stretch reset')),
   ).toHaveLength(1);
   await move(page, f.stretch, 'Backlog');
+  const toast = page
+    .getByRole('status')
+    .filter({ hasText: f.stretch.workItemKey + ' moved to Backlog.' });
+  await expect(toast).toHaveCSS('position', 'fixed');
+  await expect(toast).toBeHidden({ timeout: 6000 });
   await expect(
     backlogSection(page, 'Backlog').locator(
       `[data-backlog-row="${f.stretch.workItemKey}"]`,
@@ -261,8 +283,6 @@ test('grouping, accessible reordering, guarded movement, filters and modal refre
   await expect(backlogSection(page, 'Sprint empty')).toContainText('1 item');
   await backlogSection(page, 'Sprint empty').getByRole('button').click();
   await expect(backlogRow(page, f.backlog)).toBeVisible();
-  await chooseOption(page, 'Feature', 'No feature');
-  await expect(backlogRow(page, f.stretch)).toHaveCount(0);
   const visibleBacklog = () =>
     sectionKeys(page, 'Backlog').evaluateAll((rows) =>
       rows.map((row) => row.getAttribute('data-backlog-row')),
@@ -270,7 +290,7 @@ test('grouping, accessible reordering, guarded movement, filters and modal refre
   await move(page, f.lite, 'Move down');
   await expect
     .poll(visibleBacklog)
-    .toEqual([f.defect.workItemKey, f.lite.workItemKey]);
+    .toEqual([f.defect.workItemKey, f.lite.workItemKey, f.stretch.workItemKey]);
   await drag(
     page,
     backlogRow(page, f.lite).getByRole('button', {
@@ -280,25 +300,7 @@ test('grouping, accessible reordering, guarded movement, filters and modal refre
   );
   await expect
     .poll(visibleBacklog)
-    .toEqual([f.lite.workItemKey, f.defect.workItemKey]);
-  await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(backlogRow(page, f.stretch)).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Blocked' }).check();
-  await expect(backlogRow(page, f.blocked)).toBeVisible();
-  await expect(backlogRow(page, f.story)).toHaveCount(0);
-  await chooseOption(page, 'Type', 'Bug');
-  await expect(backlogSection(page, 'Sprint prefill')).toContainText(
-    'No matching items',
-  );
-  await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(backlogRow(page, f.story)).toBeVisible();
-  await page
-    .getByRole('searchbox', { name: 'Search' })
-    .fill(f.blocked.workItemKey);
-  await expect(backlogSection(page, 'Sprint prefill')).toContainText(
-    '1 of 2 items',
-  );
-  await page.getByRole('button', { name: 'Clear filters' }).click();
+    .toEqual([f.lite.workItemKey, f.defect.workItemKey, f.stretch.workItemKey]);
   await expect(backlogRow(page, f.endedA)).toBeVisible();
   await workItemRequest(request, `work-items/${f.endedA.id}`, 'PATCH', {
     title: 'Server changed title',
@@ -355,18 +357,17 @@ test('grouping, accessible reordering, guarded movement, filters and modal refre
     .click();
   await expect(backlogRow(page, f.defect)).toHaveCount(0);
   await expect(page.locator('p[role=alert]')).toBeVisible();
-  await chooseOption(page, 'Feature', 'No feature');
-  await chooseOption(page, 'Owner', 'Unassigned');
-  await chooseOption(page, 'State', 'New');
-  await expect(backlogRow(page, f.closed)).toHaveCount(0);
-  await expect(backlogRow(page, f.story)).toHaveCount(0);
-  await expect(backlogRow(page, f.lite)).toBeVisible();
-  await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(backlogRow(page, f.story)).toBeVisible();
   await move(page, f.endedA, 'Backlog');
   await move(page, f.endedB, 'Backlog');
   await expect(backlogSection(page, 'Sprint ended')).toHaveCount(0);
   await page.getByRole('button', { name: '+ Work item', exact: true }).click();
+  const category = page.locator('label[data-tip]').first();
+  await category.click();
+  const tip = () =>
+    category.evaluate((el) => getComputedStyle(el, '::after').content);
+  await expect.poll(tip).toContain('workflow');
+  await page.mouse.move(1, 1);
+  await expect.poll(tip).toBe('none');
   const draft = await startCreation(page, f, 'Enabler');
   await chooseOption(draft, 'Project', f.project.name);
   await draft
@@ -540,7 +541,13 @@ test('no axe violations at supported viewport widths', async ({ page }) => {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
   }
+  await page.setViewportSize({ width: 1440, height: 920 });
   await page.goto('/glossary#team-backlog');
+  await expect(
+    page
+      .getByRole('region', { name: 'Terms', exact: true })
+      .locator('[aria-current="true"]'),
+  ).toBeInViewport({ ratio: 0.99 });
   const glossaryLink = page
     .locator('a[href="/backlog"]')
     .filter({ hasText: 'Team backlog' });

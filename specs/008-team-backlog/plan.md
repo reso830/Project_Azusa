@@ -13,7 +13,7 @@ Key architectural pillars:
 1. **Additive Persistence & Deterministic Backfill (`0011_team_backlog_ranking.sql`)**: Add Team-scoped gap-spaced `work_items.backlog_rank INTEGER NOT NULL` (`UNIQUE (team_id, backlog_rank)`, step `1024`, no positive `CHECK` so two-phase negative-shift rebalancing executes cleanly under PostgreSQL/PGlite), deterministically backfilled partitioned by `team_id` (`created_at ASC, CAST(substring(work_item_key FROM 4) AS INTEGER) ASC, id ASC`), with composite read index `(team_id, is_removed, backlog_rank)` (`APP_VERSION = '0.11.0'`).
 2. **Authoritative Backlog Domain (`src/domain/backlog/`)**: Pure TypeScript/Zod modules for gap-spaced rank placement and bounded `INT4` rebalance math (`ranking.ts`), Ended/Current/Upcoming/Backlog section grouping and filtering (`sections.ts`), viewer-local Aging (`≥ 3d` amber / `≥ 5d` red, excluding `done`-type states) and Missed-target (`today > target_date` before workflow `target_state_id`) derivations (`flags.ts`), and Backlog API/read-model contracts (`schemas.ts`, `read-models.ts`).
 3. **Shared Sprint-Change & Transactional Backlog Services (`src/application/backlog/`, `src/application/work-items/`)**: One authoritative `applySprintChangeInTx` operation shared by `/api/backlog/move`, `PATCH /api/work-items/[id]`, and `moveWorkItemTeam` that derives `pi_id` on Sprint assignment, preserves `pi_id` when moving to Backlog (`A1`), blocks creating/moving into ended Sprints (`A6`, `409`), enforces a Team-scoped started-Sprint guard keyed by `(teamId, sprintId)` (`A3`, `409`), blocks `Closed` item Sprint changes (`409`), silently resets `stretch → committed` + clears `stretch_reason` with **one** visible History event (`A2`), and appends rescheduled/new/duplicated/restored/transferred items to the bottom of the target Team rank (`A4`, `A7`). Filter ended Sprints out of all Sprint selectors in `work-item-read-service.ts` (`readPickerOptions`).
-4. **Board 5b + v4.1 Team Backlog UI (`src/ui/backlog/`, `src/app/backlog/page.tsx`)**: Activate `/backlog` reusing `OrganizationContext`, F007 `WorkItemModal` (`5w-m`, extended with `onMutated` refresh-on-save callback), F007 `NewWorkItemModal` (`5.1`), F022 `GlossaryTerm` + promoted `team-backlog` destination (published in Phase 04 alongside `/backlog`), an always-visible compact filter bar under the title row (`A5`), `@dnd-kit` drag-and-drop + keyboard/`Move up`/`Move down` reordering (`D8`), v4.1 16px yellow Stretch hexagon badge, temporary Ended Sprint sections (`D7`), and a clean carry-over display contract for F015.
+4. **Board 5b + v4.1 Team Backlog UI (`src/ui/backlog/`, `src/app/backlog/page.tsx`)**: Activate `/backlog` reusing `OrganizationContext`, F007 `WorkItemModal` (`5w-m`, extended with `onMutated` refresh-on-save callback), F007 `NewWorkItemModal` (`5.1`), F022 `GlossaryTerm` + promoted `team-backlog` destination (published in Phase 04 alongside `/backlog`), F006 Feature details from linked rows, `@dnd-kit` drag-and-drop + keyboard/`Move up`/`Move down` reordering (`D8`), v4.1 16px yellow Stretch hexagon badge, temporary Ended Sprint sections (`D7`), and a clean carry-over display contract for F015.
 
 ---
 
@@ -28,8 +28,8 @@ Key architectural pillars:
 - **Visual-Fidelity Mode**: **`Visual-fidelity`** (guaranteed at `1440px` baseline width against Board 5b + v4.1 §1.3; `1024px` and `768px` adapt cleanly without horizontal overflow under Constitution Principle VII).
   - **Planned Deviations from Prototype v4.0/v4.1 (Operator Accepted in Spec `A1–A7`)**:
     - **D1 — Type-neutral global keys**: Uses F007's `WI-N` keys instead of prototype `PAY-*` sample keys.
-    - **D2 — Always-visible compact filter bar (`A5`)**: Placed directly under the title row (Search, Type, Feature, Owner, State, Blocked, Clear; no collapsible toggle).
-    - **D3 — Omitted F013/F014 section-header icons (`A3`)**: Sprint Board (F014) and Sprint Planning (F013) header icon buttons are omitted until those features ship.
+    - **D2 retired in Round 1 UAT**. Render the ranked list directly below the heading. Keep filters in the API only.
+    - **D3 — Disabled section icons**. Show Sprint Board on Current and Plan Sprint on first Upcoming until F014 and F013 ship.
     - **D4 — Current Sprint in `⋯` Move menu (`A3`)**: Included pre-Sprint-start for non-Closed items and omitted/rejected once F013 marks that Team's Sprint started.
     - **D5 — Header `ART › Team › PI` context**: Reuses existing `HeaderContextSelector` without creating a separate context mechanism.
     - **D6 — Buffer rows excluded until F013**: Only Stories and Bugs appear in F008.
@@ -41,12 +41,12 @@ Key architectural pillars:
 ## Constitution Check
 
 - [x] **I. Purpose & Scope** — Local-only Team Backlog organization and preliminary scheduling; no formal PI/Sprint Commitments (`F012`/`F013`), Sprint Planning capacity/buffers/tasks (`F013`), Sprint Board/Kanban (`F014`), Sprint Closure/Actuals (`F015`), or PI Board/Dependencies (`F009`/`F010`).
-- [x] **II. Spec-Driven / Prototype Fidelity** — `Visual-Fidelity Mode: Visual-fidelity` targeting Board 5b + v4.1 §1.3 at `1440px` with all 8 deviations (`D1–D8`) explicitly documented and operator-accepted.
+- [x] **II. Spec-Driven / Prototype Fidelity** — `Visual-Fidelity Mode: Visual-fidelity` targeting Board 5b + v4.1 §1.3 at `1440px` with the Round 1 decisions (`D1–D11`) explicitly documented and operator-accepted.
 - [x] **III. Domain & Historical Integrity** — Ranking, Sprint-change, Stretch auto-reset, ended-Sprint guard, Team-scoped started-Sprint guard, Closed-item guard, and viewer-local Aging/Missed-target derivations live in `src/domain/backlog/` and `src/application/` (never UI-only). Creates zero `PlanVersion`, `PICommitment`, `SprintCommitment`, or `Actuals` records. Writes one visible History event per Sprint change.
 - [x] **IV. Architecture & Data Safety** — Collision-free gap-spaced integer ranking (`step = 1024`, `UNIQUE (team_id, backlog_rank)`, raw-SQL two-phase rebalance preserving `updated_at` and `mutation_version`, bounded `INT4` overflow handling) in additive migration `0011_team_backlog_ranking.sql`; Zod validation on every route; canonical Team row locking (`teams → work_items` with post-lock Team revalidation on restore/PATCH, two-Team ascending `id` order on transfer) + `mutationVersion`/anchor conflict checks (`409`); authoritative refetch after `409`/`404`; `db:backup`/`db:restore` round-trip planned and required in `T009`/`T031`; `@dnd-kit` is MIT-licensed, maintained, local-only, and approved in Handoff §13.17.
 - [x] **V. Deterministic Testing** — Pure domain unit tests, real-PGlite integration tests (migration `0010 → 0011`, backup/restore, concurrent moves/transfers/rebalances, stale version/anchor `409`, ended-Sprint `409`, Team-scoped started-Sprint `409`, Closed Sprint-change `409`, shared Stretch reset across Backlog/PATCH/transfer, bottom-append across all 6 entry points), API contract tests (including `503`), and Playwright visual/E2E/a11y tests with pinned `today` dates.
 - [x] **VI. Documentation** — Updates `docs/architecture/domain-model.md`, `docs/architecture/data-dictionary.md`, `docs/architecture/overview.md`, `docs/REPO_MAP.md`, `docs/feature-roadmap.md`, `README.md`, `CHANGELOG.md`, and adds ADR `docs/architecture/decisions/0010-team-backlog.md`.
-- [x] **VII. UX & Accessibility** — Board 5b warm-light surfaces, Kumiko icons, keyboard-operable drag-and-drop (`@dnd-kit` `KeyboardSensor` + `⋯` `Move up`/`Move down`), accessible tooltips/labels on Stretch hexagon and flags (not colour-only), clear empty vs. filtered-empty states, zero `@axe-core/playwright` violations at `1440px`, `1024px`, and `768px`.
+- [x] **VII. UX & Accessibility** — Board 5b warm-light surfaces, Kumiko icons, keyboard-operable drag-and-drop (`@dnd-kit` `KeyboardSensor` + `⋯` `Move up`/`Move down`), accessible tooltips/labels on Stretch hexagon and flags (not colour-only), clear empty states, zero `@axe-core/playwright` violations at `1440px`, `1024px`, and `768px`.
 
 ---
 
@@ -85,7 +85,6 @@ flowchart TD
 
   subgraph UI["Team Backlog UI (src/app/backlog/, src/ui/backlog/)"]
     Page["/backlog Page\nTeamBacklogWorkspace"]
-    Filters["BacklogFilterBar\nSearch · Type · Feature · Owner · State · Blocked · Clear"]
     DndCtx["DndContext + SortableContext (@dnd-kit)\nPointerSensor (>=6px) + KeyboardSensor"]
     Section["BacklogSectionCard\nEnded Sprints (temp) | Current Sprint | Upcoming Sprints | Backlog\nCollapsible · Flag Counters · Totals · Empty/Filtered States"]
     Row["BacklogItemRow\nDrag Handle · Category Bar · WI-N · Title · Stretch Hex · Flags · Feature · State · Avatar · SP · ⋯ Menu"]
@@ -113,7 +112,6 @@ flowchart TD
 
   Header --> Page
   Nav --> Page
-  Page --> Filters
   Page --> DndCtx
   DndCtx --> Section
   Section --> Row
@@ -176,7 +174,7 @@ flowchart TD
    - Updated pinned migration/seed tests: `work-item-migration-backup.test.ts`, `preferences-migration-backup.test.ts`, `registry-migration-backup.test.ts`, `settings-persistence.test.ts`, `seed-mock-data.test.ts`.
 3. **API Contract Tests (Vitest)**: `tests/integration/backlog-api.test.ts` (`GET /api/backlog`, `POST /api/backlog/move`, `POST /api/work-items`, `PATCH /api/work-items/[id]`, `move-team` covering `200`, `400`, `404`, `409`, `503 DB_UNAVAILABLE`, `Cache-Control: no-store`).
 4. **Glossary Integrity Tests (Vitest)**: `tests/unit/glossary-integrity.test.ts` updated in Phase 04 when `/backlog` ships.
-5. **Browser E2E, Visual Fidelity & Accessibility Tests (Playwright)**: `tests/visual/backlog.spec.ts` (`1440px` Board 5b + v4.1 + `D1–D8`, `1024px`/`768px` no-overflow) and `tests/e2e/backlog.spec.ts` (navigation, Ended Sprint lifecycle, drag & keyboard/`Move up`/`Move down`, Stretch reset, Backlog `pi_id`, Closed rules, `409` refetch, filter bar, modal `onMutated` refresh, ended-Sprint selector exclusion, Glossary link, `@axe-core/playwright` at `1440px`/`1024px`/`768px`).
+5. **Browser E2E, Visual Fidelity & Accessibility Tests (Playwright)**: `tests/visual/backlog.spec.ts` (`1440px` Board 5b + v4.1 + `D1–D11`, `1024px`/`768px` no-overflow) and `tests/e2e/backlog.spec.ts` (navigation, Ended Sprint lifecycle, drag & keyboard/`Move up`/`Move down`, Stretch reset, Backlog `pi_id`, Closed rules, `409` refetch, Feature details, modal `onMutated` refresh, ended-Sprint selector exclusion, Glossary link, `@axe-core/playwright` at `1440px`/`1024px`/`768px`).
 6. **Required Quality Gates**: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:run`, `npm run build`, `npm run test:visual`, `npm run test:e2e`.
 
 ---

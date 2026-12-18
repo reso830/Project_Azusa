@@ -6,6 +6,7 @@ import type {
   BacklogSection,
 } from '@/domain/backlog';
 import { RegistryMenu } from '../registry/RegistryMenu';
+import { dateRange } from './dateRange';
 import styles from './backlog.module.css';
 
 export type MoveBacklogRow = (
@@ -108,6 +109,8 @@ export function BacklogMoveMenu({
                   <button
                     type="button"
                     key={candidate.key}
+                    aria-label={candidate.name}
+                    data-current={candidate.key === section.key || undefined}
                     disabled={candidate.key === section.key || disabled}
                     onClick={() => {
                       close();
@@ -115,7 +118,17 @@ export function BacklogMoveMenu({
                     }}
                   >
                     <span>{candidate.name}</span>
-                    {candidate.key === section.key && <small>Here now</small>}
+                    <small>
+                      {candidate.key === section.key
+                        ? 'Here now'
+                        : candidate.scheduledStartDate &&
+                            candidate.scheduledEndDate
+                          ? dateRange(
+                              candidate.scheduledStartDate,
+                              candidate.scheduledEndDate,
+                            )
+                          : 'Unscheduled'}
+                    </small>
                   </button>
                 ))}
             </>

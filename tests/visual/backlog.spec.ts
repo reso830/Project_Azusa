@@ -22,8 +22,9 @@ test('Board 5b layout, flags and responsive geometry', async ({
 }, info) => {
   test.setTimeout(120_000);
   await openBacklog(page, fixture);
-  for (const width of [1440, 1024, 768]) {
-    await page.setViewportSize({ width, height: 920 });
+  let baselineColumns: number[] = [];
+  for (const width of [1440, 2560, 1024, 768]) {
+    await page.setViewportSize({ width, height: width === 2560 ? 1440 : 920 });
     const row = backlogRow(page, fixture.stretch);
     await expect(row).toBeVisible();
     await expect(row.getByRole('img', { name: 'Stretch' })).toBeVisible();
@@ -50,6 +51,23 @@ test('Board 5b layout, flags and responsive geometry', async ({
         '56px',
         '32px',
       ]);
+      baselineColumns = geometry.columns.map(parseFloat);
+    }
+    if (width === 2560) {
+      const columns = geometry.columns.map(parseFloat);
+      expect(columns).toHaveLength(8);
+      const total = columns.reduce((sum, column) => sum + column, 0);
+      const baselineTotal = baselineColumns.reduce(
+        (sum, column) => sum + column,
+        0,
+      );
+      for (const [index, column] of columns.entries()) {
+        expect(column).toBeGreaterThan(baselineColumns[index]!);
+        expect(column / total).toBeCloseTo(
+          baselineColumns[index]! / baselineTotal,
+          2,
+        );
+      }
     }
     await expect(backlogSection(page, 'Sprint empty')).toContainText(
       'Nothing here.',
@@ -65,6 +83,11 @@ test('Board 5b layout, flags and responsive geometry', async ({
     await expect(
       page.getByRole('button', { name: 'Move up', exact: true }),
     ).toBeVisible();
+    const menu = backlogRow(page, fixture.backlog).locator('details[open]');
+    await expect(menu.getByText('Here now')).toBeVisible();
+    await expect(
+      menu.getByRole('button', { name: 'Sprint upcoming' }),
+    ).toContainText(/\d+ – /);
     await page.screenshot({
       path: info.outputPath(`backlog-menu-${width}.png`),
       fullPage: true,
@@ -72,24 +95,12 @@ test('Board 5b layout, flags and responsive geometry', async ({
     });
     await page.keyboard.press('Escape');
     await backlogSection(page, 'Sprint upcoming')
-      .getByRole('button', { name: 'Sprint upcoming' })
+      .getByRole('button', { name: 'Sprint upcoming', exact: true })
       .click();
     await expect(backlogRow(page, fixture.upcoming)).toHaveCount(0);
-    await page
-      .getByRole('searchbox', { name: 'Search' })
-      .fill('Saved card fallback');
-    await expect(backlogSection(page, 'Sprint ended')).toContainText(
-      'No matching items in this section.',
-    );
-    await page.screenshot({
-      path: info.outputPath(`backlog-filtered-${width}.png`),
-      fullPage: true,
-      animations: 'disabled',
-    });
-    await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(backlogRow(page, fixture.endedA)).toBeVisible();
     await backlogSection(page, 'Sprint upcoming')
-      .getByRole('button', { name: 'Sprint upcoming' })
+      .getByRole('button', { name: 'Sprint upcoming', exact: true })
       .click();
   }
 });

@@ -15,7 +15,6 @@ import {
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import type {
-  BacklogFilterOptions,
   BacklogRow,
   BacklogSection,
   TeamBacklogView,
@@ -26,7 +25,8 @@ import { api, ApiRequestError } from '../organization/controls';
 import { useOrganizationContext } from '../shell/OrganizationContext';
 import { NewWorkItemModal } from '../work-items/NewWorkItemModal';
 import { WorkItemModal } from '../work-items/WorkItemModal';
-import { BacklogFilterBar, emptyBacklogFilters } from './BacklogFilterBar';
+import { RegistryToast } from '../registry/RegistryToast';
+import { BacklogFeatureModal } from './BacklogFeatureModal';
 import { BacklogSectionCard } from './BacklogSectionCard';
 import {
   anchorPlacement,
@@ -35,11 +35,6 @@ import {
 } from './BacklogMoveMenu';
 import styles from './backlog.module.css';
 
-const emptyOptions: BacklogFilterOptions = {
-  features: [],
-  owners: [],
-  states: [],
-};
 const detectCollision: CollisionDetection = (args) => {
   if (!args.pointerCoordinates) {
     return closestCenter({
@@ -90,7 +85,6 @@ function BacklogView({
   contextLoading: boolean;
   contextUnavailable: boolean;
 }) {
-  const [filters, setFilters] = useState(emptyBacklogFilters);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   const [result, setResult] = useState<{
@@ -105,15 +99,15 @@ function BacklogView({
   }>();
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ message: string }>();
+  const dismiss = useCallback(() => setNotice(undefined), []);
+  const [featureId, openFeature] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string>();
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const params = new URLSearchParams({ teamId: teamId ?? '', tz: timeZone });
   if (piId) params.set('piId', piId);
-  for (const [key, value] of Object.entries(filters))
-    if (value) params.set(key, String(value).trim());
   const query = params.toString();
 
   useEffect(() => {
@@ -191,7 +185,7 @@ function BacklogView({
     setBusy(true);
     setError('');
     setWarning('');
-    setNotice('');
+    dismiss();
     try {
       const moved = await api<MoveBacklogItemResult>(
         '/api/backlog/move',
@@ -210,9 +204,9 @@ function BacklogView({
       setWarning(
         moved.advisoryWarnings.map(({ message }) => message).join(' '),
       );
-      setNotice(
-        `${item.workItemKey} ${source.key === destination.key ? 'reordered' : `moved to ${destination.name}`}.`,
-      );
+      setNotice({
+        message: `${item.workItemKey} ${source.key === destination.key ? 'reordered' : `moved to ${destination.name}`}.`,
+      });
       refresh();
     } catch (cause) {
       setError(
@@ -271,18 +265,13 @@ function BacklogView({
           className={styles.primary}
           disabled={!teamId || contextLoading}
           onClick={() => {
-            setNotice('');
+            dismiss();
             setCreating(true);
           }}
         >
           + Work item
         </button>
       </header>
-      <BacklogFilterBar
-        filters={filters}
-        options={view?.filterOptions ?? emptyOptions}
-        onChange={setFilters}
-      />
       {error && (
         <p role="alert" className={styles.error}>
           {error}
@@ -293,11 +282,7 @@ function BacklogView({
           {warning}
         </p>
       )}
-      {notice && (
-        <p role="status" className={styles.notice}>
-          {notice}
-        </p>
-      )}
+      {notice && <RegistryToast toast={notice} dismiss={dismiss} />}
       {loadError && (
         <p role="alert" className={styles.error}>
           {loadError}{' '}
@@ -347,7 +332,7 @@ function BacklogView({
                 key={section.key}
                 section={section}
                 sections={sections}
-                filtered={view.hasActiveFilters}
+                onFeature={openFeature}
                 disabled={disabled}
                 onOpen={setOpen}
                 onMove={onMove}
@@ -356,12 +341,20 @@ function BacklogView({
           </div>
         </DndContext>
       )}
+      {featureId && trainId && (
+        <BacklogFeatureModal
+          id={featureId}
+          trainId={trainId}
+          close={() => openFeature(undefined)}
+          refresh={refresh}
+        />
+      )}
       {creating && (
         <NewWorkItemModal
           trainId={trainId}
           close={() => setCreating(false)}
           created={(item, another) => {
-            setNotice(`${item.workItemKey} created.`);
+            setNotice({ message: `${item.workItemKey} created.` });
             refresh();
             if (!another) {
               setCreating(false);

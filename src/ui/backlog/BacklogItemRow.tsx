@@ -48,6 +48,7 @@ export function BacklogItemRow({
   section,
   sections,
   disabled,
+  onFeature,
   onOpen,
   onMove,
 }: {
@@ -55,6 +56,7 @@ export function BacklogItemRow({
   section: BacklogSection;
   sections: BacklogSection[];
   disabled: boolean;
+  onFeature: (id: string) => void;
   onOpen: (id: string) => void;
   onMove: MoveBacklogRow;
 }) {
@@ -71,6 +73,7 @@ export function BacklogItemRow({
     disabled,
     data: { sectionKey: section.key, row: true },
   });
+  const { feature } = item;
   const { aging, missedTarget, isBlocked, blockedReason } = item.flags;
   const showState =
     section.kind === 'current_sprint' || section.kind === 'ended_sprint';
@@ -140,28 +143,26 @@ export function BacklogItemRow({
       </span>
       <span
         className={styles.feature}
-        title={
-          item.feature
-            ? `${item.feature.featureKey} ${item.feature.name}`
-            : 'No feature'
-        }
+        title={feature ? `${feature.featureKey} ${feature.name}` : 'No feature'}
       >
         <i
           style={
-            item.feature
+            feature
               ? {
-                  backgroundColor: item.feature.color,
-                  borderColor: item.feature.color,
+                  backgroundColor: feature.color,
+                  borderColor: feature.color,
                 }
               : undefined
           }
           aria-hidden="true"
         />
-        <span>
-          {item.feature
-            ? `${item.feature.featureKey} ${item.feature.name}`
-            : 'No feature'}
-        </span>
+        {feature ? (
+          <button type="button" onClick={() => onFeature(feature.id)}>
+            {feature.featureKey} {feature.name}
+          </button>
+        ) : (
+          <span>No feature</span>
+        )}
       </span>
       <span className={styles.state}>
         {showState && (

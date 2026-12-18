@@ -7,15 +7,12 @@ import {
   APPROVED_STORY_POINTS,
   BUG_SEVERITIES,
 } from '@/domain/work-items/constants';
-import type {
-  TagSummary,
-  WorkItemDetail,
-} from '@/domain/work-items/read-models';
+import type { WorkItemDetail } from '@/domain/work-items/read-models';
 import type { UpdateWorkItemSchema } from '@/domain/work-items/schemas';
 import { normalizeTagName } from '@/domain/work-items/tags';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { KumikoIcon } from '../icons/KumikoIcon';
-import { api } from '../organization/controls';
+import { useOrganizationContext } from '../shell/OrganizationContext';
 import { RegistryMenu } from '../registry/RegistryMenu';
 import { WorkItemSelect, type PickerOption } from '../registry/WorkItemPickers';
 import { HistoryTimeline } from './HistoryTimeline';
@@ -31,10 +28,11 @@ import styles from './work-items.module.css';
 export type WorkItemPatch = input<typeof UpdateWorkItemSchema>;
 export type Action = 'move' | 'change-type' | 'duplicate' | 'remove' | 'delete';
 const actions = [
-  ['move', 'Move to another team'],
-  ['change-type', 'Change type'],
   ['duplicate', 'Duplicate'],
-  ['remove', 'Remove…'],
+  ['change-type', 'Change type'],
+  ['move', 'Move to team'],
+  ['follow', 'Follow'],
+  ['remove', 'Remove'],
   ['delete', 'Delete'],
 ] as const;
 const sections = [
@@ -262,33 +260,14 @@ function TagStrip({
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
-  const [options, setOptions] = useState<TagSummary[]>([]);
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    void api<TagSummary[]>('/api/tags', controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setOptions(result);
-      })
-      .catch(() => {
-        /* The normal attach endpoint is still available. */
-      });
-    return () => controller.abort();
-  }, [open]);
-  async function attach(body: object) {
-    if (await write('POST', '/tags', body)) {
+  async function attach() {
+    if (await write('POST', '/tags', { name })) {
       setOpen(false);
       setName('');
     }
   }
   const normalized = normalizeTagName(name);
-  const suggestions = options
-    .filter(
-      (option) =>
-        option.name.includes(normalized ?? name.trim().toLowerCase()) &&
-        !detail.tags.some(({ id }) => id === option.id),
-    )
-    .slice(0, 6);
+
   return (
     <div className={styles.tags}>
       <span>Tags:</span>
@@ -310,7 +289,7 @@ function TagStrip({
           className={styles.tagEntry}
           onSubmit={(event) => {
             event.preventDefault();
-            if (normalized && !busy) void attach({ name });
+            if (normalized && !busy) void attach();
           }}
         >
           <input
@@ -328,34 +307,19 @@ function TagStrip({
           />
           <button
             type="submit"
-            className={styles.quiet}
+            aria-label="Add tag"
             disabled={!normalized || busy}
           >
-            Add tag
+            <KumikoIcon name="check" size={15} />
           </button>
           <button
             type="button"
-            className={styles.quiet}
+            aria-label="Cancel tag"
             disabled={busy}
             onClick={() => setOpen(false)}
           >
-            Cancel
+            <KumikoIcon name="close" size={15} />
           </button>
-          {suggestions.length > 0 && (
-            <div className={styles.tagSuggestions} aria-label="Matching tags">
-              {suggestions.map(({ id, name: label }) => (
-                <button
-                  type="button"
-                  className={styles.tag}
-                  key={id}
-                  disabled={busy}
-                  onClick={() => void attach({ tagId: id })}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
         </form>
       ) : (
         <button
@@ -401,6 +365,7 @@ export function WorkItemDetailView({
   onAction?: (action: Action) => void;
   draft?: { teams: readonly PickerOption[]; selectTeam: (id: string) => void };
 }) {
+  const { setTeamId, setSelection } = useOrganizationContext();
   const [tab, selectTab] = useState<'details' | 'history'>('details');
   const [titleEditing, editTitle] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -516,6 +481,37 @@ export function WorkItemDetailView({
                   {closed ? 'Reopen' : detail.closeActionLabel}
                 </button>
               )}
+              {mode === 'page' && (
+                <>
+                  <Link
+                    href="/backlog"
+                    className={styles.iconButton}
+                    aria-label="Team backlog"
+                    data-tip="Team backlog"
+                    onNavigate={() => {
+                      if (
+                        !detail.piId ||
+                        !setSelection({
+                          teamId: detail.teamId,
+                          piId: detail.piId,
+                        })
+                      )
+                        setTeamId(detail.teamId);
+                    }}
+                  >
+                    <KumikoIcon name="backlog" size={20} />
+                  </Link>
+                  <button
+                    type="button"
+                    disabled
+                    className={styles.iconButton}
+                    aria-label="Sprint board"
+                    data-tip="Sprint board"
+                  >
+                    <KumikoIcon name="iteration" size={20} />
+                  </button>
+                </>
+              )}
               {mode === 'modal' && (
                 <Link
                   className={styles.iconButton}
@@ -543,6 +539,12 @@ export function WorkItemDetailView({
               >
                 {(dismiss) =>
                   actions.map(([action, label]) => {
+                    if (action === 'follow')
+                      return (
+                        <button key={action} type="button" disabled>
+                          {label}
+                        </button>
+                      );
                     const reason =
                       action === 'delete' && !detail.canDelete
                         ? detail.deleteBlockedReason
@@ -561,6 +563,7 @@ export function WorkItemDetailView({
                       <button
                         type="button"
                         key={action}
+                        data-separator={action === 'remove' || undefined}
                         data-danger={action === 'delete' || undefined}
                         aria-disabled={Boolean(reason)}
                         onClick={() => {

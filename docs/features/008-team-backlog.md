@@ -361,29 +361,7 @@ Do not create a separate Backlog-specific work-item detail component.
 
 ## 5. Search and Filtering
 
-Provide lightweight filtering within the Team Backlog.
-
-At minimum, support:
-
-- Text search by Work Item Key or title.
-- Work-item type: Story or Bug.
-- Feature.
-- Owner.
-- State.
-- Optional visibility controls such as blocked items.
-
-The filters should operate within the currently selected Team and applicable PI/Backlog scope.
-
-Requirements:
-
-1. Search and filters work together.
-2. Filtering does not change persisted rank.
-3. Clearing filters restores the full ranked list.
-4. Empty results are distinguishable from genuinely empty sections.
-5. Section totals must make clear whether they represent the complete section or filtered results.
-6. Dragging and reordering within filtered lists must preserve deterministic rank behavior.
-
-Avoid implementing saved searches, advanced query builders or global work-item search as part of F008.
+Round 1 UAT supersedes the earlier filter-bar requirement. Match Board 5b by showing the complete ranked sections directly below the title. Preserve API filtering and deterministic ordering for filtered requests.
 
 F007's `/work-items` route remains the general-purpose lookup interface.
 
@@ -457,7 +435,11 @@ Do not display unavailable or invalid destinations as selectable actions.
 
 Use existing F007 actions for cross-Team moves.
 
+Clicking a linked Feature key or name opens the F006 Feature details modal. Successful moves and reorders display a transient toast without shifting the list. Keep the accessible Move up and Move down actions, the header PI selector and the Board 5b destination notes.
+
 ### 6.4 Responsive Behavior
+
+Above the 1440px prototype baseline, distribute row columns proportionally to the baseline track widths, preserving the controls' size and minimum column widths.
 
 At narrower widths:
 
@@ -522,9 +504,7 @@ However, F013 owns the actual Sprint Planning workspace, including:
 - Start Sprint.
 - Official Sprint Commitment.
 
-F008 may expose a contextual Sprint Planning entry point, but until F013 is implemented it must not navigate operators into a misleading functional placeholder.
-
-A disabled action with an availability indication, or omission until F013 ships, is acceptable.
+Show disabled Sprint Board and Plan Sprint buttons beside totals for the current and first upcoming Sprint respectively until F014 and F013 ship.
 
 F008 must not implement an alternative Sprint Planning experience.
 

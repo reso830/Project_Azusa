@@ -1,16 +1,3 @@
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-  color: #67635c;
-  font-size: 13px;
-  font-weight: 600;
-}
-.breadcrumb svg {
-  rotate: -90deg;
-}
 .card,
 .modal {
   background: #fff;
@@ -62,6 +49,14 @@
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
+}
+.card[data-mode='page'] .headingRow {
+  align-items: center;
+  gap: 10px;
+}
+.card[data-mode='page'] .actions > :is(a, button),
+.card[data-mode='page'] .detailMenu > summary {
+  border-radius: 10px;
 }
 .titleBlock {
   flex: 1 1 330px;
@@ -135,6 +130,7 @@
   color: #1a1b22;
 }
 .actions .primary {
+  font: 600 13px var(--font-sans);
   min-height: 40px;
   padding: 0 16px;
 }
@@ -166,7 +162,24 @@
   pointer-events: none;
 }
 .detailMenu div {
-  min-width: min(245px, 80vw);
+  width: min(240px, 80vw);
+  z-index: 45;
+}
+.detailMenu > div > button {
+  padding: 0 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.detailMenu button[data-separator] {
+  position: relative;
+  margin-top: 11px;
+}
+.detailMenu button[data-separator]::before {
+  content: '';
+  position: absolute;
+  inset: -7px 6px auto;
+  height: 1px;
+  background: #efeae3;
 }
 .detailMenu button[data-danger='true'] {
   color: #b42318;
@@ -344,8 +357,7 @@
   gap: 6px;
 }
 .tags,
-.tagEntry,
-.tagSuggestions {
+.tagEntry {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -368,6 +380,7 @@
   color: #1a1b22;
   overflow-wrap: anywhere;
 }
+.tagEntry button,
 .tag button,
 .rowActions button {
   display: inline-grid;
@@ -381,6 +394,7 @@
   color: #67635c;
   cursor: pointer;
 }
+.tagEntry button:hover,
 .tag button:hover,
 .rowActions button:hover {
   background: #f4f1ec;
@@ -390,14 +404,14 @@
   background: transparent;
   cursor: pointer;
 }
+.tagEntry {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
 .tagEntry input {
-  width: min(172px, 100%);
-}
-.tagSuggestions {
-  flex: 1 0 100%;
-}
-.tagSuggestions button {
-  cursor: pointer;
+  width: 128px;
+  min-width: 0;
+  height: 28px;
 }
 .tabs {
   display: flex;
@@ -1039,7 +1053,7 @@
   height: 10px;
   border-radius: 2px;
 }
-.categoryChoices label[data-tip]:is(:hover, :focus-within)::after {
+.categoryChoices label[data-tip]:is(:hover, :has(input:focus-visible))::after {
   content: attr(data-tip);
   position: absolute;
   z-index: 2;
