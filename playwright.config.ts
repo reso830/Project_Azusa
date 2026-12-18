@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './tests',
+  // Cold Next.js dev-server route compilations on Windows can exceed the 5s default.
+  expect: {
+    timeout: 20_000,
+  },
   use: {
     baseURL: 'http://127.0.0.1:3100',
     timezoneId: 'Asia/Manila',
