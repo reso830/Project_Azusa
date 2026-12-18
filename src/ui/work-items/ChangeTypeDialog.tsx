@@ -72,7 +72,12 @@ function content(value: unknown): ReactNode {
   return values[text] ?? text;
 }
 
-export function ChangeTypeDialog({ detail, close, saved }: ActionDialogProps) {
+export function ChangeTypeDialog({
+  detail,
+  clockQuery,
+  close,
+  saved,
+}: ActionDialogProps) {
   const [categories, setCategories] = useState<DevelopmentCategory[]>();
   const [requested, setRequested] = useState<string>();
   const [result, setResult] = useState<{
@@ -84,7 +89,7 @@ export function ChangeTypeDialog({ detail, close, saved }: ActionDialogProps) {
   const [loadError, setLoadError] = useState('');
   const target = detail.itemType === 'bug' ? 'story' : 'bug';
   const title = target === 'bug' ? 'Change to a bug?' : 'Change to a story?';
-  const path = workItemPath(detail.id) + '/change-type';
+  const path = workItemPath(detail.id) + '/change-type' + clockQuery;
   useEffect(() => {
     const controller = new AbortController();
     readDevelopmentCategories(detail.trainId, controller.signal).then(

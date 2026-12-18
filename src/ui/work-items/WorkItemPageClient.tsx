@@ -136,7 +136,7 @@ export function WorkItemRecord({
     return run(async () => {
       if (next === 'close') {
         const result = await api<CloseResult>(
-          path + '/close',
+          path + '/close' + clockQuery,
           undefined,
           'POST',
           {},
@@ -151,7 +151,7 @@ export function WorkItemRecord({
       }
       setDetail(
         await api<WorkItemDetail>(
-          path + '/' + next,
+          path + '/' + next + clockQuery,
           undefined,
           'POST',
           stateId ? { stateId } : {},
@@ -224,7 +224,7 @@ export function WorkItemRecord({
       saved(copy);
     }
   }
-  const dialog = { detail, close: dismissAction, saved };
+  const dialog = { detail, clockQuery, close: dismissAction, saved };
 
   return (
     <>

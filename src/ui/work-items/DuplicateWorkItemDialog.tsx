@@ -11,6 +11,7 @@ import styles from './work-items.module.css';
 
 export function DuplicateWorkItemDialog({
   detail,
+  clockQuery,
   close,
   saved,
 }: ActionDialogProps) {
@@ -37,7 +38,7 @@ export function DuplicateWorkItemDialog({
         );
         saved(
           await api<WorkItemDetail>(
-            workItemPath(detail.id) + '/duplicate',
+            workItemPath(detail.id) + '/duplicate' + clockQuery,
             undefined,
             'POST',
             { title: String(form.get('title')).trim(), ...copyOptions },

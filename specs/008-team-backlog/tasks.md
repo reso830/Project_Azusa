@@ -382,8 +382,8 @@
 | Type checking (`npm run typecheck`) | PASS | Exit `0` on `3167a83` |
 | Production build (`npm run build`) | PASS | Exit `0` on `2655617` (all 36 routes including `/backlog`, `/api/backlog`, `/api/backlog/move`; no `src/` changes in `d560b66` or `3167a83`) |
 | Integration (`tests/integration/backlog-*.test.ts`) | PASS | Included in `test:run`; `backlog-service.test.ts`, `backlog-api.test.ts`, `backlog-migration-backup.test.ts` all passed |
-| Visual (`npm run test:visual`) | PASS | `39/39` passed on `3167a83` (`tests/visual/backlog.spec.ts` + Tier 2 screenshots at `1440px`/`768px`/menu reviewed against `screenshots/05b-team-backlog.png` + v4.1 §1.3, confirming `D1–D8`) |
-| E2E (`npm run test:e2e`) | PASS | `43/43` passed on `2655617` (including all 3 `tests/e2e/backlog.spec.ts` specs + `@axe-core/playwright` at `1440px`/`1024px`/`768px`; no `src/` or `tests/e2e/` changes since `2655617`) |
+| Visual (`npm run test:visual`) | PASS | `39/39` passed on `3167a83` (`tests/visual/backlog.spec.ts` + Tier 2 screenshots at `1440px`/`768px`/menu reviewed against `screenshots/05b-team-backlog.png` + v4.1 §1.3, confirming `D1–D8`); also passed in [CI run 50240903341](https://github.com/reso830/Project_Azusa/actions/runs/50240903341) on `89d0ba2` |
+| E2E (`npm run test:e2e`) | PASS | `43/43` passed locally on `2655617`; `3167a83` subsequently changed the shared Playwright expectation timeout. Both E2E and visual checks passed in [CI run 50240903341](https://github.com/reso830/Project_Azusa/actions/runs/50240903341) on `89d0ba2`, including Backlog Axe coverage at all three widths. |
 | Browser walkthrough | PASS (automated real-Chromium) | US1–US6 Independent Tests verified in real Chromium via `tests/e2e/backlog.spec.ts` + Tier 2 visual screenshots; interactive Chrome DevTools attach was unavailable (`DevToolsActivePort` not enabled on host) and is covered in the Operator UAT checklist |
 
 ### Additional Verification
@@ -404,18 +404,24 @@
 
 - **Interactive Chrome DevTools session (`T034` manual attach)**: Unavailable because host Chrome remote debugging (`DevToolsActivePort`) is not enabled; compensated by full real-Chromium Playwright E2E (`43/43`) and Tier 2 visual screenshot review (`39/39`), with live interactive checks in Operator UAT.
 
-### Remediation follow-up (2026-12-18)
+### Historical remediation follow-up (2026-12-18, superseded by PASS on `3167a83`)
 
 - Base source: `2a852d1ea4bbc7b18478f796b96389eb1e9a233f` on `008-team-backlog`. The corrections below were exercised in the uncommitted working tree following the failed verification. The original commit's verification record above is retained.
 - **Addressed — T030**: Formatted `src/ui/backlog/backlog.module.css`. `npm run format:check`, `npm run lint`, and `npm run typecheck` exited 0. The prior unit/integration and production-build passes remain recorded against the base SHA.
 - **Addressed — T032**: Updated the shell-fidelity destination test to assert the implemented Backlog filters and creation control. Allowed bounded cold-navigation/data-loading waits on the Calendar and Work Item visual paths. All three previously failing visual tests passed in the full browser rerun (39 visual tests, no failure artifacts).
 - **Addressed — T033**: Updated keyboard-only shell navigation to assert the implemented Backlog controls. Allowed a bounded wait for the Capacity member row. The delayed Preferences startup test now holds every matching initial request until navigation completes, including duplicate reads during development remounts. All three previously failing E2E tests passed in the full browser rerun (43 E2E tests, no failure artifacts). The Backlog Axe test passed at all three supported widths.
 - **Browser rerun evidence**: `npx playwright test --project=visual --project=e2e --workers=1 --reporter=list` ran both complete projects on a shared isolated server. The runner reached and reported success for test 82 of 82, with no `error-context.md` failure artifacts. The process stalled during teardown and was interrupted after the test results, so a normal process exit and final aggregate summary were not obtained. Development-server Fast Refresh and listener warnings were observed.
-- **Remaining final verification**: Commit the remediation changes before recording a new clean-source verification SHA. T030, T032, and T033 remain open for the formal gate record, and T034/T036 remain pending for the browser walkthrough and operator UAT handoff. The roadmap completion checkbox remains unchecked.
+- **Resolution**: Subsequent commits recorded the corrections and completed the formal Phase 06 gates above. Operator UAT remains pending.
 
-### Second remediation follow-up (2026-12-18)
+### Historical second remediation follow-up (2026-12-18, superseded by PASS on `3167a83`)
 
 - Base source: `265561771d3cc1dd746736314d583d8892b3a10b` on `008-team-backlog`. The latest formal verification passed T030, T031, and T033 and isolated the remaining T032 failure to Work Item modal loading.
 - **Addressed — T032**: Set the `Work item details` heading readiness assertion in `tests/visual/work-items.spec.ts` to a 20-second timeout, matching the existing full-page Work Item assertion. The test continues to require the actual content before taking screenshots.
 - `npm run test:visual -- --workers=1 --reporter=list` reported all 39 visual tests passed, including the previously failing Work Item spec at 1440px, 1024px, and 768px (1.0 minute). No failure artifacts were produced. The runner stalled after reporting the last test success and was interrupted during teardown, so its normal exit status is unverified.
-- `npx prettier --check tests/visual/work-items.spec.ts` and `git diff --check` passed. The correction remains uncommitted. T032 awaits formal verification against the committed correction, with T034 and T036 pending thereafter.
+- `npx prettier --check tests/visual/work-items.spec.ts` and `git diff --check` passed. The correction was committed in `d560b66`; Phase 06 verification was completed on `3167a83` and documented above.
+
+### PR #17 review follow-up
+
+- The timezone review finding is addressed in the working tree based on `89d0ba2`. All seven detail-returning lifecycle routes and their F007 browser callers now forward the validated viewer timezone. The returned Sprint picker options use the same server-derived calendar day as the initial detail read. The midnight-boundary API regression covers Close, Reopen, Remove, Restore, Duplicate, Change type, and Team transfer, including conflicting or invalid timezone inputs.
+- Focused API and documentation tests passed (`39/39`), along with type checking, changed-file lint/formatting and `git diff --check`. All nine Backlog and Work Item E2E tests reported success, including the extended browser timezone journey and Axe checks. Playwright stalled during teardown and was interrupted after the last success, so a normal exit status was not obtained. Full CI on the corrected head is pending.
+- The earlier remediation notes are historical and superseded by the recorded Phase 06 PASS. The release documentation reflects completed verification and pending operator UAT. The optional drag-and-drop optimism suggestion is deferred; moves retain the authoritative server order and refetch on conflicts, as required by FR-005.

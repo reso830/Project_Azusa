@@ -21,6 +21,7 @@ export type CloseResult =
 
 export function CloseWorkItemDialog({
   detail,
+  clockQuery,
   close,
   saved,
   incompleteItems,
@@ -32,7 +33,7 @@ export function CloseWorkItemDialog({
       close={close}
       submit={async () => {
         const result = await api<CloseResult>(
-          workItemPath(detail.id) + '/close',
+          workItemPath(detail.id) + '/close' + clockQuery,
           undefined,
           'POST',
           { force: true },

@@ -6,6 +6,12 @@ import * as work from '@/app/api/work-items/route';
 import * as detail from '@/app/api/work-items/[id]/route';
 import * as draft from '@/app/api/work-items/draft-options/route';
 import * as transfer from '@/app/api/work-items/[id]/move-team/route';
+import * as close from '@/app/api/work-items/[id]/close/route';
+import * as reopen from '@/app/api/work-items/[id]/reopen/route';
+import * as remove from '@/app/api/work-items/[id]/remove/route';
+import * as restore from '@/app/api/work-items/[id]/restore/route';
+import * as duplicate from '@/app/api/work-items/[id]/duplicate/route';
+import * as changeType from '@/app/api/work-items/[id]/change-type/route';
 import { createWorkItem } from '@/application/work-items/work-item-service';
 import {
   closeWorkItem,
@@ -377,5 +383,98 @@ it('preserves the DB_UNAVAILABLE envelope and never caches failures', async () =
     await error(POST(request('POST', '/move', {})), 503, 'DB_UNAVAILABLE');
   } finally {
     vi.mocked(getCachedDbError).mockReturnValue(undefined);
+  }
+});
+
+it('preserves viewer-local Sprint choices in lifecycle mutation responses', async () => {
+  vi.setSystemTime(new Date('2027-01-29T18:00:00Z'));
+  try {
+    const story = await createWorkItem(f.db, f.storyInput, workItemToday);
+    const context = ctx(story.id);
+    const tz = '?tz=America/Chicago';
+    const pickerOptions = {
+      sprints: expect.arrayContaining([
+        expect.objectContaining({ id: f.sprint }),
+      ]),
+    };
+    await error(
+      close.POST(request('POST', '?tz=invalid', { force: true }), context),
+      400,
+      'VALIDATION_ERROR',
+    );
+    expect(
+      await json(
+        close.POST(request('POST', tz, { force: true }), context),
+        200,
+      ),
+    ).toMatchObject({ workItem: { pickerOptions } });
+    await error(
+      reopen.POST(request('POST', tz, undefined, 'Asia/Manila'), context),
+      400,
+      'VALIDATION_ERROR',
+    );
+    expect(
+      await json(reopen.POST(request('POST', tz), context), 200),
+    ).toMatchObject({ pickerOptions });
+    expect(
+      await json(
+        remove.POST(
+          request('POST', tz, { reason: 'Not needed anymore' }),
+          context,
+        ),
+        200,
+      ),
+    ).toMatchObject({ pickerOptions });
+    expect(
+      await json(
+        restore.POST(
+          request('POST', '', undefined, 'America/Chicago'),
+          context,
+        ),
+        200,
+      ),
+    ).toMatchObject({ pickerOptions });
+    expect(
+      await json(
+        duplicate.POST(
+          request('POST', tz, { title: 'Timezone copy' }),
+          context,
+        ),
+        201,
+      ),
+    ).toMatchObject({ pickerOptions });
+    const preview = await json(
+      changeType.POST(
+        request('POST', tz, { targetCategoryId: f.bug, preview: true }),
+        context,
+      ),
+      200,
+    );
+    const converted = await json(
+      changeType.POST(
+        request('POST', tz, {
+          targetCategoryId: f.bug,
+          confirmationToken: preview.confirmationToken,
+        }),
+        context,
+      ),
+      200,
+    );
+    expect(converted).toMatchObject({ pickerOptions });
+    expect(
+      await json(
+        transfer.POST(
+          request('POST', tz, {
+            targetTrainId: f.art,
+            targetTeamId: f.nextTeam,
+            expectedMutationVersion: converted.mutationVersion,
+          }),
+          context,
+        ),
+        200,
+      ),
+    ).toMatchObject({ pickerOptions });
+  } finally {
+    vi.setSystemTime(new Date('2027-01-20T12:00:00Z'));
   }
 });

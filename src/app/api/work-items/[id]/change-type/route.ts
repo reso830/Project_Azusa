@@ -4,4 +4,6 @@ import { itemBodyHandler } from '@/app/api/work-items/http';
 
 export const dynamic = 'force-dynamic';
 
-export const POST = itemBodyHandler(ChangeTypeSchema, changeWorkItemType);
+export const POST = itemBodyHandler(ChangeTypeSchema, changeWorkItemType, {
+  sprintClock: true,
+});

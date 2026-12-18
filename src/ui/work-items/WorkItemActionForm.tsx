@@ -33,6 +33,7 @@ export async function readDevelopmentCategories(
 
 export type ActionDialogProps = {
   detail: WorkItemDetail;
+  clockQuery: string;
   close: () => void;
   saved: (detail: WorkItemDetail) => void;
 };

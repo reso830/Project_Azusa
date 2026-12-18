@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 8 / 22 features implemented and accepted (F001–F005, F007, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, F021 on 2026-12-11, and F007 on 2026-12-16. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F007](../specs/007-work-item-management/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 is ready for UAT in 0.9.0. F008 is implemented for 0.11.0 and awaits final verification and operator UAT. F009–F019 remain planned.
+**Progress:** 8 / 22 features implemented and accepted (F001–F005, F007, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, F021 on 2026-12-11, and F007 on 2026-12-16. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F007](../specs/007-work-item-management/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 is ready for UAT in 0.9.0. F008 is implemented and verified for 0.11.0 and awaits operator UAT. F009–F019 remain planned.
 
 ---
 
@@ -92,7 +92,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - Dependencies: F003, F006, F022.
 
 - [ ] **F008 — Team Backlog**
-  - Implemented for 0.11.0, pending final verification and operator UAT. See the [feature brief](features/008-team-backlog.md) and [verification tasks](../specs/008-team-backlog/tasks.md).
+  - Implemented and verified for 0.11.0, pending operator UAT. See the [feature brief](features/008-team-backlog.md) and [verification tasks](../specs/008-team-backlog/tasks.md).
   - PO-ranked Team work list grouped into temporary Ended Sprints, Current Sprint, Upcoming Sprints, and Backlog. Supports ranking, filtering/search, scheduling changes, and the F015 carry-over display contract. Rank is the priority for all work-item types. Sprint Planning entry belongs to F013.
   - Dependencies: F006, F007, F002.
 

@@ -6,4 +6,5 @@ export const dynamic = 'force-dynamic';
 
 export const POST = itemBodyHandler(RestoreWorkItemSchema, restoreWorkItem, {
   optional: true,
+  sprintClock: true,
 });

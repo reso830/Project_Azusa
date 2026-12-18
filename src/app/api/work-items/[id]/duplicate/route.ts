@@ -7,5 +7,5 @@ export const dynamic = 'force-dynamic';
 export const POST = itemBodyHandler(
   DuplicateWorkItemSchema,
   duplicateWorkItem,
-  { status: 201 },
+  { status: 201, sprintClock: true },
 );

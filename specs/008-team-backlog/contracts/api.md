@@ -180,7 +180,7 @@ Allowed `placement` variants (discriminated union):
 
 ## 3. Updated Existing F007 Contracts
 
-All F007 Sprint-aware endpoints (`POST /api/work-items`, `PATCH /api/work-items/[id]`, `GET /api/work-items/draft-options`, `GET /api/work-items/[id]`) accept an optional validated viewer timezone (`tz` query parameter or `X-Azusa-Time-Zone` header) and derive `today` on the server through the **same** `resolveOperatorToday(tx, tz)` helper (saved F021 home timezone → validated `tz` → server-local), ensuring reads, pickers, and writes never disagree around midnight.
+All F007 Sprint-aware endpoints (`POST /api/work-items`, `PATCH /api/work-items/[id]`, `GET /api/work-items/draft-options`, `GET /api/work-items/[id]`) accept an optional validated viewer timezone (`tz` query parameter or `X-Azusa-Time-Zone` header) and derive `today` on the server through the **same** `resolveOperatorToday(tx, tz)` helper (saved F021 home timezone → validated `tz` → server-local), ensuring reads, pickers, and writes never disagree around midnight. The detail-returning lifecycle POST routes (`close`, `reopen`, `remove`, `restore`, `duplicate`, `change-type`, `move-team`) accept the same timezone and return consistent Sprint picker options after mutation. If both timezone inputs are present they must agree.
 
 ### `POST /api/work-items`
 - Enforces `assertSprintNotEndedForAssignment` (`409 CONFLICT`) against server-derived `today` when `sprintId` is provided (`A6`).

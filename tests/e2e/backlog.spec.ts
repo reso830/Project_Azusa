@@ -480,6 +480,29 @@ test('browser date clock reaches Backlog and both F007 pickers and writes', asyn
         .locator('[aria-label="Sprint empty"] [data-backlog-row]')
         .filter({ hasText: 'Timezone parity' }),
     ).toHaveCount(1);
+    const close = modal.getByRole('button', {
+      name: 'Close enabler',
+      exact: true,
+    });
+    const reopen = modal.getByRole('button', { name: 'Reopen', exact: true });
+    const advisory = page.getByRole('dialog', { name: 'Close enabler?' });
+    await close.click();
+    await expect(reopen.or(advisory)).toBeVisible();
+    if (await advisory.isVisible())
+      await advisory.getByRole('button', { name: 'Close anyway' }).click();
+    await reopen.click();
+    await expect(close).toBeVisible();
+    await modal
+      .getByRole('button', { name: /^Sprint:/ })
+      .first()
+      .click();
+    await expect(
+      modal.getByRole('option', { name: /Sprint ended/ }),
+    ).toHaveCount(0);
+    await expect(
+      modal.getByRole('option', { name: /Sprint upcoming/ }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
     expect(seen).toContain('GET /api/backlog');
     expect(seen).toContain('GET /api/work-items/draft-options');
     expect(seen).toContain('POST /api/work-items');
@@ -488,6 +511,16 @@ test('browser date clock reaches Backlog and both F007 pickers and writes', asyn
     );
     expect(
       seen.some((entry) => entry.startsWith('PATCH /api/work-items/')),
+    ).toBe(true);
+    expect(
+      seen.some((entry) =>
+        /^POST \/api\/work-items\/[^/]+\/close$/.test(entry),
+      ),
+    ).toBe(true);
+    expect(
+      seen.some((entry) =>
+        /^POST \/api\/work-items\/[^/]+\/reopen$/.test(entry),
+      ),
     ).toBe(true);
   } finally {
     await context.close();

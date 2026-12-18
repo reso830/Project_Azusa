@@ -15,7 +15,12 @@ import {
 } from './WorkItemActionForm';
 import styles from './work-items.module.css';
 
-export function MoveTeamDialog({ detail, close, saved }: ActionDialogProps) {
+export function MoveTeamDialog({
+  detail,
+  clockQuery,
+  close,
+  saved,
+}: ActionDialogProps) {
   const [current, setCurrent] = useState(detail);
   const [targetTrainId, setTrain] = useState(detail.trainId);
   const [targetTeamId, setTeam] = useState('');
@@ -79,7 +84,9 @@ export function MoveTeamDialog({ detail, close, saved }: ActionDialogProps) {
           ? 'This ART needs an active Project and a compatible development category.'
           : undefined);
   async function refreshPreview() {
-    const latest = await api<WorkItemDetail>(workItemPath(detail.id));
+    const latest = await api<WorkItemDetail>(
+      workItemPath(detail.id) + clockQuery,
+    );
     setCurrent(latest);
     retry((value) => value + 1);
     setReadRequired(false);
@@ -102,7 +109,7 @@ export function MoveTeamDialog({ detail, close, saved }: ActionDialogProps) {
         try {
           saved(
             await api<WorkItemDetail>(
-              workItemPath(detail.id) + '/move-team',
+              workItemPath(detail.id) + '/move-team' + clockQuery,
               undefined,
               'POST',
               {
