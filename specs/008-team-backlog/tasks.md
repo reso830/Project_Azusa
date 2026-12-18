@@ -367,6 +367,10 @@
 
 ### Round 1 UAT and PR #17 follow-up
 
+- Status: PASS on `008-team-backlog` at verified source SHA `c861e53c6073007dc4d71578859a5ba47a16654f` (2026-12-19 local).
+- [CI run 50346038695](https://github.com/reso830/Project_Azusa/actions/runs/50346038695) passed lint, formatting, type checking, all 383 tests across 58 files, production build, 43 E2E tests and 39 visual tests.
+- Local Chromium passed both shell navigation checks and the Board 5b layout test (3/3). Tier 2 comparison with the v4.1 handoff at 1440px confirmed the heading leads directly into ranked sections, with the PI selector, linked Feature labels and section icons. The fixture includes an Ended section and no saved Sprint Goal. Columns scale at 2560px and geometry checks passed at 1024px and 768px. The 768px full-page screenshot captured the sticky header over part of the first section after scrolling, limiting visual comparison there.
+
 - `160ea60` removed the filter bar, restored disabled section controls, added linked Feature details, proportional columns, destination notes and transient move feedback. Work items gained streamlined actions and tags, corrected tooltip dismissal and full-page navigation without the extra breadcrumb. Glossary links now scroll the list to the selected term.
 - The operator confirmed all Round 1 issues were addressed and reported no further Round 2 findings. Sprint Goal creation remains deferred.
 - [Run 50340456460](https://github.com/reso830/Project_Azusa/actions/runs/50340456460) on `b4fcb3c` failed because the shell expected the retired filter bar. Both shell suites now assert its absence and still require the creation control and implemented screen.
