@@ -16,6 +16,7 @@ import {
 
 export function RemoveWorkItemDialog({
   detail,
+  clockQuery,
   saved,
   close,
 }: ActionDialogProps) {
@@ -31,7 +32,7 @@ export function RemoveWorkItemDialog({
       submit={async (form) =>
         saved(
           await api<WorkItemDetail>(
-            workItemPath(detail.id) + '/remove',
+            workItemPath(detail.id) + '/remove' + clockQuery,
             undefined,
             'POST',
             {

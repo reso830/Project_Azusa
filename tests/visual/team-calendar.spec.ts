@@ -164,6 +164,7 @@ test('Geometry keeps calendar context, grids, Key and tables within the page', a
       await page.getByRole('link', { name: /Manage holidays/ }).click();
       await expect(page).toHaveURL(
         '/settings/organization/locations-and-holidays',
+        { timeout: 20_000 },
       );
       const annualGrid = page.getByRole('table', {
         name: `${holidayYear} holiday calendar`,

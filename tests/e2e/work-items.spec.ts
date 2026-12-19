@@ -274,6 +274,9 @@ test('copies Team templates, cycles checklist statuses and manages universal Tag
   ).toBeVisible();
   await page.goto(itemRoute(fixture.story));
   await page.getByRole('button', { name: 'Tag', exact: true }).click();
+  await expect(page.getByLabel('Matching tags')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel tag' }).click();
+  await page.getByRole('button', { name: 'Tag', exact: true }).click();
   await page.getByRole('textbox', { name: 'Tag name' }).fill(tag);
   await page.getByRole('button', { name: 'Add tag', exact: true }).click();
   await expect(
@@ -311,14 +314,16 @@ test('moves Teams with comments, converts layout with History and duplicates wit
     await page.getByRole('button', { name: 'Post comment' }).click();
     await expect(page.getByText(body, { exact: true })).toBeVisible();
   }
-  await workItemAction(page, 'Move to another team');
+  await workItemAction(page, 'Move to team');
   let dialog = page.getByRole('dialog', { name: 'Move to another team' });
   await chooseOption(dialog, 'Team', fixture.prefix + ' Adjacent');
   await dialog.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(
-    page.getByRole('navigation', { name: 'Work item location' }),
-  ).toContainText(fixture.prefix + ' Adjacent');
-  await workItemAction(page, 'Move to another team');
+    page
+      .getByRole('complementary', { name: 'Planning and status' })
+      .getByText(fixture.prefix + ' Adjacent', { exact: true }),
+  ).toBeVisible();
+  await workItemAction(page, 'Move to team');
   dialog = page.getByRole('dialog', { name: 'Move to another team' });
   await expect(dialog.getByRole('button', { name: /^ART:/ })).toContainText(
     fixture.prefix + ' ART',
@@ -330,8 +335,10 @@ test('moves Teams with comments, converts layout with History and duplicates wit
   await chooseOption(dialog, 'Category', fixture.targetFull.name);
   await dialog.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(
-    page.getByRole('navigation', { name: 'Work item location' }),
-  ).toContainText(fixture.prefix + ' Remote');
+    page
+      .getByRole('complementary', { name: 'Planning and status' })
+      .getByText(fixture.prefix + ' Remote', { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Discussion' }).getByRole('listitem'),
   ).toHaveText([/First discussion entry/, /Second discussion entry/]);
@@ -495,7 +502,7 @@ test('handles Bug root cause, Close advisory, Reopen, Remove and Restore', async
   await expect(
     page.getByText('The refresh event fired twice.', { exact: true }),
   ).toBeVisible();
-  await workItemAction(page, 'Remove…');
+  await workItemAction(page, 'Remove');
   const remove = page.getByRole('dialog', { name: 'Remove work item?' });
   await chooseOption(remove, 'Reason', 'Not reproducible');
   await remove.getByRole('button', { name: 'Remove', exact: true }).click();
@@ -538,6 +545,30 @@ test('checks page and modal parity, Glossary destinations, and axe at three widt
       page.getByRole('heading', { name: fixture.story.title, exact: true }),
     ).toBeVisible();
     await audit();
+    await expect(
+      page.getByRole('navigation', { name: 'Work item location' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Sprint board', exact: true }),
+    ).toBeDisabled();
+    const actions = page.getByLabel('Work item actions', { exact: true });
+    await actions.click();
+    await expect(actions.locator('..').getByRole('button')).toHaveText([
+      'Duplicate',
+      'Change type',
+      'Move to team',
+      'Follow',
+      'Remove',
+      /^Delete/,
+    ]);
+    await expect(
+      page.getByRole('button', { name: 'Follow', exact: true }),
+    ).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Team backlog', exact: true }).click();
+    await expect(
+      page.locator('[data-backlog-row="' + fixture.story.workItemKey + '"]'),
+    ).toBeVisible();
     await page.goto('/settings/team/work-item-templates');
     await expect(page.getByRole('tab', { name: 'Full story' })).toBeVisible();
     await audit();

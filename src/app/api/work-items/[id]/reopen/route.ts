@@ -3,4 +3,4 @@ import { itemHandler } from '@/app/api/work-items/http';
 
 export const dynamic = 'force-dynamic';
 
-export const POST = itemHandler(reopenWorkItem, 'POST');
+export const POST = itemHandler(reopenWorkItem, 'POST', true);

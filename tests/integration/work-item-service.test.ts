@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
   deleteCategory,
@@ -69,6 +69,7 @@ import {
   memberTeamAssignments,
   members,
   pis,
+  workItems,
   workItemStateChanges,
   workItemTeamChanges,
 } from '@/persistence/schema';
@@ -101,6 +102,84 @@ const template = (
     checklistKind,
     label,
   });
+
+it('appends new, duplicated, restored, and transferred items to their Team ranks', async () => {
+  const original = await create();
+  const sibling = await create({ categoryId: f.bug });
+  const copy = await duplicateWorkItem(
+    f.db,
+    original.id,
+    { title: 'Duplicate' },
+    today,
+  );
+  const rank = async (id: string) =>
+    (
+      await f.db
+        .select({ rank: workItems.backlogRank })
+        .from(workItems)
+        .where(eq(workItems.id, id))
+    )[0]?.rank;
+  expect(await rank(original.id)).toBe(1024);
+  expect(await rank(sibling.id)).toBe(2048);
+  expect(await rank(copy.id)).toBe(3072);
+
+  await removeWorkItem(
+    f.db,
+    original.id,
+    { reason: 'Not needed anymore' },
+    today,
+  );
+  const restored = await restoreWorkItem(f.db, original.id, {}, today);
+  expect(await rank(original.id)).toBe(4096);
+  const destinationItem = await create({ teamId: f.nextTeam });
+  await moveWorkItemTeam(
+    f.db,
+    original.id,
+    {
+      targetTrainId: f.art,
+      targetTeamId: f.nextTeam,
+      expectedMutationVersion: restored.mutationVersion,
+    },
+    today,
+  );
+  expect(await rank(destinationItem.id)).toBe(1024);
+  expect(await rank(original.id)).toBe(2048);
+  expect(await rank(sibling.id)).toBe(2048);
+  expect(await rank(copy.id)).toBe(3072);
+});
+
+it('rebalances before an append can overflow INT4 and preserves unrelated audit fields', async () => {
+  const first = await create();
+  const second = await create();
+  const otherTeam = await create({ teamId: f.nextTeam });
+  await f.db
+    .update(workItems)
+    .set({ backlogRank: 2_147_483_647 })
+    .where(eq(workItems.id, second.id));
+  const snapshot = () =>
+    f.db
+      .select({
+        id: workItems.id,
+        backlogRank: workItems.backlogRank,
+        mutationVersion: workItems.mutationVersion,
+        updatedAt: workItems.updatedAt,
+        updatedBy: workItems.updatedBy,
+      })
+      .from(workItems)
+      .orderBy(asc(workItems.id));
+  const before = await snapshot();
+  const appended = await create();
+  const after = await snapshot();
+  const expectedRanks = new Map([
+    [first.id, 1024],
+    [second.id, 2048],
+    [otherTeam.id, 1024],
+  ]);
+  expect(after.find(({ id }) => id === appended.id)?.backlogRank).toBe(3072);
+  expect(after.filter(({ id }) => id !== appended.id)).toEqual(
+    before.map((row) => ({ ...row, backlogRank: expectedRanks.get(row.id) })),
+  );
+});
 
 async function preview(id: string, targetCategoryId: string) {
   const result = await changeWorkItemType(

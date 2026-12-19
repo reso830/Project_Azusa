@@ -1,6 +1,6 @@
 # Architecture overview
 
-Azusa 0.10.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
+Azusa 0.11.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
 
 ## Components and flow
 
@@ -31,6 +31,8 @@ F022 owns the [static terminology dataset](../../src/domain/glossary/data/glossa
 F007 and later screens can wrap a label in `<GlossaryTerm termId="planned-sp">Planned SP</GlossaryTerm>`. The [shared trigger](../../src/ui/glossary/GlossaryTerm.tsx) handles keyboard, touch, and pointer interaction, including inside native dialogs. The [formula generator](../../scripts/glossary/render-formulas.ts) pre-renders KaTeX HTML and MathML. The client reads those assets with bundled CSS and fonts. [ADR 0008](decisions/0008-glossary-and-contextual-help.md) records the reconciliation and update procedure.
 
 F007 exposes Story and Bug creation from Projects & features and `/work-items`, with one detail implementation for the modal and `/work-items/[id]`. The work-item API delegates validation and consequential actions to application services. Move, conversion, and duplication execute with their history and relationship changes in the same database transaction. [ADR 0009](decisions/0009-work-item-management.md) records the integration and compatibility decisions.
+
+F008 mounts the Team Backlog through `/backlog` and [`src/ui/backlog/`](../../src/ui/backlog/). `GET /api/backlog` returns Team/PI sections, totals, filtered rows and flags. `POST /api/backlog/move` validates versioned anchor placement and orchestrates scheduling and ranking through [`src/application/backlog/`](../../src/application/backlog/), using pure grouping and rank rules in [`src/domain/backlog/`](../../src/domain/backlog/). The Work Item detail and creation modals share the viewer timezone and refresh the Backlog on a successful save. Team-locked writes serialize rank allocation and rebalancing, and share Sprint lifecycle validation and Stretch-reset logic across Backlog and Work Item operations. See [ADR 0010](decisions/0010-team-backlog.md).
 
 ## Exclusive ownership
 
@@ -68,6 +70,8 @@ On Windows, directory renames retry transient `EPERM`, `EACCES`, or `EBUSY` up t
 Migration [0009](../../src/persistence/migrations/0009_work_item_management.sql) adds F007 storage, seeds the canonical State library and both workflows per ART, and assigns eligible existing Categories. Physical backups and restores include work items, their owned rows and history, workflow configuration, Tags, and the global `WI-N` sequence.
 
 Migration [0010](../../src/persistence/migrations/0010_allow_unassigned_sprint_work_items.sql) allows Work Items to be scheduled before an Owner is assigned. A Sprint still requires its PI.
+
+Migration [0011](../../src/persistence/migrations/0011_team_backlog_ranking.sql) adds the gap-spaced Team-scoped `backlog_rank` and its unique/read indexes. Existing items are deterministically ranked without modifying scheduling, audit fields, or mutation versions. Physical snapshots include the persisted ranks with work-item records and History.
 
 F001 creates `app_metadata` and Drizzle tracks migration bookkeeping separately. F002 adds ten organization and calendar tables in `0001_organization_cadence.sql`. F003 adds `categories` and `team_category_allocations` in `0002_work_categories_allocation.sql`. F004 adds the capacity tables and Team settings in `0003_capacity_engine_planner.sql`. F005 adds six operational calendar tables and the holiday override link in `0004_team_calendar_availability.sql`. Migration `0005_settings_m0_alignment.sql` adds Team defaults and review rows, backfills PI allocations, changes the deduction mode literal to `fixed_hours`, and adds the overtime kind. Migration `0006_sprint_archive.sql` adds Sprint archival status while preserving historical records. Migration `0007_preferences.sql` adds per-Member preferences. Migration `0008_project_feature_registry.sql` adds Projects, Features, Feature key sequences, and High-Level Estimate revisions. Startup seeds reference records, missing holiday years, and the one-time capacity review flags, then writes the healthy marker. The [data dictionary](data-dictionary.md) describes physical structures. The [domain blueprint](domain-model.md) covers the implemented domain and future features.
 

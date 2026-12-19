@@ -14,14 +14,14 @@ it('seeds work items in every layout and key state', async () => {
   try {
     const db = drizzle(client);
     await migrate(db, { migrationsFolder: 'src/persistence/migrations' });
-    expect(await seedMockData(db, '2027-01-03')).toEqual({ workItems: 17 });
+    expect(await seedMockData(db, '2027-01-03')).toEqual({ workItems: 47 });
 
     const { items } = await listWorkItems(db, { includeRemoved: true });
     expect(new Set(items.map(({ layout }) => layout))).toEqual(
       new Set(['full_story', 'light_story', 'bug']),
     );
     expect(items.filter(({ isRemoved }) => isRemoved)).toHaveLength(2);
-    expect(items.filter(({ isBlocked }) => isBlocked)).toHaveLength(1);
+    expect(items.filter(({ isBlocked }) => isBlocked)).toHaveLength(2);
     expect(items.filter(({ state }) => state?.slug === 'closed')).toHaveLength(
       1,
     );
@@ -35,6 +35,10 @@ it('seeds work items in every layout and key state', async () => {
     expect(
       story.pickerOptions.sprints.find(({ id }) => id === story.sprintId),
     ).toMatchObject({ startDate: '2026-12-28', endDate: '2027-01-08' });
+    const closed = await detail('List saved cards in the customer profile');
+    const unfinished = await detail('Review saved-card expiry edge cases');
+    expect(unfinished.sprintId).toBe(closed.sprintId);
+    expect(unfinished.state?.slug).not.toBe('closed');
     const wallet = await detail('Show wallet buttons on the payment step');
     expect(wallet.warnings.map(({ code }) => code)).toEqual([
       'featurePiMismatch',

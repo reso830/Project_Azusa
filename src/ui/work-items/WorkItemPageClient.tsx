@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { WorkItemDetail } from '@/domain/work-items/read-models';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import { api } from '../organization/controls';
+import { useOrganizationContext } from '../shell/OrganizationContext';
 import {
   WorkItemDetailView,
   type Action,
@@ -42,13 +43,16 @@ export function WorkItemRecord({
   mode,
   close,
   copyOf,
+  onMutated,
 }: {
   workItemId: string;
   mode: 'page' | 'modal';
   close?: () => void;
   copyOf?: string;
+  onMutated?: () => void;
 }) {
   const router = useRouter();
+  const { timeZone } = useOrganizationContext();
   const [detail, setDetail] = useState<WorkItemDetail>();
   const [error, setError] = useState('');
   const [readError, setReadError] = useState<'missing' | 'retry'>();
@@ -60,7 +64,8 @@ export function WorkItemRecord({
     useState<Extract<CloseResult, { requiresConfirmation: true }>>();
   const [undoSource, setUndoSource] = useState<string | undefined>(copyOf);
   const writing = useRef(false);
-  const initialPath = workItemPath(workItemId);
+  const clockQuery = '?tz=' + encodeURIComponent(timeZone);
+  const initialPath = workItemPath(workItemId) + clockQuery;
   const path = workItemPath(detail?.id ?? workItemId);
   useEffect(() => {
     const controller = new AbortController();
@@ -117,9 +122,12 @@ export function WorkItemRecord({
     }
   }
   async function patch(body: WorkItemPatch) {
-    return run(async () =>
-      setDetail(await api<WorkItemDetail>(path, undefined, 'PATCH', body)),
-    );
+    return run(async () => {
+      setDetail(
+        await api<WorkItemDetail>(path + clockQuery, undefined, 'PATCH', body),
+      );
+      onMutated?.();
+    });
   }
   async function transition(
     next: 'close' | 'reopen' | 'restore',
@@ -128,7 +136,7 @@ export function WorkItemRecord({
     return run(async () => {
       if (next === 'close') {
         const result = await api<CloseResult>(
-          path + '/close',
+          path + '/close' + clockQuery,
           undefined,
           'POST',
           {},
@@ -138,16 +146,18 @@ export function WorkItemRecord({
           return;
         }
         setDetail(result.workItem);
+        onMutated?.();
         return;
       }
       setDetail(
         await api<WorkItemDetail>(
-          path + '/' + next,
+          path + '/' + next + clockQuery,
           undefined,
           'POST',
           stateId ? { stateId } : {},
         ),
       );
+      onMutated?.();
     });
   }
 
@@ -201,28 +211,23 @@ export function WorkItemRecord({
     setDetail(next);
     setError('');
     dismissAction();
+    onMutated?.();
   }
   function duplicate(copy: WorkItemDetail) {
     if (!detail) return;
     if (mode === 'page') {
       dismissAction();
+      onMutated?.();
       router.push(`/work-items/${copy.id}?copyOf=${detail.id}`);
     } else {
       setUndoSource(detail.id);
       saved(copy);
     }
   }
-  const dialog = { detail, close: dismissAction, saved };
+  const dialog = { detail, clockQuery, close: dismissAction, saved };
 
   return (
     <>
-      {mode === 'page' && (
-        <nav aria-label="Work item location" className={styles.breadcrumb}>
-          <span>{detail.trainName}</span>
-          <KumikoIcon name="chevron" size={13} />
-          <span>{detail.teamName}</span>
-        </nav>
-      )}
       <WorkItemDetailView
         key={detail.id}
         detail={detail}
@@ -239,8 +244,9 @@ export function WorkItemRecord({
         write={(method, suffix, data) =>
           run(async () => {
             await api(path + suffix, undefined, method, data);
+            onMutated?.();
             try {
-              setDetail(await api<WorkItemDetail>(path));
+              setDetail(await api<WorkItemDetail>(path + clockQuery));
             } catch {
               setStale(true);
             }
@@ -259,6 +265,7 @@ export function WorkItemRecord({
           detail={detail}
           close={dismissAction}
           deleted={() => {
+            onMutated?.();
             if (mode === 'modal') close?.();
             else router.replace('/work-items');
           }}
@@ -274,12 +281,17 @@ export function WorkItemRecord({
               void run(async () => {
                 const source = undoSource;
                 await api(path + '/undo-duplicate', undefined, 'POST', {});
+                onMutated?.();
                 setUndoSource(undefined);
                 if (mode === 'page')
                   router.replace(`/work-items/${encodeURIComponent(source)}`);
                 else {
                   try {
-                    setDetail(await api<WorkItemDetail>(workItemPath(source)));
+                    setDetail(
+                      await api<WorkItemDetail>(
+                        workItemPath(source) + clockQuery,
+                      ),
+                    );
                   } catch {
                     close?.();
                   }

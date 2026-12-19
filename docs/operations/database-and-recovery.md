@@ -1,6 +1,6 @@
 # Database and recovery runbook
 
-F007 / 0.10.0. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
+F008 / 0.11.0. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
 
 ## Initialize and migrate
 
@@ -25,7 +25,9 @@ F007 / 0.10.0. Run commands from the repository root. Defaults are active `.azus
 
 `0010_allow_unassigned_sprint_work_items.sql` lets Stories and Bugs be scheduled before an Owner is assigned. The migration updates the scheduling constraint and preserves existing rows.
 
-After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.10.0`) in `.azusa-last-healthy.json`.
+`0011_team_backlog_ranking.sql` adds Team-scoped `work_items.backlog_rank`, backfills existing items deterministically, and creates unique Team/rank and active-read indexes. Existing identities, scheduling, estimates, History, and audit/version fields are retained. The usual verified-cluster pre-migration snapshot protects the upgrade. Physical backups and restores include persisted ranks. Restoring a pre-0011 snapshot and then migrating initializes the order using that snapshot's creation dates and work-item keys.
+
+After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.11.0`) in `.azusa-last-healthy.json`.
 
 For schema work, edit `src/persistence/schema/`, run `npx drizzle-kit generate --name <description>`, review the generated SQL plus journal/snapshot, and test fresh/upgrade paths before applying to valued data. Commit generation metadata with SQL; do not hand-edit migration timestamps or discard the baseline snapshot. The low-level runner does not arrange ownership or backups: use `db:migrate` for operational migration.
 

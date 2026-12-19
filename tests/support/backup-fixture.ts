@@ -7,6 +7,8 @@ import {
   readdir,
   link,
   copyFile,
+  readFile,
+  writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,6 +16,35 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { runMigrations } from '../../src/persistence/migrate';
 import { createManualBackup } from '../../src/persistence/backup';
+
+export async function copyMigrationsThrough(
+  folder: string,
+  baselineTag: string,
+) {
+  const migrations = path.resolve('src/persistence/migrations');
+  const journal = JSON.parse(
+    await readFile(path.join(migrations, 'meta', '_journal.json'), 'utf8'),
+  ) as { entries: { tag: string }[] };
+  const baselineIndex = journal.entries.findIndex(
+    ({ tag }) => tag === baselineTag,
+  );
+  if (baselineIndex < 0)
+    throw new Error(`Migration ${baselineTag} was not found.`);
+  const entries = journal.entries.slice(0, baselineIndex + 1);
+  await mkdir(path.join(folder, 'meta'), { recursive: true });
+  await writeFile(
+    path.join(folder, 'meta', '_journal.json'),
+    JSON.stringify({ ...journal, entries }),
+  );
+  await Promise.all(
+    entries.map(({ tag }) =>
+      copyFile(
+        path.join(migrations, `${tag}.sql`),
+        path.join(folder, `${tag}.sql`),
+      ),
+    ),
+  );
+}
 
 export function setupBackupFixture() {
   let fixtureRoot: string;

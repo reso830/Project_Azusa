@@ -1,7 +1,6 @@
 'use client';
 import {
   startTransition,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -84,9 +83,20 @@ export function GlossaryWorkspace() {
     )
       detail.current?.scrollIntoView({ block: 'start' });
   }, [target]);
-  useEffect(() => {
-    if (list.current) list.current.scrollTop = 0;
-  }, [filters]);
+  useLayoutEffect(() => {
+    const panel = list.current;
+    if (!panel) return;
+    const row = panel.querySelector('[aria-current="true"]');
+    if (!row) {
+      panel.scrollTop = 0;
+      return;
+    }
+    const bounds = panel.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.top < bounds.top) panel.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom)
+      panel.scrollTop += item.bottom - bounds.bottom;
+  }, [filters, selected]);
   function navigate(id?: string) {
     const hash = id ? '#' + id : '';
     if (window.location.hash !== hash)

@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import type { z } from 'zod';
+import { computeTeamIterationSchedule } from '@/domain/organization/cadence';
+import { resolveOperatorToday } from '../backlog/sprint-change';
 import {
   computeChecklistProgress,
   deriveWorkItemLayout,
@@ -231,7 +233,7 @@ export function listWorkItems(
 }
 
 async function readPickerOptions(
-  db: PgliteDatabase,
+  db: OrganizationTransaction,
   item: {
     trainId: string;
     teamId: string;
@@ -240,8 +242,15 @@ async function readPickerOptions(
     sprintId: string | null;
     ownerId: string | null;
   },
-  today: string,
+  options: WorkItemOptions,
 ): Promise<WorkItemDetail['pickerOptions']> {
+  const today = itemToday(options);
+  const sprintToday = (await resolveOperatorToday(db, options.tz, options))
+    .today;
+  const team = requireRecord(
+    await db.select().from(teams).where(eq(teams.id, item.teamId)),
+    'Team',
+  );
   const projectsOptions = await db
     .select({ id: projects.id, name: projects.name, color: projects.color })
     .from(projects)
@@ -350,14 +359,25 @@ async function readPickerOptions(
       name,
       isArchived: recordStatus === 'archived',
     })),
-    sprints: sprintOptions.map(({ sprint, piStatus }) => ({
-      id: sprint.id,
-      name: sprint.name,
-      piId: sprint.piId,
-      startDate: sprint.startDate,
-      endDate: sprint.endDate,
-      isArchived: sprint.recordStatus === 'archived' || piStatus === 'archived',
-    })),
+    sprints: sprintOptions
+      .filter(
+        ({ sprint }) =>
+          sprint.id === item.sprintId ||
+          computeTeamIterationSchedule(
+            sprint,
+            team.id,
+            team.sprintOffsetWorkdays,
+          ).scheduledEndDate >= sprintToday,
+      )
+      .map(({ sprint, piStatus }) => ({
+        id: sprint.id,
+        name: sprint.name,
+        piId: sprint.piId,
+        startDate: sprint.startDate,
+        endDate: sprint.endDate,
+        isArchived:
+          sprint.recordStatus === 'archived' || piStatus === 'archived',
+      })),
     members: memberOptions.map(({ member, teamId }) => ({
       id: member.id,
       name: member.fullName,
@@ -373,6 +393,7 @@ async function readPickerOptions(
 export async function getWorkItemDraftOptions(
   db: PgliteDatabase,
   teamId: string,
+  options: WorkItemOptions = {},
 ) {
   return db.transaction(async (tx) => {
     const team = requireRecord(
@@ -389,7 +410,7 @@ export async function getWorkItemDraftOptions(
         sprintId: null,
         ownerId: null,
       },
-      itemToday({}),
+      options,
     );
   });
 }
@@ -405,11 +426,7 @@ export async function readWorkItemDetail(
   );
   const { item, category, feature } = row;
   const summary = summarize(row, (await readItemTags(tx, [id])).get(id) ?? []);
-  const pickerOptions = await readPickerOptions(
-    tx,
-    row.item,
-    itemToday(options),
-  );
+  const pickerOptions = await readPickerOptions(tx, row.item, options);
   const workflow = await getWorkflow(tx, category);
   const warnings: WorkItemAdvisoryWarning[] = [];
   if (feature && item.piId && feature.piId !== item.piId) {

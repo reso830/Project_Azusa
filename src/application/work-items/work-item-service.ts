@@ -42,6 +42,12 @@ import {
 import { findOrCreateTag } from './tag-service';
 import { readWorkItemDetail } from './work-item-read-service';
 import {
+  applySprintChangeInTx,
+  validateSprintAssignment,
+} from '../backlog/sprint-change';
+import {
+  allocateNextBottomBacklogRank,
+  assertWorkItemEditable,
   bugColumns,
   categoryType,
   copyTeamTemplates,
@@ -51,6 +57,7 @@ import {
   insertWorkItem,
   itemToday,
   lockEditableWorkItem,
+  lockItemWithTeamLock,
   recordHistory,
   recordStateChange,
   selectedOrder,
@@ -83,6 +90,8 @@ async function checkLinks(
   previous: WorkItem | null,
   explicitPi: boolean,
   today: string,
+  options: WorkItemOptions,
+  validatedSprintPi?: string,
 ) {
   const project = requireRecord(
     await tx.select().from(projects).where(eq(projects.id, links.projectId)),
@@ -133,7 +142,13 @@ async function checkLinks(
   }
 
   let piId = links.piId;
-  if (links.sprintId) {
+  if (validatedSprintPi !== undefined) {
+    if (explicitPi && piId !== validatedSprintPi)
+      throw new ValidationError('PI must match the selected Sprint.');
+    piId = validatedSprintPi;
+  } else if (links.sprintId && !previous) {
+    piId = await validateSprintAssignment(tx, links, links.sprintId, options);
+  } else if (links.sprintId) {
     const sprint = requireRecord(
       await tx
         .select()
@@ -146,7 +161,11 @@ async function checkLinks(
     if (previous?.sprintId !== sprint.id) requireActive(sprint, 'Sprint');
     piId = sprint.piId;
   }
-  if (piId) {
+  if (
+    piId &&
+    validatedSprintPi === undefined &&
+    (previous || links.sprintId === null)
+  ) {
     const pi = requireRecord(
       await tx.select().from(pis).where(eq(pis.id, piId)),
       'PI',
@@ -240,6 +259,7 @@ export async function createWorkItem(
       null,
       false,
       itemToday(options),
+      options,
     );
     checkLayoutFields(layout, userStory, bug, acceptanceCriteria);
     const workflow = await getWorkflow(tx, category);
@@ -351,6 +371,7 @@ async function recordPatchHistory(
   actor: string,
   before: WorkItem,
   after: WorkItem,
+  sprintSummary?: string,
 ) {
   if (before.stateId !== after.stateId) {
     await recordStateChange(tx, actor, before, after);
@@ -362,14 +383,21 @@ async function recordPatchHistory(
   for (const { event, label, fields } of historyGroups) {
     const changed = fields.filter((field) => before[field] !== after[field]);
     if (changed.length)
-      await recordHistory(tx, after.id, actor, event, label, {
-        changes: Object.fromEntries(
-          changed.map((field) => [
-            field,
-            { before: before[field], after: after[field] },
-          ]),
-        ),
-      });
+      await recordHistory(
+        tx,
+        after.id,
+        actor,
+        event,
+        event === 'planning_changed' && sprintSummary ? sprintSummary : label,
+        {
+          changes: Object.fromEntries(
+            changed.map((field) => [
+              field,
+              { before: before[field], after: after[field] },
+            ]),
+          ),
+        },
+      );
   }
 }
 
@@ -391,7 +419,11 @@ export async function updateWorkItem(
     throw new ValidationError('Use Move to another team');
   const data = validate(UpdateWorkItemSchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const item = await lockEditableWorkItem(tx, id);
+    const item =
+      data.sprintId !== undefined
+        ? await lockItemWithTeamLock(tx, id)
+        : await lockEditableWorkItem(tx, id);
+    if (data.sprintId !== undefined) await assertWorkItemEditable(tx, item);
     const { stateId, userStory, bug, ...fields } = data;
     const links = {
       trainId: item.trainId,
@@ -404,18 +436,37 @@ export async function updateWorkItem(
       ownerId: providedLink(fields.ownerId, item.ownerId),
       milestoneId: providedLink(fields.milestoneId, item.milestoneId),
     };
+    const sprintChange = await applySprintChangeInTx(
+      tx,
+      item,
+      links.sprintId,
+      actor,
+      {
+        ...options,
+        skipHistoryWrite: true,
+        requestedStretch: fields.commitmentType === 'stretch',
+      },
+    );
     const { category, layout, piId } = await checkLinks(
       tx,
       links,
       item,
       fields.piId !== undefined,
       itemToday(options),
+      options,
+      sprintChange.changed && links.sprintId !== null
+        ? sprintChange.patch.piId!
+        : undefined,
     );
     checkLayoutFields(layout, userStory, bug);
     const recategorized = category.id !== item.categoryId;
     const patch: Partial<WorkItemInsert> = {
       ...fields,
+      ...sprintChange.patch,
       piId,
+      ...(sprintChange.changed
+        ? { backlogRank: await allocateNextBottomBacklogRank(tx, item.teamId) }
+        : {}),
       ...userStoryColumns(userStory),
       ...bugColumns(bug),
     };
@@ -444,7 +495,7 @@ export async function updateWorkItem(
       }
     }
     const updated = await updateLockedItem(tx, id, actor, patch);
-    await recordPatchHistory(tx, actor, item, updated);
+    await recordPatchHistory(tx, actor, item, updated, sprintChange.summary);
     if (
       recategorized &&
       layout === 'full_story' &&

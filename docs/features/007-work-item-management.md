@@ -741,7 +741,9 @@ The prototype shows a Follow action.
 
 Do not implement notifications, subscriptions or watch-list infrastructure in F007 without an accepted functional requirement.
 
-An unimplemented Follow action must not appear as though it works.
+Round 1 F008 UAT requires a visible, disabled Follow action. Match the prototype order in both views — Duplicate, Change type, Move to team, Follow, separator, Remove, Delete.
+
+On the full page, omit the extra ART and Team breadcrumb. Show Team backlog and a disabled Sprint board button before Copy link. Use a compact inline Tag field with check and cancel icons and no suggestions. Category tooltips dismiss when the pointer leaves while retaining keyboard access.
 
 ## 10. Planning Integration
 

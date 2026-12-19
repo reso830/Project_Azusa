@@ -27,6 +27,17 @@ export async function workItemRequest<T>(
 
 export async function seedWorkItems(request: APIRequestContext, suite: string) {
   const prefix = `F007 ${suite}`;
+  const monday = new Date();
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const day = (offset: number) => {
+    const date = new Date(monday);
+    date.setDate(date.getDate() + offset);
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0'),
+    ].join('-');
+  };
   const post = <T = { id: string }>(path: string, data: object) =>
     workItemRequest<T>(request, path, 'POST', data);
   const train = await post('organization/trains', { name: prefix + ' ART' });
@@ -106,14 +117,14 @@ export async function seedWorkItems(request: APIRequestContext, suite: string) {
   const pi = await post('organization/pis', {
     trainId: train.id,
     name: 'PI 2027.1',
-    startDate: '2027-02-01',
-    endDate: '2027-02-26',
+    startDate: day(0),
+    endDate: day(25),
   });
   const sprint = await post(`organization/pis/${pi.id}/iterations`, {
     name: 'Sprint prefill',
     kind: 'development',
-    startDate: '2027-02-01',
-    endDate: '2027-02-12',
+    startDate: day(0),
+    endDate: day(11),
   });
   const feature = await post<{
     feature: { id: string; featureKey: string; name: string };
@@ -184,7 +195,10 @@ export async function seedWorkItems(request: APIRequestContext, suite: string) {
       reproSteps: ['Open saved cards', 'Refresh the list'],
     },
   });
-  async function cleanup(request: APIRequestContext) {
+  async function cleanup(
+    request: APIRequestContext,
+    extra: { iterationIds?: string[]; piIds?: string[] } = {},
+  ) {
     for (const id of [train.id, target.id]) {
       const result = await workItemRequest<{ items: WorkItemSummary[] }>(
         request,
@@ -202,16 +216,14 @@ export async function seedWorkItems(request: APIRequestContext, suite: string) {
     await workItemRequest(request, `registry/features/${feature.id}`, 'DELETE');
     for (const row of [project, targetProject])
       await workItemRequest(request, `registry/projects/${row.id}`, 'DELETE');
-    await workItemRequest(
-      request,
-      `organization/iterations/${sprint.id}`,
-      'DELETE',
-    );
-    await workItemRequest(
-      request,
-      `organization/pis/${pi.id}?confirm=true`,
-      'DELETE',
-    );
+    for (const id of [sprint.id, ...(extra.iterationIds ?? [])])
+      await workItemRequest(request, `organization/iterations/${id}`, 'DELETE');
+    for (const id of [pi.id, ...(extra.piIds ?? [])])
+      await workItemRequest(
+        request,
+        `organization/pis/${id}?confirm=true`,
+        'DELETE',
+      );
     for (const id of [team.id, adjacent.id, remote.id]) {
       const { templates } = await workItemRequest<TeamTemplatesView>(
         request,
@@ -258,6 +270,8 @@ export async function seedWorkItems(request: APIRequestContext, suite: string) {
     bug,
     targetFull,
     pi,
+    sprint,
+    day,
     feature,
     story,
     lite,

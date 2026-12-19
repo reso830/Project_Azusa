@@ -1,38 +1,84 @@
+
 Create a Spec Kit specification for this feature.
 
-Instructions:
-- Read the feature brief (`docs/features/###-name.md`, per `docs/feature-roadmap.md`) and design reference before writing.
-- Base the spec only on provided files and existing project context.
+## Instructions
+
+- Read the feature brief (`docs/features/###-name.md`, per `docs/feature-roadmap.md`) and approved design references before writing.
+- Read relevant existing specifications and domain documentation when needed to understand established behavior.
+- Base the specification on supplied documents, existing project decisions, and explicit user clarifications.
 - Do not assume missing information.
 - Do not implement code.
 
 Write or update:
-- `spec.md` in the feature directory (`specs/###-name/`)
+- `spec.md` in the feature directory (`specs/###-name/`).
 
-Use this standard skeleton (match the structure of recent specs in `specs/`):
+## Required Structure
+
+Use the structure of recent specifications in `specs/`:
+
 - Header block: `Feature Branch`, `Created`, `Status`, `Input: docs/features/###-name.md`
-- `## Clarifications` — before finalizing the spec, actively scan the brief for
-  ambiguities (scope boundaries, data shape, behavior on edge cases, runtime modes,
-  non-goals). Ask the user up to 5 targeted, high-impact questions — never guess to
-  fill a gap. Encode each answer as a dated `### Session YYYY-MM-DD` block of
-  `Q: … → A: …` pairs. If the user is unavailable, list the unresolved items here as
-  open questions that block the spec rather than assuming an answer.
+- `## Clarifications`
 - `## Problem Statement`
-- `## Scope` — with explicit **In scope** and **Non-goals** lists. Be thorough with
-  Non-goals; they are the primary scope-control tool and every feature needs them.
+- `## Scope`
+  - In scope
+  - Non-goals
 - User behavior
 - Acceptance criteria
 - Edge cases
 - Data considerations
 
-Requirements:
-- Tie acceptance criteria to independently testable user stories. Each user story
-  must have an **Independent Test** — the final Browser Smoke Test phase walks these,
-  so a story without one cannot be verified.
-- If the feature touches domain data, respect constitution Principle III: keep Plan
-  Versions, PI Commitments, Sprint Commitments, and Actuals distinct; preserve commitment
-  history through replanning; make state transitions traceable.
-- If an approved prototype exists, reference it as the visual/interaction target
-  (Principle II). Any intended deviation must be stated with its specific reason.
+## Clarifications
 
-Keep the spec concise, testable, and aligned with the project constitution.
+Before finalizing the specification:
+
+- Actively scan the feature brief for ambiguities involving scope boundaries, data shape, behavior, edge cases, runtime modes, and non-goals.
+- Ask the user up to five targeted, high-impact questions.
+- Do not ask questions that existing documentation or previously accepted decisions already answer.
+- Never guess to fill a material requirements gap.
+
+Encode answers as dated blocks:
+
+### Session YYYY-MM-DD
+
+Q: ... → A: ...
+
+If the user is unavailable, document unresolved questions explicitly. Do not silently assume an answer.
+
+## Requirements
+
+- Use user stories to describe distinct user or actor outcomes.
+- Do not manufacture user stories for every technical component, API, database table, or implementation task.
+- Purely technical requirements should be documented as system requirements with explicit verification criteria.
+- Each user story must have an **Independent Test** describing how its outcome can be verified independently.
+- Acceptance criteria must be objectively testable.
+- Define boundaries and non-goals explicitly. Non-goals are a primary scope-control mechanism.
+
+## Domain Integrity
+
+If the feature touches domain data, respect constitution Principle III:
+
+- Keep Plan Versions, PI Commitments, Sprint Commitments, and Actuals distinct.
+- Preserve commitment history through replanning.
+- Ensure state transitions are traceable.
+- Derived metrics must follow one authoritative rule.
+- Do not duplicate business rules across UI components.
+
+## Design Conformance
+
+If an approved prototype exists:
+
+- Reference it as the visual and interaction target.
+- Follow constitution Principle II.
+- Identify intended deviations and document their specific reasons.
+- Do not silently reinterpret or redesign approved interactions.
+
+## Scope Discipline
+
+- Do not introduce features that are not in the feature brief.
+- Do not expand lightweight functionality into comprehensive subsystems.
+- Do not introduce speculative future requirements.
+- Reuse existing project terminology and established architectural decisions.
+
+Keep the specification concise, testable, and aligned with the project constitution.
+
+Do not proceed to planning or implementation.

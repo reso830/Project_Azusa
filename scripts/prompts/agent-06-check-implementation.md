@@ -1,40 +1,131 @@
+
 Review one implemented Spec Kit phase.
 
-Instructions:
-- Read the workflow ledger, phase tasks, plan, spec, and changed files.
-- Scope the review to the diff this phase introduced (per the ledger / phase commit range), not the whole branch.
-- Run `npm run test:run` and `npm run lint`. A phase must leave the tree green — treat any test or lint failure as CRITICAL. Confirm no earlier-phase behavior regressed.
-- Judge this phase against its declared tasks only. Do NOT flag as missing any work the plan or a later phase explicitly defers — incompleteness a subsequent phase will fill is expected, not a finding.
+## Instructions
+
+- Read the workflow ledger, phase tasks, plan, specification, and changed files.
+- Scope the review to the diff introduced by this phase, using the workflow ledger or phase commit range.
+- Do not review the entire branch unnecessarily.
+- Run the focused checks declared for this phase in tasks.md.
+- Do not run the entire repository test suite after every phase by default. That belongs to final Feature Verification unless the plan explicitly requires an earlier full regression gate.
+- Attribute failures to the current diff where evidence permits. Do not automatically treat unrelated baseline failures as phase regressions.
+- Judge the phase against its declared tasks only.
+- Do not flag work explicitly deferred to a later phase as missing.
 - Honor user notes, accepted findings, and prior review history unless they conflict with the project constitution.
-- This is a read-only review of source. Do not edit source files, tests, specs, tasks, or the workflow ledger (running tests and lint is allowed).
+
+This is a read-only review of source.
+
+Do not edit:
+
+- Source files.
+- Tests.
+- Specifications.
+- Plans.
+- Tasks.
+- Workflow ledger.
+
+Running declared tests and checks is allowed.
+
+If reviewing the final `Feature Verification` phase, use `agent-07-feature-verification.md` instead.
+
+## Review Scope
 
 Review for:
-- correctness
-- maintainability
-- validation logic
-- data model quality
-- test coverage
-- UX risks
-- missed phase tasks
-- unintended out-of-scope changes — verify changed files match the phase tasks' target files and the plan's `Affected Areas`; flag any file modified that no task in this phase authorized
 
-Constitution-specific checks, when the relevant files changed:
-- Domain or validation logic changed → confirm business rules live in the domain layer (not only the UI) and tests cover domain invariants, boundary conditions, failure scenarios, and state transitions; capacity and reporting metrics use golden fixtures (Principles III, V).
-- Commitment or history data changed → confirm Plan Versions, PI Commitments, Sprint Commitments, and Actuals stay distinct and commitment history survives replanning (Principle III).
-- Data layer changed → confirm explicit migrations, data validation, and backup/recovery impact are handled (Principle IV).
-- UI changed → confirm it matches the approved prototype or each deviation is documented with a specific reason and operator acceptance (Principle II); empty / loading / error states are handled, status is not color-only, and the surface is keyboard-navigable (Principle VII).
+- Correctness.
+- Maintainability.
+- Validation logic.
+- Data model quality.
+- Test coverage.
+- UX risks.
+- Missed phase tasks.
+- Unintended out-of-scope changes.
+- Unnecessary complexity.
+- Regression risks.
+
+Verify that changed files are authorized by the phase tasks and the plan's `Affected Areas`.
+
+Flag modifications to files not authorized by the phase unless there is a documented technical reason.
+
+## Constitution-Specific Checks
+
+Apply relevant checks when corresponding areas change.
+
+**Domain or validation logic**
+- Business rules reside in the domain layer, not only in the UI.
+- Tests cover domain invariants, boundaries, failure scenarios, and state transitions.
+- Capacity and reporting metrics use golden fixtures.
+- Refer to Principles III and V.
+
+**Commitment or history data**
+- Plan Versions, PI Commitments, Sprint Commitments, and Actuals remain distinct.
+- Commitment history survives replanning.
+- State transitions remain traceable.
+- Refer to Principle III.
+
+**Data layer**
+- Explicit migrations exist.
+- Data validation is addressed.
+- Backup and recovery impact is considered.
+- Refer to Principle IV.
+
+**UI**
+- Approved prototype fidelity is maintained.
+- Deviations have specific documented reasons and operator acceptance.
+- Empty, loading, and error states are handled.
+- Status is not communicated through color alone.
+- Keyboard navigation is supported.
+- Refer to Principles II and VII.
+
+## Review Depth
+
+Use the feature's Risk & Verification Profile.
+
+- Low-risk changes should receive focused reviews.
+- Medium-risk changes should receive appropriate integration and domain scrutiny.
+- High-risk changes require explicit examination of affected high-risk boundaries.
+
+Do not manufacture architectural concerns for isolated changes.
+
+## Verdict
 
 The first line of your response must be exactly one of:
+
 Pass
+
 Needs Changes
 
-Use `Needs Changes` if there are any `CRITICAL`, `MAJOR`, or `MINOR` findings.
-Use `Pass` only when all findings are `INFO` or there are no findings.
+Use `Needs Changes` if there are any CRITICAL, MAJOR, or MINOR findings.
+
+Use `Pass` only when all findings are INFO or there are no findings.
+
+## Severity Definitions
 
 Use only these severity labels:
-- `CRITICAL` - app-breaking issue or major conflict with constitution that needs to be addressed. Current phase cannot proceed.
-- `MAJOR` - app-breaking or major bug. Must be resolved before moving forward.
-- `MINOR` - non-breaking issue that can still cause problems, including UI/UX. Must be resolved before moving forward.
-- `INFO` - FYIs based on findings.
 
-After the verdict, list findings concisely. Include file paths and line references when useful.
+- `CRITICAL` — App-breaking issue or major conflict with the constitution. Current phase cannot proceed.
+- `MAJOR` — Significant bug or implementation issue. Must be resolved before proceeding.
+- `MINOR` — Non-breaking issue that can still cause problems, including UX and maintainability issues. Must be resolved before proceeding.
+- `INFO` — Informational observations or optional improvements.
+
+## Output
+
+After the verdict:
+
+- List findings concisely.
+- Include file paths and line references where useful.
+- Explain the risk.
+- Recommend the smallest reasonable correction.
+
+If there are no blocking findings, state that explicitly.
+
+## Review Convergence
+
+- Compare findings with prior phase reviews.
+- Do not repeat resolved findings unless the current diff reintroduces them.
+- Keep findings evidence-based and scoped to the current phase.
+- After three review cycles of the same phase, summarize new, resolved, and unchanged findings.
+- Escalate unresolved disagreements to the operator.
+- Never downgrade genuine defects because they have survived multiple review rounds.
+
+The operator may explicitly accept documented residual risks. Do not make that decision on the operator's behalf.

@@ -8,6 +8,7 @@ const glossaryDecision =
   'docs/architecture/decisions/0008-glossary-and-contextual-help.md';
 const workItemDecision =
   'docs/architecture/decisions/0009-work-item-management.md';
+const backlogDecision = 'docs/architecture/decisions/0010-team-backlog.md';
 const documents = [
   'README.md',
   'docs/REPO_MAP.md',
@@ -23,6 +24,7 @@ const documents = [
   'docs/architecture/decisions/0007-project-feature-registry.md',
   glossaryDecision,
   workItemDecision,
+  backlogDecision,
   'docs/operations/database-and-recovery.md',
 ];
 const registryDocuments = [
@@ -130,8 +132,8 @@ it('resolves local links in the Glossary decision and specification package', as
   }
 });
 
-it('resolves local links in the work-item decision and repository map', async () => {
-  for (const file of [workItemDecision, 'docs/REPO_MAP.md']) {
+it('resolves local links in the work-item and backlog decisions and repository map', async () => {
+  for (const file of [workItemDecision, backlogDecision, 'docs/REPO_MAP.md']) {
     await localLinkTargets(file, await read(file));
   }
 });
@@ -169,7 +171,19 @@ it('retains the twenty-two-feature roadmap across five milestones without accept
     features
       .filter(({ checked }) => checked.toLowerCase() === 'x')
       .map(({ id }) => id),
-  ).toEqual(['F001', 'F002', 'F003', 'F004', 'F005', 'F020', 'F021', 'F007']);
+  ).toEqual([
+    'F001',
+    'F002',
+    'F003',
+    'F004',
+    'F005',
+    'F020',
+    'F021',
+    'F006',
+    'F022',
+    'F007',
+    'F008',
+  ]);
 });
 
 it('keeps application release metadata synchronized', async () => {

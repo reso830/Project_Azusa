@@ -1,6 +1,7 @@
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { z } from 'zod';
-import { validate } from '@/application/organization/errors';
+import { validate, ValidationError } from '@/application/organization/errors';
+import { BacklogTimezoneSchema } from '@/domain/backlog';
 import {
   organizationDb,
   organizationResponse,
@@ -12,12 +13,36 @@ import {
 } from '@/app/api/organization/http';
 
 const emptyBody = z.strictObject({});
+export const sprintClockQuery = z.strictObject({
+  tz: BacklogTimezoneSchema.optional(),
+});
+
+export function viewerTimezone(request: Request, queryTz?: string) {
+  const header = request.headers.get('X-Azusa-Time-Zone');
+  const headerTz =
+    header === null ? undefined : validate(BacklogTimezoneSchema, header);
+  if (queryTz && headerTz && queryTz !== headerTz)
+    throw new ValidationError('Conflicting viewer timezones.');
+  return queryTz ?? headerTz;
+}
+
+export function readSprintClock(request: Request) {
+  return {
+    tz: viewerTimezone(request, readQuery(request, sprintClockQuery).tz),
+  };
+}
 type QueryOperation<T> = (db: PgliteDatabase, value: T) => Promise<unknown>;
-type ItemOperation = (db: PgliteDatabase, id: string) => Promise<unknown>;
+type SprintClock = ReturnType<typeof readSprintClock>;
+type ItemOperation = (
+  db: PgliteDatabase,
+  id: string,
+  options?: SprintClock,
+) => Promise<unknown>;
 type ItemBodyOperation<T> = (
   db: PgliteDatabase,
   id: string,
   value: T,
+  options?: SprintClock,
 ) => Promise<unknown>;
 type ChildContext<K extends string> = {
   params: Promise<{ id: string } & Record<K, string>>;
@@ -33,9 +58,16 @@ async function readOptionalBody<T>(
   request: Request,
   schema: z.ZodType<T>,
   optional: boolean,
+  sprintClock = false,
 ) {
-  if (!optional || request.body !== null) return readBody(request, schema);
-  requireNoQuery(request);
+  if (!optional || request.body !== null)
+    return readBody(
+      request,
+      schema,
+      sprintClock ? sprintClockQuery : undefined,
+    );
+  if (sprintClock) readQuery(request, sprintClockQuery);
+  else requireNoQuery(request);
   return validate(schema, {});
 }
 
@@ -65,26 +97,35 @@ export function bodyHandler<T>(
 export function itemHandler(
   operation: ItemOperation,
   method: 'GET' | 'POST' | 'DELETE' = 'GET',
+  sprintClock = false,
 ) {
   return (request: Request, context: OrganizationRouteContext) =>
     organizationResponse(async () => {
-      if (method === 'POST') await readOptionalBody(request, emptyBody, true);
-      else requireNoQuery(request);
+      const options = sprintClock ? readSprintClock(request) : undefined;
+      if (method === 'POST')
+        await readOptionalBody(request, emptyBody, true, sprintClock);
+      else if (!sprintClock) requireNoQuery(request);
       const id = await readId(context);
-      return operation(await organizationDb(), id);
+      return operation(await organizationDb(), id, options);
     });
 }
 
 export function itemBodyHandler<T>(
   schema: z.ZodType<T>,
   operation: ItemBodyOperation<T>,
-  { status = 200, optional = false } = {},
+  { status = 200, optional = false, sprintClock = false } = {},
 ) {
   return (request: Request, context: OrganizationRouteContext) =>
     organizationResponse(async () => {
       const id = await readId(context);
-      const body = await readOptionalBody(request, schema, optional);
-      return operation(await organizationDb(), id, body);
+      const options = sprintClock ? readSprintClock(request) : undefined;
+      const body = await readOptionalBody(
+        request,
+        schema,
+        optional,
+        sprintClock,
+      );
+      return operation(await organizationDb(), id, body, options);
     }, status);
 }
 

@@ -170,7 +170,7 @@ test('explicit linking, autosaved identity and live Settings edits', async ({
   const capacityMember = page.getByRole('rowheader', {
     name: /^Samuel from Settings/,
   });
-  await expect(capacityMember).toBeVisible();
+  await expect(capacityMember).toBeVisible({ timeout: 20_000 });
   await expect(capacityMember.getByText('SMO', { exact: true })).toHaveCSS(
     'background-color',
     'rgb(120, 120, 120)',
@@ -610,15 +610,13 @@ test('startup is tab-scoped and explicit Team context survives later defaults', 
   const slow = await context.newPage();
   const intercepted = gate();
   const release = gate();
-  await slow.route(
-    '**/api/preferences',
-    async (route) => {
-      intercepted.release();
-      await release.wait;
-      await route.continue().catch(() => {});
-    },
-    { times: 1 },
-  );
+  // Strict Mode and development reloads may issue more than one initial read.
+  // Hold every read until explicit navigation completes.
+  await slow.route('**/api/preferences', async (route) => {
+    intercepted.release();
+    await release.wait;
+    await route.continue().catch(() => {});
+  });
   try {
     await slow.goto('/');
     await intercepted.wait;

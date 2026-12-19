@@ -86,11 +86,10 @@ function useOrganizationState() {
     return () => request.current?.abort();
   }, [refresh]);
 
-  const today = formatLocalDate(
-    new Date(),
+  const timeZone =
     preferences?.homeTimeZone ??
-      Intl.DateTimeFormat().resolvedOptions().timeZone,
-  ).replaceAll('/', '-');
+    Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const today = formatLocalDate(new Date(), timeZone).replaceAll('/', '-');
   const preferredTeamId =
     preferences?.defaultTeamStatus === 'active'
       ? preferences.defaultTeamId
@@ -218,6 +217,7 @@ function useOrganizationState() {
   return {
     trains,
     selected,
+    timeZone,
     sprintSchedules,
     setTeamId,
     setPiId,

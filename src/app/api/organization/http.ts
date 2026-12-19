@@ -33,8 +33,9 @@ export function readQuery<T>(request: Request, schema: z.ZodType<T>): T {
 export async function readBody<T>(
   request: Request,
   schema: z.ZodType<T>,
+  querySchema: z.ZodType = emptyQuery,
 ): Promise<T> {
-  readQuery(request, emptyQuery);
+  readQuery(request, querySchema);
   let body: unknown;
   try {
     body = await request.json();

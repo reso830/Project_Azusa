@@ -1,31 +1,103 @@
+
 Review this Spec Kit package as a software architect.
 
-Instructions:
-- Read the spec, plan, tasks, the `checklists/plan-review.md` checklist, and the workflow ledger if one exists.
+## Instructions
+
+- Read the specification, plan, tasks, checklists, and workflow ledger if one exists.
+- Read relevant supporting artifacts when they materially affect architectural decisions.
 - Honor user notes, accepted findings, and prior review history unless they conflict with the project constitution.
-- This is a review only. Do not edit files.
+- This is a read-only review. Do not edit files.
+
+## Review Focus
 
 Check for:
-- unclear requirements
-- missing acceptance criteria
-- missing edge cases
-- contradictions between spec, plan, and tasks
-- overengineering
-- data model risks
-- testing gaps
-- project constitution conflicts
+
+- Unclear or contradictory requirements.
+- Missing acceptance criteria.
+- Missing edge cases.
+- Scope creep and overengineering.
+- Unnecessary abstractions or dependencies.
+- Data-model risks.
+- Architectural inconsistencies.
+- Domain integrity risks.
+- Testing strategy gaps.
+- Constitution conflicts.
+- Inconsistencies between specification, plan, and tasks.
+- Whether the Risk & Verification Profile is evidence-based and proportional.
+- Whether planned supporting artifacts are necessary and non-duplicative.
+- Whether the review depth is appropriate for the feature's actual risk.
+
+## Architectural Principles
+
+Prioritize:
+
+- The simplest viable architecture.
+- Clear domain, application, persistence, and presentation boundaries.
+- Reuse of established project patterns.
+- Centralized business rules.
+- Data integrity and recoverability.
+- Deterministic and reproducible behavior.
+
+Do not recommend additional architecture merely because it is theoretically possible.
+
+Challenge unnecessary complexity, but do not repeatedly challenge previously accepted decisions without new evidence.
+
+## Constitution-Specific Checks
+
+Pay particular attention to:
+
+- Principle II: Prototype and design fidelity.
+- Principle III: Domain integrity and historical preservation.
+- Principle IV: Architecture and data safety.
+- Principle V: Deterministic testing.
+- Principle VI: Documentation.
+- Principle VII: UX and accessibility.
+
+## Verdict
 
 The first line of your response must be exactly one of:
+
 Ready
+
 Not Ready
 
-Use `Not Ready` if there are any `CRITICAL`, `MAJOR`, or `MINOR` findings.
-Use `Ready` only when all findings are `INFO` or there are no findings.
+Use `Not Ready` if there are any CRITICAL, MAJOR, or MINOR findings.
+
+Use `Ready` only when all findings are INFO or there are no findings.
+
+## Severity Definitions
 
 Use only these severity labels:
-- `CRITICAL` - app-breaking issue or major conflict with constitution that needs to be addressed. Current phase cannot proceed.
-- `MAJOR` - app-breaking or major bug. Must be resolved before moving forward.
-- `MINOR` - non-breaking issue that can still cause problems, including UI/UX. Must be resolved before moving forward.
-- `INFO` - FYIs based on findings.
 
-After the verdict, list findings concisely. Include file paths and line references when useful.
+- `CRITICAL` — App-breaking issue or major conflict with the constitution that prevents proceeding.
+- `MAJOR` — Significant architectural or functional issue that must be resolved before proceeding.
+- `MINOR` — Non-breaking issue that can still cause problems, including UX and maintainability concerns. Must be resolved before proceeding.
+- `INFO` — Informational observations or optional improvements.
+
+## Review Output
+
+After the verdict:
+
+- List findings concisely.
+- Include file paths and line references when useful.
+- Explain why each finding matters.
+- Recommend the smallest reasonable correction.
+- Distinguish genuine blockers from optional improvements.
+
+## Review Convergence
+
+- Compare findings with prior review passes and the workflow ledger.
+- Do not repeat resolved findings unless new evidence indicates regression.
+- Do not promote preferences or speculative future enhancements into blockers.
+- Every blocking finding must have supporting evidence and an actionable resolution.
+
+After three review cycles of the same package, provide a convergence summary:
+
+- Resolved findings.
+- Genuinely new findings.
+- Unchanged findings.
+- Decisions required from the operator.
+
+Do not downgrade genuine defects merely because they have appeared repeatedly.
+
+If a finding remains disputed, escalate it to the operator for an explicit fix, defer, or accept decision. Record accepted risks and their rationale.

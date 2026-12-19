@@ -6,4 +6,5 @@ export const dynamic = 'force-dynamic';
 
 export const POST = itemBodyHandler(CloseWorkItemSchema, closeWorkItem, {
   optional: true,
+  sprintClock: true,
 });

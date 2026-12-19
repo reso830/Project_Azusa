@@ -78,6 +78,13 @@
       "when": 1797352828844,
       "tag": "0010_allow_unassigned_sprint_work_items",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797439765381,
+      "tag": "0011_team_backlog_ranking",
+      "breakpoints": true
     }
   ]
 }

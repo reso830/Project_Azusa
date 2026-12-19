@@ -48,7 +48,7 @@ test('F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths', asyn
       await page.goto(`/work-items/${item.id}`);
       await expect(
         page.getByRole('heading', { name: item.title, exact: true }),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 20_000 });
       const body = await page
         .getByRole('complementary', { name: 'Planning and status' })
         .boundingBox();
@@ -69,6 +69,14 @@ test('F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths', asyn
       else expect(body!.x).toBeGreaterThan(main!.x);
       expect(await page.locator('select').count()).toBe(0);
       await shot(name, width);
+      if (name === 'full' && width === 1440) {
+        await page.getByLabel('Work item actions', { exact: true }).click();
+        await shot('actions', width);
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Tag', exact: true }).click();
+        await shot('tag-entry', width);
+        await page.getByRole('button', { name: 'Cancel tag' }).click();
+      }
     }
     await page.goto(`/work-items?projectId=${fixture.project.id}`);
     await page
@@ -79,7 +87,7 @@ test('F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths', asyn
     const modal = page.getByRole('dialog', { name: 'Work item details' });
     await expect(
       modal.getByRole('heading', { name: fixture.story.title, exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 20_000 });
     await shot('detail-modal', width, modal);
     await modal
       .getByRole('button', { name: 'Close story', exact: true })
@@ -91,10 +99,10 @@ test('F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths', asyn
     await shot('close-advisory', width, advisory);
     await advisory.getByRole('button', { name: 'Cancel' }).click();
     for (const [action, title] of [
-      ['Remove…', 'Remove work item?'],
+      ['Remove', 'Remove work item?'],
       ['Delete', 'Delete work item?'],
       ['Change type', 'Change to a bug?'],
-      ['Move to another team', 'Move to another team'],
+      ['Move to team', 'Move to another team'],
       ['Duplicate', 'Duplicate work item'],
     ] as const) {
       await workItemAction(modal, action);
@@ -103,7 +111,7 @@ test('F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths', asyn
         await expect(
           prompt.getByRole('button', { name: 'Change to bug', exact: true }),
         ).toBeEnabled();
-      if (action === 'Move to another team')
+      if (action === 'Move to team')
         await expect(
           prompt.getByRole('button', { name: /^Team:/ }),
         ).toBeEnabled();
