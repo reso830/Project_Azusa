@@ -469,4 +469,4 @@ Chromium (Playwright) drove a production `0.8.0` build on an isolated, freshly m
 - **T044:** Verified Show its features, move-all with confirmation feedback, deletion of the emptied Project, Feature deletion and automatic key non-reuse, and persistence after reload.
 - **T045:** Reviewed the updated registry and dialog captures at 1440, 1024, and 768 px. PAY-100 stayed on one line, the estimate controls had a 12 px gap, and the estimate values aligned with the column heading. The six focused Chromium tests passed. A separate workflow pass found no unexpected browser console errors beyond the intentional duplicate-name 409. Axe found zero violations in the registry and Feature details at all three widths.
 
-Operator UAT acceptance remains pending.
+**Operator UAT** (2026-12-19): The operator confirmed that F006 had passed UAT.

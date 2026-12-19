@@ -302,7 +302,8 @@
 - T016–T019 synchronized 0.9.0, including current version stamps in the data dictionary and recovery guide. Migration history is unchanged. ADR 0008 records the baseline audit and final counts. Fixed the API contract’s relative spec link and added local link checks for the decision and F022 package. The focused documentation and integrity suites passed all 33 tests.
 - T020 reached exit code 0 on all seven gates. Lint, formatting, type checking, 298 tests in 49 files, the production build (static Glossary), and all 37 visual tests passed on the first run.
 - The first full end-to-end run had 29 passes, four passes on retry and one failure after retry. The Settings overtime test timed out waiting for the Capacity review prompt. Repeated all 34 tests with local routes preloaded by a temporary Playwright setup and up to two retries. Assertions and timeouts were unchanged. All Settings checks passed immediately. Overall, 33 passed immediately and the Preferences start-up redirect to Program Board passed on its first retry. All eight Glossary cases passed without retries on both runs. Cold navigation timing remains a risk.
-- Ready for UAT. Phase 05 browser smoke testing and explicit operator acceptance remain pending.
+- Phase 05 browser smoke testing is recorded below.
+- **Operator UAT** (2026-12-19): The operator confirmed that F022 had passed UAT.
 
 ---
 

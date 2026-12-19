@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 8 / 22 features implemented and accepted (F001–F005, F007, F020, and F021). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, F021 on 2026-12-11, and F007 on 2026-12-16. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F007](../specs/007-work-item-management/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), and [F021](../specs/021-preferences/tasks.md) verification records. F006 is implemented and awaits operator UAT acceptance. F022 is ready for UAT in 0.9.0. F008 is implemented and verified for 0.11.0 and awaits operator UAT. F009–F019 remain planned.
+**Progress:** 11 / 22 features implemented and accepted (F001–F008 and F020–F022). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, F021 on 2026-12-11, F007 on 2026-12-16, and F006, F008, and F022 on 2026-12-19. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F006](../specs/006-project-feature-registry/tasks.md), [F007](../specs/007-work-item-management/tasks.md), [F008](../specs/008-team-backlog/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), [F021](../specs/021-preferences/tasks.md), and [F022](../specs/022-glossary-contextual-help/tasks.md) verification records. F009–F019 remain planned.
 
 ---
 
@@ -74,13 +74,13 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - Accepted for 0.7.0 on 2026-12-11. See the [Phase 07 verification record](../specs/021-preferences/tasks.md#phase-07-verification).
   - Dependencies: F001, F002, F020. Complete before F006.
 
-- [ ] **F006 — Project & Feature Registry**
+- [x] **F006 — Project & Feature Registry**
   - Lightweight Project and Feature management. A Project is a long-lived umbrella for Features and may span PIs and Teams. A Feature belongs to exactly one Project, one owning Team, and one PI. Provide basic list/create/edit flows and association visibility, including the Feature metadata already defined by the domain model (key/name, target date, estimate revisions, and colour); do not build a Project workspace, progress dashboard, cross-Team workbench, or analytics.
-  - Available in 0.8.0 at **PI → Projects & features**. Operator UAT is pending. See the [feature brief](features/006-project-feature-registry.md) and [F006 tasks and verification](../specs/006-project-feature-registry/tasks.md).
+  - Available in 0.8.0 at **PI → Projects & features**. Operator UAT acceptance was confirmed on 2026-12-19. See the [feature brief](features/006-project-feature-registry.md) and [F006 tasks and verification](../specs/006-project-feature-registry/tasks.md).
   - Dependencies: F002, F020, F021.
 
-- [ ] **F022 — Glossary & Contextual Help**
-  - **Ready for UAT** in 0.9.0. Open **Profile → Glossary** (`/glossary`) or use dotted labels on Projects & features and Capacity Planner.
+- [x] **F022 — Glossary & Contextual Help**
+  - Available in 0.9.0. Operator UAT acceptance was confirmed on 2026-12-19. Open **Profile → Glossary** (`/glossary`) or use dotted labels on Projects & features and Capacity Planner.
   - F022 owns the canonical terminology dataset, destination registry, and shared contextual cards. F007 and later features extend these resources. See the [feature brief](features/022-glossary-contextual-help.md) and [tasks and verification](../specs/022-glossary-contextual-help/tasks.md).
   - Dependencies: F001, F006, F020, F021.
 
@@ -91,8 +91,8 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - Bugs use the same SP sizing scale as Stories. F016 owns their treatment in velocity and throughput.
   - Dependencies: F003, F006, F022.
 
-- [ ] **F008 — Team Backlog**
-  - Implemented for 0.11.0. The operator confirmed all Round 1 issues were addressed and had no further Round 2 findings. See the [feature brief](features/008-team-backlog.md) and [verification tasks](../specs/008-team-backlog/tasks.md).
+- [x] **F008 — Team Backlog**
+  - Implemented for 0.11.0 and accepted by the operator on 2026-12-19. See the [feature brief](features/008-team-backlog.md) and [verification tasks](../specs/008-team-backlog/tasks.md).
   - PO-ranked Team work list grouped into temporary Ended Sprints, Current Sprint, Upcoming Sprints, and Backlog. Shows complete sections with linked Feature details. Search is available in Work items and filtering through the API. Supports ranking, scheduling changes, and the F015 carry-over display contract. Rank is the priority for all work-item types. Sprint Planning entry belongs to F013.
   - Dependencies: F006, F007, F002.
 

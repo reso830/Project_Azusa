@@ -20,7 +20,7 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 - Ended Sprints remain visible while they contain unfinished active work and cannot receive incoming work. Closed items must be reopened before changing Sprint. A Team-scoped started-Sprint guard reserves mid-Sprint replanning for F013 when lifecycle state becomes available.
 - Shared creation and detail modals refresh Backlog immediately after saving and use the same viewer timezone for scheduling decisions.
 
-F008 is implemented and has completed Phase 06 verification. Operator UAT remains pending. See the [F008 tasks](specs/008-team-backlog/tasks.md).
+The operator accepted F008 on 2026-12-19. See the [verification record](specs/008-team-backlog/tasks.md).
 
 ## [0.10.0] - 2026-12-14
 

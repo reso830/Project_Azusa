@@ -373,6 +373,7 @@
 
 - `160ea60` removed the filter bar, restored disabled section controls, added linked Feature details, proportional columns, destination notes and transient move feedback. Work items gained streamlined actions and tags, corrected tooltip dismissal and full-page navigation without the extra breadcrumb. Glossary links now scroll the list to the selected term.
 - The operator confirmed all Round 1 issues were addressed and reported no further Round 2 findings. Sprint Goal creation remains deferred.
+- **Operator UAT** (2026-12-19): The operator confirmed F008 passes UAT. F008 is accepted for Azusa 0.11.0.
 - [Run 50340456460](https://github.com/reso830/Project_Azusa/actions/runs/50340456460) on `b4fcb3c` failed because the shell expected the retired filter bar. Both shell suites now assert its absence and still require the creation control and implemented screen.
 
 ### Earlier Phase 06 verification summary
