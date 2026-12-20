@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { KumikoIcon } from '@/ui/icons/KumikoIcon';
 import { kumikoIcons } from '@/ui/icons/kumiko-icons';
 
-it('contains the 48 handoff icon keys', () => {
+it('contains the 51 handoff icon keys', () => {
   expect(Object.keys(kumikoIcons)).toEqual([
     'projects',
     'team-board',
@@ -47,6 +47,9 @@ it('contains the 48 handoff icon keys', () => {
     'flag-missed',
     'flag-aging',
     'flag-blocked',
+    'status-not-started',
+    'status-in-progress',
+    'status-done',
     'commit-committed',
     'commit-stretch',
     'commit-buffer',

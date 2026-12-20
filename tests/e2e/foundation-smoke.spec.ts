@@ -44,6 +44,9 @@ const test = base.extend<{ localOnly: void }>({
         if (new URL(socket.url()).origin !== origin.replace('http:', 'ws:'))
           external.push(socket.url());
       });
+      await page.addInitScript(() =>
+        sessionStorage.setItem('azusa:launch-handled', '1'),
+      );
       await freezeClock(page);
       await use();
       expect(
@@ -136,7 +139,9 @@ test('keyboard-only shell navigation reaches all ten destinations', async ({
       destination.title,
     );
     await expect(page).toHaveTitle(`${destination.title} · Azusa`);
-    if (destination.href === '/capacity') {
+    if (destination.href === '/') {
+      await expect(page.locator('[data-pi-board-viewport]')).toBeVisible();
+    } else if (destination.href === '/capacity') {
       await expect(
         page.getByRole('main').getByRole('link', {
           name: 'Team calendar',

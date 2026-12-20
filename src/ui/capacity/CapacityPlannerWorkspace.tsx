@@ -8,7 +8,7 @@ import type { TeamPiCapacityView } from '../../domain/capacity/types';
 import { useOrganizationContext } from '../shell/OrganizationContext';
 import type { CalendarMutation, CalendarView } from '../calendar/CalendarGrid';
 import { DayEntryModal } from '../calendar/DayEntryModal';
-import { CapacityKpiStrip } from './CapacityKpiStrip';
+import { CapacitySummaryHeader } from './CapacitySummaryHeader';
 import { MemberCapacityTable } from './MemberCapacityTable';
 import { TeamAllocationMatrix } from './TeamAllocationMatrix';
 import styles from './capacity.module.css';
@@ -34,7 +34,7 @@ async function responseError(response: Response) {
 export function CapacityPlannerWorkspace() {
   const router = useRouter();
   const search = useSearchParams();
-  const { selected, loading, unavailable, refresh, setSelection } =
+  const { selected, timeZone, loading, unavailable, refresh, setSelection } =
     useOrganizationContext();
   const [result, setResult] = useState<LoadResult>();
   const [revision, setRevision] = useState(0);
@@ -112,7 +112,7 @@ export function CapacityPlannerWorkspace() {
   useEffect(() => {
     if (!teamId || !piId || loading || (linked && !linkValid)) return;
     const controller = new AbortController();
-    const query = new URLSearchParams({ teamId, piId });
+    const query = new URLSearchParams({ teamId, piId, tz: timeZone });
     async function load() {
       try {
         const response = await fetch(`/api/capacity?${query}`, {
@@ -149,7 +149,18 @@ export function CapacityPlannerWorkspace() {
     }
     void load();
     return () => controller.abort();
-  }, [key, linked, linkValid, loading, piId, raw, revision, router, teamId]);
+  }, [
+    key,
+    linked,
+    linkValid,
+    loading,
+    piId,
+    raw,
+    revision,
+    router,
+    teamId,
+    timeZone,
+  ]);
 
   async function write(
     url: string,
@@ -262,7 +273,55 @@ export function CapacityPlannerWorkspace() {
     <div className={styles.workspace}>
       <div className={styles.titleRow}>
         <h1>Capacity planner</h1>
+        {view && (
+          <CapacitySummaryHeader
+            key={`kpis:${key}`}
+            view={view}
+            busy={busy}
+            mutate={mutate}
+            mutationError={mutationError}
+            editingVelocity={editingVelocity}
+            onEditorChange={(open) => {
+              setSaveError(undefined);
+              setVelocityEditorKey(open ? key : undefined);
+            }}
+          />
+        )}
         <div className={styles.titleControls}>
+          {view && (
+            <div
+              className={styles.mode}
+              role="group"
+              aria-label="Deduction mode"
+            >
+              <span>Deduction mode</span>
+              {(['fixed_hours', 'percent'] as const).map((mode) => (
+                <button
+                  type="button"
+                  key={mode}
+                  aria-describedby="deduction-mode-hint"
+                  aria-pressed={view.team.deductionMode === mode}
+                  disabled={busy || view.readOnly}
+                  onClick={() =>
+                    void mutate('team-settings', 'PATCH', {
+                      teamId: view.team.id,
+                      deductionMode: mode,
+                    })
+                  }
+                >
+                  {mode === 'fixed_hours' ? 'Fixed hours' : '% of available'}
+                </button>
+              ))}
+              <div
+                role="tooltip"
+                id="deduction-mode-hint"
+                className={styles.modeHint}
+              >
+                Team default for subsequent bulk actions. Existing PI deductions
+                stay unchanged.
+              </div>
+            </div>
+          )}
           {view && !view.readOnly && targetSprint && (
             <button
               type="button"
@@ -356,18 +415,7 @@ export function CapacityPlannerWorkspace() {
               )}
             </div>
           )}
-          <CapacityKpiStrip
-            key={`kpis:${key}`}
-            view={view}
-            busy={busy}
-            mutate={mutate}
-            mutationError={mutationError}
-            editingVelocity={editingVelocity}
-            onEditorChange={(open) => {
-              setSaveError(undefined);
-              setVelocityEditorKey(open ? key : undefined);
-            }}
-          />
+
           {!view.iterations.length && (
             <div className={styles.notice}>
               This PI has no Iterations.{' '}

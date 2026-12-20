@@ -56,9 +56,11 @@ function blankDraft(
   teamId: string,
   projectId: string,
   categoryId: string,
+  featureId?: string,
+  piId?: string,
 ): Draft {
   return {
-    fields: { teamId, projectId, categoryId, title: '' },
+    fields: { teamId, projectId, categoryId, featureId, piId, title: '' },
     criteria: [],
     steps: [],
     tags: [],
@@ -195,11 +197,17 @@ function draftDetail(
 export function NewWorkItemModal({
   trainId,
   projectId,
+  teamId: initialTeam,
+  featureId,
+  piId,
   close,
   created,
 }: {
   trainId?: string;
   projectId?: string;
+  teamId?: string;
+  featureId?: string;
+  piId?: string;
   close: () => void;
   created: (item: WorkItemDetail, another: boolean) => void;
 }) {
@@ -295,7 +303,8 @@ export function NewWorkItemModal({
       : undefined;
   function next() {
     const team =
-      activeTeams.find(({ id }) => id === selected.team?.id) ?? activeTeams[0];
+      activeTeams.find(({ id }) => id === (initialTeam ?? selected.team?.id)) ??
+      activeTeams[0];
     if (!category || !team || !registry) return;
     const project = registry.projects.find(({ id }) => id === projectId);
     setDraft((previous) =>
@@ -304,7 +313,7 @@ export function NewWorkItemModal({
             ...previous,
             fields: { ...previous.fields, categoryId: category.id },
           }
-        : blankDraft(team.id, project?.id ?? '', category.id),
+        : blankDraft(team.id, project?.id ?? '', category.id, featureId, piId),
     );
     setError('');
     setEditing(true);
@@ -426,7 +435,15 @@ export function NewWorkItemModal({
       );
       if (another) {
         setDraft(
-          blankDraft(fields.teamId, fields.projectId, fields.categoryId),
+          blankDraft(
+            fields.teamId,
+            fields.projectId,
+            fields.categoryId,
+            fields.teamId === initialTeam && fields.projectId === projectId
+              ? featureId
+              : undefined,
+            fields.teamId === initialTeam ? piId : undefined,
+          ),
         );
         setDraftNumber((number) => number + 1);
         setCreatedKey(item.workItemKey);

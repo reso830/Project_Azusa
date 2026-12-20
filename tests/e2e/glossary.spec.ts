@@ -303,7 +303,7 @@ test('capacity help handles touch, keyboard and pointer without changing KPI val
     await expect(panel).toBeHidden();
     await velocity.tap();
     await expect(panel).toBeVisible();
-    await kpis.getByRole('heading', { name: 'Team FTE' }).tap();
+    await page.getByRole('heading', { name: 'Capacity planner' }).tap();
     await expect(panel).toBeHidden();
     for (const label of [
       'Planned SP',

@@ -1,3 +1,6 @@
+import { BacklogTimezoneSchema } from '@/domain/backlog/schemas';
+import { resolveOperatorToday } from '../backlog/sprint-change';
+import { readTeamPiPlannedSp } from '../pi-board/planned-sp';
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
@@ -342,11 +345,15 @@ function reviewScope(teamId: string, piId: string) {
 export function getTeamPiCapacity(
   db: PgliteDatabase,
   input: unknown,
-  options: OrganizationOptions = {},
+  options: OrganizationOptions & { tz?: string } = {},
 ) {
-  const { teamId, piId } = validate(CapacityViewQuerySchema, input);
-  const today = options.today ?? getServerTodayIsoDate();
+  const { teamId, piId, tz } = validate(
+    CapacityViewQuerySchema.extend({ tz: BacklogTimezoneSchema.optional() }),
+    input,
+  );
+  const zone = tz ?? validate(BacklogTimezoneSchema.optional(), options.tz);
   return db.transaction(async (tx) => {
+    const { today } = await resolveOperatorToday(tx, zone, options);
     const input = await readTeamPiCapacityInput(tx, { teamId, piId }, today);
     const view = calculateTeamPiCapacity(input);
     const [review] = await tx
@@ -355,6 +362,10 @@ export function getTeamPiCapacity(
       .where(reviewScope(teamId, piId));
     return {
       ...view,
+      allocation: {
+        ...view.allocation,
+        archivedPlannedCategories: input.archivedPlannedCategories,
+      },
       needsGeneralWorkReview: review?.dismissedAt === null,
       overheadDefaults: await readTeamOverheadDefaults(tx, input.team),
     };
@@ -449,7 +460,15 @@ export async function readTeamPiCapacityInput(
     .select({ velocity: overrides.velocity })
     .from(overrides)
     .where(velocityScope(teamId, piId));
+  const allocation = await readTeamPiAllocation(tx, team, pi, today);
+  const planned = await readTeamPiPlannedSp(
+    tx,
+    teamId,
+    sprints.map((s) => s.id),
+    allocation.items.map((c) => c.categoryId),
+  );
   return {
+    ...planned,
     ...availability,
     today,
     iterations: sprints,
@@ -478,7 +497,7 @@ export async function readTeamPiCapacityInput(
       lifecycleStatus: pi.lifecycleStatus,
       recordStatus: pi.recordStatus,
     },
-    allocation: await readTeamPiAllocation(tx, team, pi, today),
+    allocation,
     piVelocityOverride: override?.velocity ?? null,
   };
 }

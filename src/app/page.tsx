@@ -1,14 +1,13 @@
-import { PlaceholderScreen } from '../ui/shell/PlaceholderScreen';
-import { getDestinationByHref } from '../ui/shell/nav-config';
-import { getPageHealth } from '../ui/shell/page-health';
-export const metadata = { title: 'Team PI board · Azusa' };
+import { TeamPiBoardWorkspace } from '@/ui/pi-board/TeamPiBoardWorkspace';
+import { ErrorAlertBanner } from '@/ui/shell/ErrorAlertBanner';
+import { getPageHealth } from '@/ui/shell/page-health';
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Team PI board · Azusa' };
 export default async function Page() {
   return (
-    <PlaceholderScreen
-      key="/"
-      destination={getDestinationByHref('/')}
-      health={await getPageHealth()}
-    />
+    <>
+      <ErrorAlertBanner health={await getPageHealth()} />
+      <TeamPiBoardWorkspace />
+    </>
   );
 }

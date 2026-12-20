@@ -1,4 +1,9 @@
 'use client';
+import Link from 'next/link';
+import {
+  FeatureImpactConfirmModal,
+  type Change,
+} from '../features/FeatureImpactConfirmModal';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
@@ -65,6 +70,7 @@ export function FeatureDetailModal({
   onDelete: (feature: FeatureDetail) => void;
   feedback: ReactNode;
 }) {
+  const [change, preview] = useState<Change>();
   const [feature, setFeature] = useState<FeatureDetail>();
   const [readError, setReadError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -90,6 +96,8 @@ export function FeatureDetailModal({
 
   async function save(field: Field, value: string | null) {
     if (!feature || action.busy || value === feature[field]) return;
+    if (value && field === 'projectId') return preview({ projectId: value });
+    if (value && field === 'piId') return preview({ piId: value });
     setSaving(field);
     const result = await action.run(() =>
       api<{ feature: FeatureDetail }>(path, undefined, 'PATCH', {
@@ -169,6 +177,7 @@ export function FeatureDetailModal({
               }
               actions={
                 <>
+                  <Link href={'/features/' + id}>Open as page</Link>
                   <RegistryMenu label={`Actions for ${feature.featureKey}`}>
                     {(dismiss) => (
                       <button
@@ -464,6 +473,18 @@ export function FeatureDetailModal({
         )}
         {feedback}
       </MutationDialog>
+      {change && (
+        <FeatureImpactConfirmModal
+          id={id}
+          change={change}
+          close={() => preview(undefined)}
+          saved={(updated) => {
+            preview(undefined);
+            setFeature(updated);
+            onSaved(updated.name + ' saved', updated.featureKey);
+          }}
+        />
+      )}
       {feature && estimate !== undefined && (
         <EstimateRevisionModal
           feature={feature}

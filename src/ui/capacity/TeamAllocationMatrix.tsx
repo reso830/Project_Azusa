@@ -1,3 +1,5 @@
+import { LoadPill } from './CapacitySummaryHeader';
+import type { getTeamPiCapacity } from '@/application/capacity/capacity-service';
 import Link from 'next/link';
 import type { CapacityMutation } from './CapacityPlannerWorkspace';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -90,6 +92,12 @@ export function TeamAllocationMatrix({
 }) {
   const columns = capacityColumns(view);
   const { allocation, overheadCategories } = view;
+  const archived =
+    (
+      allocation as Partial<
+        Awaited<ReturnType<typeof getTeamPiCapacity>>['allocation']
+      >
+    ).archivedPlannedCategories ?? [];
   const [draft, setDraft] = useState<Record<string, string>>();
   const activeCategory = useRef<string>(undefined);
   const query = { teamId: view.team.id, piId: view.pi.id };
@@ -273,8 +281,35 @@ export function TeamAllocationMatrix({
                     ...category.byIteration.map((item) => item.budgetSpDisplay),
                   ].map((budget, index) => (
                     <td key={columns[index]?.id}>
-                      <strong>—</strong>{' '}
+                      <strong>
+                        {(index
+                          ? category.byIteration[index - 1]?.plannedSp
+                          : category.piPlannedSp) ?? '—'}
+                      </strong>{' '}
                       <small>/ {capacityNumber(budget)}</small>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              {archived.map((row) => (
+                <tr key={row.categoryId}>
+                  <th scope="row">
+                    <span
+                      style={{
+                        borderLeft: '4px solid ' + row.color,
+                        paddingLeft: 8,
+                      }}
+                    >
+                      {row.categoryName} · Archived
+                    </span>
+                  </th>
+                  <td>{row.piPlannedSp} / —</td>
+                  {view.iterations.map((i) => (
+                    <td key={i.iterationId}>
+                      {row.byIteration.find(
+                        (x) => x.iterationId === i.iterationId,
+                      )?.plannedSp ?? 0}{' '}
+                      / —
                     </td>
                   ))}
                 </tr>
@@ -292,7 +327,9 @@ export function TeamAllocationMatrix({
                 </th>
                 {columns.map(({ id, sprint }) => (
                   <td key={id}>
-                    <strong>—</strong>{' '}
+                    <strong>
+                      {(sprint ? sprint.plannedSp : view.kpi.plannedSp) ?? '—'}
+                    </strong>{' '}
                     <small>
                       /{' '}
                       {capacityNumber(
@@ -300,7 +337,15 @@ export function TeamAllocationMatrix({
                           ? sprint.forecastSpDisplay
                           : view.kpi.piForecastSpDisplay,
                       )}
-                    </small>
+                    </small>{' '}
+                    <LoadPill
+                      planned={sprint ? sprint.plannedSp : view.kpi.plannedSp}
+                      forecast={
+                        sprint
+                          ? sprint.forecastSpDisplay
+                          : view.kpi.piForecastSpDisplay
+                      }
+                    />
                   </td>
                 ))}
               </tr>

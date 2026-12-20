@@ -10,7 +10,7 @@ import { closeDbContext, getDbContext } from '@/persistence/client';
 import { copyMigrationsThrough } from '../support/backup-fixture';
 
 const baselineTag = '0010_allow_unassigned_sprint_work_items';
-const latestTag = '0011_team_backlog_ranking';
+const latestTag = '0012_team_pi_board_allocation';
 
 async function seedBaseline(client: PGlite) {
   await client.exec(`
@@ -102,10 +102,18 @@ it('backfills populated 0010 Team ranks and preserves the complete database thro
     const { client } = await getDbContext(options);
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       applied: true,
-      count: 12,
+      count: 13,
       latestTag,
     });
-    expect(await readPublicRows(client, true)).toEqual(before);
+    expect(await readPublicRows(client, true)).toEqual({
+      ...before,
+      board_instances: [],
+      board_placements: [],
+      board_lane_layouts: [],
+      buffers: [],
+      feature_comments: [],
+      feature_history_events: [],
+    });
     expect(
       (
         await client.query(

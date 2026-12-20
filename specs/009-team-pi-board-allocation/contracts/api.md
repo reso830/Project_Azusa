@@ -13,6 +13,8 @@ All routes below return JSON with `Cache-Control: no-store`, validate inputs str
 
 ## 1. Team PI Board API
 
+For Work Item and Buffer placements, drops and moves, round the pointer's board X to the nearest integer and clamp it to the board before classifying the drop. On the server, reject submitted coordinates if the card extends beyond either outer board edge. Validate the reconstructed board X before any normalization, since a negative column-relative offset can be valid at an interior fence.
+
 ### 1.1 `GET /api/pi-board`
 
 Reads the complete Team PI Board view for one Team and PI in either `stories` or `features` mode. Purely read-only (never mutates `board_instances` or `board_placements` on GET).
@@ -183,7 +185,7 @@ Persists layout-only repositioning (same-Sprint Story/Bug drag, same-Sprint Buff
 
 ### 1.3 `PUT /api/pi-board/lanes`
 
-Persists operator-resized Project lane height for a `(view, teamId, piId)` board instance (also materializing unplaced cards in the same transaction on first write per `M1`).
+Persists operator-resized lane height for a `(view, teamId, piId)` board instance (also materializing unplaced cards in the same transaction on first write per `M1`).
 
 **Request Body**
 ```json
@@ -191,11 +193,11 @@ Persists operator-resized Project lane height for a `(view, teamId, piId)` board
   "teamId": "<uuid>",
   "piId": "<uuid>",
   "view": "stories",
-  "laneKey": "<projectId>",
+  "laneKey": "<projectId | '__team_buffers__'>",
   "heightPx": 420
 }
 ```
-- Server validates `heightPx` (`120..10000`), active Team/PI/Project in same ART, upserts `board_lane_layouts`, and returns `{ "laneLayout": { "boardInstanceId", "laneKey", "heightPx" } }`.
+- Server validates `heightPx` (`120..10000`) and active Team/PI in the same ART. A Project ID must reference an active Project in that ART. Only the Stories view accepts `__team_buffers__`, and only while the fallback lane is present. Upsert `board_lane_layouts` and return `{ "laneLayout": { "boardInstanceId", "laneKey", "heightPx" } }`.
 
 ---
 
@@ -244,6 +246,8 @@ Atomic board-drop transaction for Work Item Sprint changes, Stretch creation, an
 ## 2. PI-Planned Buffer API (`A1`, `A5`)
 
 ### 2.1 `POST /api/pi-board/buffers`
+
+On create and edit, trim `note` and normalize blank text to `null`. Omitting `note` on PATCH preserves the current value.
 
 Creates a PI-planned Buffer and optional initial presentation-only `BoardPlacement`.
 

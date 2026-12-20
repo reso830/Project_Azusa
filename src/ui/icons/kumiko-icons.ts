@@ -69,8 +69,14 @@ export const kumikoIcons = {
     '<path d="M12 2 L20.66 7 L20.66 17 L12 22 L3.34 17 L3.34 7 Z" fill="#E39A1B" stroke="none"></path><path d="M12 6.5V12.5L16 14.8" stroke="#1A1B22" stroke-width="2.4" stroke-linecap="square"></path>',
   'flag-blocked':
     '<path d="M12 2 L20.66 7 L20.66 17 L12 22 L3.34 17 L3.34 7 Z" fill="#D9443A" stroke="none"></path><path d="M7 10.6H17V13.4H7Z" fill="#FFFFFF" stroke="none"></path>',
+  'status-not-started':
+    '<circle stroke="none" cx="8.2" cy="12" r="1.4" fill="#67635C"></circle><circle stroke="none" cx="12" cy="12" r="1.4" fill="#67635C"></circle><circle stroke="none" cx="15.8" cy="12" r="1.4" fill="#67635C"></circle><path d="M12 2.5 L20.2 7.25 L20.2 16.75 L12 21.5 L3.8 16.75 L3.8 7.25 Z" fill="none" stroke="#67635C" stroke-width="1.75"></path>',
+  'status-in-progress':
+    '<path d="M12 12 L12 2.5 L20.2 7.25 L20.2 16.75 Z" fill="#2F62C8" stroke="none"></path><path d="M12 12 L3.8 16.75" fill="none" stroke="#2F62C8" stroke-width="1.75"></path><path d="M12 2.5 L20.2 7.25 L20.2 16.75 L12 21.5 L3.8 16.75 L3.8 7.25 Z" fill="none" stroke="#2F62C8" stroke-width="1.75"></path>',
+  'status-done':
+    '<path d="M12 2.5 L20.2 7.25 L20.2 16.75 L12 21.5 L3.8 16.75 L3.8 7.25 Z" fill="#2E7D46" stroke="#2E7D46" stroke-width="1.75"></path><path d="M8 12.2L10.8 15L16.2 9.6" fill="none" stroke="#FFFFFF" stroke-width="2.4"></path>',
   'commit-committed':
-    '<path d="M12 2.5 L20.2 7.25 L20.2 16.75 L12 21.5 L3.8 16.75 L3.8 7.25 Z" fill="#3E9A5B" stroke="none"></path><path d="M8 12.2L10.8 15L16.2 9.6" stroke="#FFFFFF" stroke-width="2.4"></path>',
+    '<path d="M12 2.5 L20.2 7.25 L20.2 16.75 L12 21.5 L3.8 16.75 L3.8 7.25 Z" fill="#3E9A5B" stroke="none"></path><path d="M12 6 L17.2 9 L17.2 15 L12 18 L6.8 15 L6.8 9 Z" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="miter"></path>',
   'commit-stretch':
     '<path d="M12 2.5 L20.2 7.25 L20.2 16.75 L12 21.5 L3.8 16.75 L3.8 7.25 Z" fill="#F2C230" stroke="none"></path><path d="M7.2 13.4 C8.6 10.6 10.4 10.6 12 12 S15.4 13.4 16.8 10.6" fill="none" stroke="#1A1B22" stroke-width="2.4"></path>',
   'commit-buffer':

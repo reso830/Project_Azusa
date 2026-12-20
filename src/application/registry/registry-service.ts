@@ -1,3 +1,15 @@
+import { createHash } from 'node:crypto';
+import {
+  computeFeatureProgress,
+  deriveFeatureStatus,
+} from '@/domain/registry/feature-rollup';
+import { computeTeamIterationSchedule } from '@/domain/organization/cadence';
+import { resolveOperatorToday } from '../backlog/sprint-change';
+import {
+  cleanupProjectBoardLayoutsInTx,
+  invalidateFeatureBoardPlacementsInTx,
+  invalidateWorkItemBoardPlacementsInTx,
+} from '../pi-board/placement-store';
 import {
   and,
   asc,
@@ -23,6 +35,8 @@ import {
   type RegistryView,
 } from '@/domain/registry/read-models';
 import {
+  CreateFeatureCommentSchema,
+  FeatureImpactQuerySchema,
   CreateEstimateRevisionSchema,
   CreateFeatureSchema,
   CreateProjectSchema,
@@ -36,6 +50,13 @@ import {
   type HighLevelEstimateUnit,
 } from '@/domain/registry/schemas';
 import {
+  featureComments,
+  featureHistoryEvents,
+  boardPlacements,
+  members,
+  iterations,
+  workflowStates,
+  workItemStateChanges,
   featureEstimateRevisions,
   featureKeySequences,
   features,
@@ -47,6 +68,7 @@ import {
   workItemTeamChanges,
 } from '@/persistence/schema';
 import {
+  type OrganizationTransaction as Tx,
   ConflictError,
   requireActive,
   requireRecord,
@@ -54,7 +76,10 @@ import {
   ValidationError,
   writeOrganization,
 } from '../organization/errors';
-import { resolveWorkItemActor } from '../work-items/actor-resolver';
+import {
+  formatActorDisplay,
+  resolveWorkItemActor,
+} from '../work-items/actor-resolver';
 import {
   guardWorkItemReferences,
   reconcileFeatureWorkItems,
@@ -410,6 +435,7 @@ export async function deleteProject(db: PgliteDatabase, projectId: string) {
           `Remove ${count} ${label} from this Project before deleting it.`,
         );
       }
+      await cleanupProjectBoardLayoutsInTx(tx, id);
       await tx.delete(projects).where(eq(projects.id, id));
       return { deletedId: id };
     },
@@ -450,18 +476,37 @@ export async function moveProjectFeatures(
     if (project.trainId !== target.trainId)
       throw new ValidationError('Both Projects must belong to the same ART.');
     await requireActiveArt(tx, project.trainId);
+    const actor = options.actor
+      ? resolveActor(options.actor)
+      : await resolveWorkItemActor(tx);
     const rows = await tx
       .update(features)
-      .set({ projectId: target.id, updatedBy: resolveActor(options.actor) })
+      .set({ projectId: target.id, updatedBy: actor })
       .where(eq(features.projectId, id))
       .returning({ id: features.id });
-    if (rows.length)
-      await reconcileFeatureWorkItems(
+    if (rows.length) {
+      const ids = rows.map((r) => r.id);
+      const children = await tx
+        .select({ id: workItems.id })
+        .from(workItems)
+        .where(inArray(workItems.featureId, ids));
+      await reconcileFeatureWorkItems(tx, ids, target.id, actor);
+      await invalidateWorkItemBoardPlacementsInTx(
         tx,
-        rows.map(({ id }) => id),
-        target.id,
-        await resolveWorkItemActor(tx),
+        children.map((c) => c.id),
       );
+      await invalidateFeatureBoardPlacementsInTx(tx, ids);
+      await tx.insert(featureHistoryEvents).values(
+        ids.map((featureId) => ({
+          featureId,
+          eventType: 'project_changed' as const,
+          summary:
+            'Changed Project from ' + project.name + ' to ' + target.name,
+          recordedBy: actor,
+          payloadJson: { fromProjectId: id, toProjectId: target.id },
+        })),
+      );
+    }
     const owned = await readFeatureSummaries(
       tx,
       eq(features.projectId, target.id),
@@ -573,6 +618,12 @@ export async function createFeature(
           .returning({ id: features.id }),
         'Feature',
       );
+      await tx.insert(featureHistoryEvents).values({
+        featureId: row.id,
+        eventType: 'created',
+        summary: 'Created ' + key,
+        recordedBy: actor,
+      });
       if (initialEstimate)
         await insertRevision(tx, row.id, 1, initialEstimate, actor);
       return readFeatureDetail(tx, row.id);
@@ -586,9 +637,21 @@ export async function updateFeature(
   featureId: string,
   input: unknown,
   options: ActorOptions = {},
+): Promise<FeatureDetail> {
+  return (await updateFeatureWithImpact(db, featureId, input, options)).feature;
+}
+
+export async function updateFeatureWithImpact(
+  db: PgliteDatabase,
+  featureId: string,
+  input: unknown,
+  options: ActorOptions = {},
 ) {
   const { id } = validate(IdPathSchema, { id: featureId });
-  const data = validate(UpdateFeatureSchema, input);
+  const { expectedImpactPreviewRevision, ...data } = validate(
+    UpdateFeatureSchema,
+    input,
+  );
   return writeOrganization(
     db,
     async (tx) => {
@@ -619,18 +682,91 @@ export async function updateFeature(
           eq(workItems.featureId, id),
           'Feature',
         );
+
+      const changingProject = project.id !== current.projectId;
+      const changingPi = data.piId !== undefined && data.piId !== current.piId;
+      const snapshot =
+        changingProject || changingPi || expectedImpactPreviewRevision
+          ? await featureSnapshot(tx, current, true)
+          : null;
+      if (
+        expectedImpactPreviewRevision &&
+        expectedImpactPreviewRevision !== snapshot?.previewRevision
+      )
+        throw new ConflictError(
+          'Feature or associated work items changed since preview. Review the updated impact before confirming.',
+        );
+      const actor = options.actor
+        ? resolveActor(options.actor)
+        : await resolveWorkItemActor(tx);
       await tx
         .update(features)
-        .set({ ...data, updatedBy: resolveActor(options.actor) })
+        .set({ ...data, updatedBy: actor })
         .where(eq(features.id, id));
-      if (project.id !== current.projectId)
-        await reconcileFeatureWorkItems(
+      const events: (typeof featureHistoryEvents.$inferInsert)[] = [];
+      const event = (
+        eventType: (typeof featureHistoryEvents.$inferSelect)['eventType'],
+        summary: string,
+        payloadJson: Record<string, unknown>,
+      ) =>
+        events.push({
+          featureId: id,
+          eventType,
+          summary,
+          recordedBy: actor,
+          payloadJson,
+        });
+      const children = snapshot?.children ?? [];
+      const impactSummary = {
+        movedWorkItemCount: 0,
+        resetPlacementCount: 0,
+        mismatchedPiWorkItemCount: 0,
+      };
+      if (changingProject) {
+        const moved = children.filter((c) => c.projectId !== project.id);
+        await reconcileFeatureWorkItems(tx, [id], project.id, actor);
+        await invalidateWorkItemBoardPlacementsInTx(
           tx,
-          [id],
-          project.id,
-          await resolveWorkItemActor(tx),
+          moved.map((c) => c.id),
         );
-      return readFeatureDetail(tx, id);
+        await invalidateFeatureBoardPlacementsInTx(tx, [id]);
+        impactSummary.movedWorkItemCount = moved.length;
+        impactSummary.resetPlacementCount = snapshot!.placements.length;
+        event('project_changed', 'Changed Project to ' + project.name, {
+          fromProjectId: current.projectId,
+          toProjectId: project.id,
+          ...impactSummary,
+        });
+      }
+      if (changingPi) {
+        impactSummary.mismatchedPiWorkItemCount = children.filter(
+          (c) => !c.isRemoved && c.piId !== null && c.piId !== data.piId,
+        ).length;
+        event('pi_changed', 'Moved Feature to another PI', {
+          fromPiId: current.piId,
+          toPiId: data.piId,
+        });
+      }
+      if (
+        data.targetDate !== undefined &&
+        data.targetDate !== current.targetDate
+      )
+        event('target_date_changed', 'Changed target date', {
+          before: current.targetDate,
+          after: data.targetDate,
+        });
+      if (data.owningTeamId && data.owningTeamId !== current.owningTeamId)
+        event('team_changed', 'Changed owning Team', {
+          before: current.owningTeamId,
+          after: data.owningTeamId,
+        });
+      const fields = (
+        ['featureKey', 'name', 'description', 'colorToken'] as const
+      ).filter((k) => data[k] !== undefined && data[k] !== current[k]);
+      if (fields.length)
+        event('details_updated', 'Updated Feature details', { fields });
+      if (events.length) await tx.insert(featureHistoryEvents).values(events);
+      return { feature: await readFeatureDetail(tx, id), impactSummary };
     },
     duplicateFeature,
   );
@@ -647,6 +783,7 @@ export async function deleteFeature(db: PgliteDatabase, featureId: string) {
       );
       await requireActiveArt(tx, current.trainId);
       await guardWorkItemReferences(tx, eq(workItems.featureId, id), 'Feature');
+      await invalidateFeatureBoardPlacementsInTx(tx, [id]);
       await tx.delete(features).where(eq(features.id, id));
       return { deletedId: id };
     },
@@ -751,4 +888,436 @@ export async function updateLatestEstimateRevision(
       feature: await readFeatureDetail(tx, id),
     };
   });
+}
+
+async function featureSnapshot(tx: Tx, feature: Feature, lock = false) {
+  const { id, projectId, piId, updatedAt } = feature;
+  const childQuery = tx
+    .select({
+      id: workItems.id,
+      projectId: workItems.projectId,
+      piId: workItems.piId,
+      sprintId: workItems.sprintId,
+      isRemoved: workItems.isRemoved,
+      mutationVersion: workItems.mutationVersion,
+      workItemKey: workItems.workItemKey,
+      title: workItems.title,
+    })
+    .from(workItems)
+    .where(eq(workItems.featureId, id))
+    .orderBy(asc(workItems.id));
+  const children = await (lock ? childQuery.for('update') : childQuery);
+  const p = boardPlacements;
+  const placementQuery = tx
+    .select({
+      id: p.id,
+      boardInstanceId: p.boardInstanceId,
+      subjectType: p.subjectType,
+      subjectId: p.subjectId,
+      visualLaneKey: p.visualLaneKey,
+      xPx: p.xPx,
+      yPx: p.yPx,
+      updatedAt: p.updatedAt,
+    })
+    .from(p)
+    .where(
+      or(
+        and(eq(p.subjectType, 'feature'), eq(p.subjectId, id)),
+        and(
+          eq(p.subjectType, 'work_item'),
+          inArray(
+            p.subjectId,
+            children.map((c) => c.id),
+          ),
+        ),
+      ),
+    )
+    .orderBy(asc(p.id));
+  const placements = await (lock
+    ? placementQuery.for('update')
+    : placementQuery);
+  const revisions = children.map(
+    ({ id, projectId, piId, sprintId, isRemoved, mutationVersion }) => ({
+      id,
+      projectId,
+      piId,
+      sprintId,
+      isRemoved,
+      mutationVersion,
+    }),
+  );
+  const previewRevision = createHash('sha256')
+    .update(
+      JSON.stringify({
+        id,
+        projectId,
+        piId,
+        updatedAt,
+        children: revisions,
+        placements,
+      }),
+    )
+    .digest('hex');
+  return { children, placements, previewRevision };
+}
+
+export async function previewFeatureChangeImpact(
+  db: PgliteDatabase,
+  featureId: string,
+  input: unknown,
+) {
+  const { id } = validate(IdPathSchema, { id: featureId });
+  const { projectId, piId } = validate(FeatureImpactQuerySchema, input);
+  return db.transaction(
+    async (tx) => {
+      const f = requireRecord(
+        await readFeatureRows(tx, eq(features.id, id)),
+        'Feature',
+      );
+      await requireActiveArt(tx, f.trainId);
+      const project = await findProject(tx, projectId ?? f.projectId);
+      await checkOwnership(
+        tx,
+        f.trainId,
+        project,
+        f.owningTeamId,
+        piId ?? f.piId,
+        f,
+      );
+      const { children, placements, previewRevision } = await featureSnapshot(
+        tx,
+        f,
+      );
+      const moved = children.filter((c) => c.projectId !== project.id);
+      const removed = moved.filter((c) => c.isRemoved).length;
+      const projectChange = projectId
+        ? {
+            fromProjectId: f.projectId,
+            fromProjectName: f.projectName,
+            toProjectId: project.id,
+            toProjectName: project.name,
+            affectedWorkItemCount: moved.length,
+            activeAffectedWorkItemCount: moved.length - removed,
+            removedAffectedWorkItemCount: removed,
+            boardPlacementResetCount:
+              project.id === f.projectId ? 0 : placements.length,
+            sampleItems: moved
+              .slice(0, 5)
+              .map(({ id, workItemKey, title, isRemoved }) => ({
+                id,
+                workItemKey,
+                title,
+                isRemoved,
+              })),
+          }
+        : null;
+      let piChange = null;
+      if (piId) {
+        const mismatched = children.filter(
+          (c) => !c.isRemoved && c.piId !== null && c.piId !== piId,
+        );
+        const target = requireRecord(
+          await tx.select().from(pis).where(eq(pis.id, piId)),
+          'PI',
+        );
+        const sampleItems = await tx
+          .select({
+            id: workItems.id,
+            workItemKey: workItems.workItemKey,
+            title: workItems.title,
+            sprintName: iterations.name,
+            piName: pis.name,
+          })
+          .from(workItems)
+          .innerJoin(pis, eq(pis.id, workItems.piId))
+          .leftJoin(iterations, eq(iterations.id, workItems.sprintId))
+          .where(
+            inArray(
+              workItems.id,
+              mismatched.slice(0, 5).map((c) => c.id),
+            ),
+          )
+          .orderBy(asc(workItems.id));
+        piChange = {
+          fromPiId: f.piId,
+          fromPiName: f.piName,
+          toPiId: piId,
+          toPiName: target.name,
+          mismatchedWorkItemCount: mismatched.length,
+          sampleItems,
+        };
+      }
+      return {
+        featureId: id,
+        featureKey: f.featureKey,
+        previewRevision,
+        projectChange,
+        piChange,
+      };
+    },
+    { accessMode: 'read only' },
+  );
+}
+
+async function actorDirectory(tx: Tx, actors: string[]) {
+  const ids = [
+    ...new Set(
+      actors.filter((a) => a.startsWith('member:')).map((a) => a.slice(7)),
+    ),
+  ];
+  const rows = await tx
+    .select({
+      id: members.id,
+      fullName: members.fullName,
+      initials: members.initials,
+      avatarColor: members.avatarColor,
+      recordStatus: members.recordStatus,
+    })
+    .from(members)
+    .where(inArray(members.id, ids));
+  return new Map(rows.map((m) => [m.id, m]));
+}
+function commentView(
+  row: typeof featureComments.$inferSelect,
+  directory: Awaited<ReturnType<typeof actorDirectory>>,
+) {
+  const author = row.createdBy.startsWith('member:')
+    ? directory.get(row.createdBy.slice(7))
+    : undefined;
+  return {
+    id: row.id,
+    body: row.body,
+    authorName: formatActorDisplay(row.createdBy, directory),
+    authorInitials: author?.initials ?? 'SM',
+    authorAvatarColor: author?.avatarColor ?? '#1A1B22',
+    createdBy: row.createdBy,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export async function addFeatureComment(
+  db: PgliteDatabase,
+  featureId: string,
+  input: unknown,
+) {
+  const { id } = validate(IdPathSchema, { id: featureId });
+  const { body } = validate(CreateFeatureCommentSchema, input);
+  return writeOrganization(db, async (tx) => {
+    const feature = requireRecord(
+      await tx.select().from(features).where(eq(features.id, id)).for('update'),
+      'Feature',
+    );
+    await requireActiveArt(tx, feature.trainId);
+    const actor = await resolveWorkItemActor(tx);
+    const row = requireRecord(
+      await tx
+        .insert(featureComments)
+        .values({ featureId: id, body, createdBy: actor, updatedBy: actor })
+        .returning(),
+      'Comment',
+    );
+    return { comment: commentView(row, await actorDirectory(tx, [actor])) };
+  });
+}
+
+export async function getFeaturePage(
+  db: PgliteDatabase,
+  featureId: string,
+  options: { today?: string; tz?: string } = {},
+) {
+  const { id } = validate(IdPathSchema, { id: featureId });
+  return db.transaction(
+    async (tx) => {
+      const { today } = await resolveOperatorToday(tx, options.tz, options);
+      const feature = await readFeatureDetail(tx, id);
+      const train = requireRecord(
+        await tx.select().from(trains).where(eq(trains.id, feature.trainId)),
+        'ART',
+      );
+      const team = requireRecord(
+        await tx.select().from(teams).where(eq(teams.id, feature.owningTeamId)),
+        'Team',
+      );
+      const activeSprints = await tx
+        .select()
+        .from(iterations)
+        .where(
+          and(
+            eq(iterations.piId, feature.piId),
+            eq(iterations.recordStatus, 'active'),
+          ),
+        )
+        .orderBy(asc(iterations.startDate), asc(iterations.id));
+      const sprints = activeSprints.map((s) => {
+        const schedule = computeTeamIterationSchedule(
+          s,
+          team.id,
+          team.sprintOffsetWorkdays,
+        );
+        return {
+          ...schedule,
+          isCurrent:
+            schedule.scheduledStartDate <= today &&
+            today <= schedule.scheduledEndDate,
+        };
+      });
+      const rows = await tx
+        .select({
+          id: workItems.id,
+          workItemKey: workItems.workItemKey,
+          itemType: workItems.itemType,
+          title: workItems.title,
+          sprintId: workItems.sprintId,
+          sprintName: iterations.name,
+          piId: workItems.piId,
+          piName: pis.name,
+          sizeSp: workItems.sizeSp,
+          stateName: workflowStates.name,
+          stateType: workflowStates.stateType,
+          stateColor: workflowStates.color,
+          owner: {
+            id: members.id,
+            fullName: members.fullName,
+            initials: members.initials,
+            avatarColor: members.avatarColor,
+          },
+        })
+        .from(workItems)
+        .innerJoin(workflowStates, eq(workflowStates.id, workItems.stateId))
+        .leftJoin(iterations, eq(iterations.id, workItems.sprintId))
+        .leftJoin(pis, eq(pis.id, workItems.piId))
+        .leftJoin(members, eq(members.id, workItems.ownerId))
+        .where(and(eq(workItems.featureId, id), eq(workItems.isRemoved, false)))
+        .orderBy(asc(iterations.startDate), asc(workItems.backlogRank));
+      const stories = rows.map((r) => ({
+        ...r,
+        isRemoved: false,
+        hasPiMismatch: r.piId !== null && r.piId !== feature.piId,
+      }));
+      const comments = await tx
+        .select()
+        .from(featureComments)
+        .where(eq(featureComments.featureId, id))
+        .orderBy(asc(featureComments.createdAt), asc(featureComments.id));
+      const events = await tx
+        .select()
+        .from(featureHistoryEvents)
+        .where(eq(featureHistoryEvents.featureId, id));
+      const entries = events.map((e) => ({
+        id: e.id,
+        source: 'feature',
+        eventType: e.eventType as string,
+        summary: e.summary,
+        actor: e.recordedBy,
+        recordedAt: e.recordedAt.toISOString(),
+      }));
+      if (!events.some((e) => e.eventType === 'created'))
+        entries.push({
+          id: 'created:' + id,
+          source: 'feature',
+          eventType: 'created',
+          summary: 'Created ' + feature.featureKey,
+          actor: feature.createdBy,
+          recordedAt: feature.createdAt,
+        });
+      for (const rev of feature.estimateHistory) {
+        const summary = 'estimate revision ' + rev.revisionNumber;
+        entries.push({
+          id: 'added:' + rev.id,
+          source: 'feature_estimate_revision',
+          eventType: 'estimate_added',
+          summary: 'Added ' + summary,
+          actor: rev.createdBy,
+          recordedAt: rev.createdAt,
+        });
+        if (rev.editedAt && rev.editedAt > rev.createdAt)
+          entries.push({
+            id: 'edited:' + rev.id,
+            source: 'feature_estimate_revision',
+            eventType: 'estimate_edited',
+            summary: 'Edited ' + summary,
+            actor: rev.editedBy ?? rev.createdBy,
+            recordedAt: rev.editedAt,
+          });
+      }
+      const changes = await tx
+        .select({
+          change: workItemStateChanges,
+          key: workItems.workItemKey,
+          title: workItems.title,
+          state: workflowStates.name,
+        })
+        .from(workItemStateChanges)
+        .innerJoin(workItems, eq(workItems.id, workItemStateChanges.workItemId))
+        .leftJoin(
+          workflowStates,
+          eq(workflowStates.id, workItemStateChanges.toStateId),
+        )
+        .where(eq(workItems.featureId, id));
+      for (const { change, key, title, state } of changes)
+        entries.push({
+          id: change.id,
+          source: 'work_item_state_change',
+          eventType: 'state_changed',
+          summary:
+            'Moved ' + key + ' ' + title + ' to ' + (state ?? 'Removed') + '.',
+          actor: change.changedBy,
+          recordedAt: change.changedAt.toISOString(),
+        });
+      const directory = await actorDirectory(tx, [
+        ...entries.map((e) => e.actor),
+        ...comments.map((c) => c.createdBy),
+      ]);
+      const history = entries
+        .sort(
+          (a, b) =>
+            b.recordedAt.localeCompare(a.recordedAt) ||
+            a.id.localeCompare(b.id),
+        )
+        .map((e) => ({
+          ...e,
+          actorName: formatActorDisplay(e.actor, directory),
+        }));
+      const pickerOptions = {
+        projects: await tx
+          .select({
+            id: projects.id,
+            name: projects.name,
+            color: projects.color,
+          })
+          .from(projects)
+          .where(eq(projects.trainId, feature.trainId))
+          .orderBy(asc(projects.name)),
+        teams: await tx
+          .select({
+            id: teams.id,
+            name: teams.name,
+            recordStatus: teams.recordStatus,
+          })
+          .from(teams)
+          .where(eq(teams.trainId, feature.trainId))
+          .orderBy(asc(teams.name)),
+        pis: await tx
+          .select({
+            id: pis.id,
+            name: pis.name,
+            recordStatus: pis.recordStatus,
+          })
+          .from(pis)
+          .where(eq(pis.trainId, feature.trainId))
+          .orderBy(asc(pis.startDate)),
+      };
+      return {
+        today,
+        feature: { ...feature, artName: train.name },
+        stories,
+        status: deriveFeatureStatus(stories),
+        progress: computeFeatureProgress(stories, sprints),
+        comments: comments.map((c) => commentView(c, directory)),
+        history,
+        pickerOptions,
+      };
+    },
+    { accessMode: 'read only' },
+  );
 }

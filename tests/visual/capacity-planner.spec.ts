@@ -101,20 +101,19 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
           }),
       ).toHaveAttribute('aria-current', 'page');
       await page.keyboard.press('Escape');
-      await expect(summary.getByRole('heading')).toHaveText([
-        'Planned SP',
-        'Development capacity',
-        'Normalized velocity',
-        'Forecast SP',
-        'Team FTE',
-      ]);
-      await expect(summary).toContainText('Not yet available');
+      await expect(summary).toContainText('288 dev days');
+      await expect(
+        summary.getByRole('button', { name: 'Planned SP', exact: true }),
+      ).toContainText('0');
+      await expect(
+        page.getByRole('group', { name: 'Deduction mode' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('row', { name: /^Planned SP/ }),
+      ).toContainText('0%');
       await expect(
         page.getByLabel('Hours per day', { exact: true }),
       ).toBeHidden();
-      await expect(summary.getByText(/^[\d.]+ days$/).first()).toHaveText(
-        '288 days',
-      );
       if (width === 1440) {
         const heading = page.getByRole('heading', { name: 'Capacity planner' });
         await expect(heading).toHaveCSS('font-family', /Zen Kaku Gothic New/);
@@ -126,12 +125,7 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
         await expect(
           page.getByRole('link', { name: 'Planning and capacity settings' }),
         ).toHaveCount(0);
-        const planLabel = summary.getByRole('heading', { name: 'Planned SP' });
-        await expect(planLabel).toHaveCSS('letter-spacing', '0.96px');
-        await expect(planLabel).toHaveCSS('color', 'rgb(216, 211, 203)');
-        const devValue = summary.getByText(/^[\d.]+ days$/).first();
-        await expect(devValue).toHaveCSS('font-family', /IBM Plex Sans/);
-        await expect(devValue).toHaveCSS('font-size', '32px');
+        expect((await bounds(summary)).height).toBeLessThan(60);
         const locationBadge = table.getByText('PH', { exact: true }).first();
         await expect(locationBadge).toHaveCSS('font-family', /IBM Plex Sans/);
         await expect(locationBadge).toHaveCSS('font-size', '10.5px');
@@ -159,7 +153,7 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
       ).toBeVisible();
       await expect(
         summary.getByTitle('Velocity source: Manual seed'),
-      ).toHaveText('0.92 SP / day');
+      ).toContainText('0.92 SP / day');
       await expect(
         summary.getByRole('button', { name: 'Excluded members (2)' }),
       ).toHaveText('7.5 FTE');
@@ -173,7 +167,9 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
         (await summary.getByRole('article').all()).map(bounds),
       );
       if (width === 1440)
-        expect(new Set(cards.map((card) => card.y)).size).toBe(1);
+        expect(
+          new Set(cards.map((card) => card.y + card.height / 2)).size,
+        ).toBe(1);
       for (const [index, card] of cards.entries()) {
         expect(card.x + card.width).toBeLessThanOrEqual(width);
         for (const next of cards.slice(index + 1))

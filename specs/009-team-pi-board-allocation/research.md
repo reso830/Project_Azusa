@@ -38,6 +38,13 @@ Before building the full board UI, execute a focused 1-task spike (`@xyflow/reac
 
 ---
 
+### Phase 01 verdict — PASS (2026-12-19)
+
+Use `@xyflow/react` 12.12.1 (MIT) with the bounded viewport. An isolated Next 16.4.6 production webpack build using the repository's React installation and local React Flow CSS passed. The Azusa production build also passed. The temporary app was removed.
+
+- Playwright Chromium exercised a six-column canvas at 1024px with a controlled viewport, explicit dimensions, native scrolling, disabled drag panning and wheel zoom, and `minZoom={0.2}`. At 30% (Fit), 50%, 70%, 75%, 100% and 125%, the 58px sticky header and 44px rotated label column stayed aligned with the scaled fence and lane coordinates within one CSS pixel during scroll and return. The custom card switched to full at 70%, and its `nodrag` title button received the click.
+- With `nodeDragThreshold={4}`, 3px and 4px horizontal motions left the card in place. A 40×25px pointer motion in five steps moved the card 32×20px and the Feature bar 0×20px. With 40 steps these became 36×23px and 0×23px. The initial check assumed full pointer displacement and failed. The repeat confirmed that drag origin depends on the first sample beyond the threshold. Use the resulting node position for fence classification and verify actual card bounds in Phase 04. Clamp Feature X in controlled node updates.
+
 ## 2. Shared Planned SP Aggregation & Capacity Planner Integration
 
 ### Finding from Existing Codebase

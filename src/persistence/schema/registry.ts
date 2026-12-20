@@ -3,6 +3,8 @@ import {
   check,
   index,
   integer,
+  jsonb,
+  timestamp,
   numeric,
   pgTable,
   text,
@@ -141,5 +143,72 @@ export const featureEstimateRevisions = pgTable(
       t.revisionNumber,
     ),
     index('feature_estimate_revisions_feature_idx').on(t.featureId),
+  ],
+);
+
+export const featureComments = pgTable(
+  'feature_comments',
+  {
+    ...auditColumns(),
+    featureId: text('feature_id')
+      .notNull()
+      .references(() => features.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+  },
+  (t) => [
+    check(
+      'feature_comments_body_valid',
+      sql`length(trim(${t.body})) > 0 and length(${t.body}) <= 4000`,
+    ),
+    index('feature_comments_feature_created_idx').on(
+      t.featureId,
+      t.createdAt,
+      t.id,
+    ),
+  ],
+);
+
+const historyAudit = auditColumns();
+export const featureHistoryEvents = pgTable(
+  'feature_history_events',
+  {
+    id: historyAudit.id,
+    featureId: text('feature_id')
+      .notNull()
+      .references(() => features.id, { onDelete: 'cascade' }),
+    eventType: text('event_type', {
+      enum: [
+        'created',
+        'target_date_changed',
+        'project_changed',
+        'pi_changed',
+        'team_changed',
+        'details_updated',
+      ],
+    }).notNull(),
+    summary: text('summary').notNull(),
+    payloadJson: jsonb('payload_json')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    recordedAt: timestamp('recorded_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    recordedBy: text('recorded_by').notNull().default('local:sm'),
+  },
+  (t) => [
+    check(
+      'feature_history_events_type_valid',
+      sql`${t.eventType} in ('created','target_date_changed','project_changed','pi_changed','team_changed','details_updated')`,
+    ),
+    check(
+      'feature_history_events_summary_valid',
+      sql`length(trim(${t.summary})) > 0`,
+    ),
+    index('feature_history_events_feature_recorded_idx').on(
+      t.featureId,
+      t.recordedAt,
+      t.id,
+    ),
   ],
 );

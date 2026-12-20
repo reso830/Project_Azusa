@@ -1,3 +1,4 @@
+import { buffers, featureComments } from '@/persistence/schema';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
@@ -16,6 +17,8 @@ it('seeds work items in every layout and key state', async () => {
     await migrate(db, { migrationsFolder: 'src/persistence/migrations' });
     expect(await seedMockData(db, '2027-01-03')).toEqual({ workItems: 47 });
 
+    expect(await db.$count(buffers)).toBe(2);
+    expect(await db.$count(featureComments)).toBe(1);
     const { items } = await listWorkItems(db, { includeRemoved: true });
     expect(new Set(items.map(({ layout }) => layout))).toEqual(
       new Set(['full_story', 'light_story', 'bug']),

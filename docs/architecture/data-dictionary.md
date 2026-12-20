@@ -1,6 +1,6 @@
 # Physical data dictionary
 
-F001–F008 and F020–F021 / application 0.11.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
+F001–F009 and F020–F021 / application 0.12.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
 
 ## `app_metadata` and `auditColumns()`
 
@@ -20,7 +20,7 @@ Timestamps represent UTC instants and serialize as ISO strings (`Z`) in generate
 
 | Key                     | `value` payload                                                                                                           | Write semantics                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.11.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
+| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.12.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
 | `local_operator_member_id` | `memberId` (Member ID) | Written after explicit selection of an active Member and removed on unlink. The JSON value has no foreign key. The service detects missing or archived Members on read. |
 | `diagnostic.last_check` | `note` nonempty string up to 280 characters, `checkCount` nonnegative integer, `checkedAt` ISO datetime                   | Strict request trims note, defaults to `Manual diagnostic check`; blank/unknown fields rejected. First count 1; SQL-side increment on subsequent writes preserves ID/creation audit. |
 
@@ -153,6 +153,19 @@ Migration `0009` seeds the ten shared States and both workflows for existing ART
 
 Sprint assignment continues to use `sprint_id` and `pi_id`. A changed Sprint resets Stretch (`commitment_type = committed`, `stretch_reason = NULL`) when applicable and records the planning change in existing History. Ended-Sprint sections, the Team-scoped started-Sprint guard, section counts, and flags are derived. Carry-over metadata is a read-model contract for F015 and introduces no persisted columns. See the [F008 data model](../../specs/008-team-backlog/data-model.md) and [ADR 0010](decisions/0010-team-backlog.md).
 
+## F009 Team PI board and allocation
+
+| Table | Identity and persisted values |
+| --- | --- |
+| `board_instances` | Unique by `view_type`, `team_id`, and `pi_id`. Both `team_pi_stories` and `team_pi_features` require a Team. |
+| `board_placements` | One row per board instance, subject type and subject ID. Subjects are `work_item`, `buffer`, or `feature`. Stores `visual_lane_key`, Sprint-relative `x_px` (−232 to 1000) and nonnegative lane-relative `y_px`. The service validates board bounds and computes Feature spans. |
+| `board_lane_layouts` | Unique by board instance and `lane_key`. Saved `height_px` ranges from 120 to 10000. Content may require a taller lane. |
+| `buffers` | Internal ID, train, Team, iteration, category, holder member, title, optional note, `size_sp` (1–1000), status (`reserved` or `released`), and `mutation_version`. No work-item key or `project_id`. The placement alone identifies a presentation lane, including fallback `__team_buffers__`. |
+| `feature_comments` | Feature ID, nonblank body up to 4000 characters, and creation/update audit fields. |
+| `feature_history_events` | Feature ID, event type, summary, `payload_json`, `recorded_at`, and `recorded_by`. Events cover creation and changes to target date, Project, PI, Team, or details. |
+
+Feature comments and history cascade on Feature deletion. Planned SP, Feature status, and horizontal spans are derived. See [ADR 0011](decisions/0011-team-pi-board-allocation.md).
+
 ## Migration structures
 
 - `src/persistence/migrations/0000_foundation_init.sql`: initial table and constraints.
@@ -167,6 +180,7 @@ Sprint assignment continues to use `sprint_id` and `pi_id`. A changed Sprint res
 - `src/persistence/migrations/0009_work_item_management.sql` and `meta/0009_snapshot.json`: Adds the fourteen F007 tables, seeds canonical workflow data and the global counter, and backfills development-category workflow references.
 - `src/persistence/migrations/0010_allow_unassigned_sprint_work_items.sql` and `meta/0010_snapshot.json`: Keeps the Sprint-to-PI constraint and allows a scheduled work item without an Owner.
 - `src/persistence/migrations/0011_team_backlog_ranking.sql` and `meta/0011_snapshot.json`: Adds and deterministically backfills Team-scoped ranks, sets `NOT NULL`, and creates the Team/rank uniqueness and active-read indexes. Existing work-item IDs, fields, versions, and audit history are preserved.
+- [Migration 0012](../../src/persistence/migrations/0012_team_pi_board_allocation.sql) and `meta/0012_snapshot.json` add the six F009 tables without rewriting existing items.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.

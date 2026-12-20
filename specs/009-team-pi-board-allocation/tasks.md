@@ -27,14 +27,14 @@
 
 **Purpose**: Install `@xyflow/react`, validate its bounded-canvas feasibility spike against F009's frozen-header/zoom/freehand requirements (`SR-001`, Brief §17.1), and establish all pure TypeScript/Zod domain rules under `src/domain/pi-board/` and `src/domain/registry/feature-rollup.ts` with deterministic unit tests (`Constitution Principles III, IV & V`).
 
-- [ ] **T001** `[US1, US2, US3]` Install `@xyflow/react` and execute bounded feasibility spike
+- [x] **T001** `[US1, US2, US3]` Install `@xyflow/react` and execute bounded feasibility spike
   - **Target files/components**: `package.json`, `package-lock.json`, `specs/009-team-pi-board-allocation/research.md` (record spike verdict)
   - **Expected behavior**: Install MIT-licensed `@xyflow/react` (v12, React 19 compatible, local-only) and verify via a focused spike that controlled bounded-canvas mode (`panOnDrag={false}`, `zoomOnScroll={false}`, `nodeDragThreshold={4}`, `minZoom={0.2}` allowing `Fit < 50%` at `1024px` or 6+ Sprints, explicit `width`/`height` + `viewport={{ x: 0, y: 0, zoom }}`) works cleanly under Next 16 webpack (`npm run build`) with custom compact (`zoom < 0.7`) / full (`zoom >= 0.7`) card nodes (`nodrag` interactive children), sticky `58px` Sprint headers and `44px` rotated Project labels, vertical-only Feature bar clamping, and Playwright pointer drags. Record pass/fallback decision in `research.md`.
   - **Constraints**: Local-only MIT dependency; keep `@dnd-kit` for Team Backlog and future Sprint Board; do not leave throwaway spike files in `src/`.
   - **Validation/test location**: `npm run typecheck` and `npm run build` exit `0`; spike verdict documented in `research.md`.
   - **Out-of-scope files/components**: Full board UI (`Phase 04`).
 
-- [ ] **T002** `[P]` `[US1, US2, US4]` Implement pure PI Board fence math, auto-placement/lane clamping, and Buffer defaults/load helpers
+- [x] **T002** `[P]` `[US1, US2, US4]` Implement pure PI Board fence math, auto-placement/lane clamping, and Buffer defaults/load helpers
   - **Target files/components**: `src/domain/pi-board/fence.ts`, `src/domain/pi-board/layout.ts`, `src/domain/pi-board/buffers.ts`
   - **Expected behavior**:
     - `fence.ts`: Export geometry constants (`SPRINT_COL_WIDTH = 530`, `CARD_WIDTH = 232`, `CARD_HEIGHT = 126`, `BLOCKED_EXTRA_HEIGHT = 36`, `STRETCH_OVERLAP_RATIO = 0.25`), column-relative ↔ board-absolute conversion helpers (`toBoardX`, `toColumnRelativeX` per `M3`), `normalizeCommittedColumnX(xPx)` (clamping column-relative `x_px` into `[0, SPRINT_COL_WIDTH - CARD_WIDTH] = 0..298` whenever a disallowed-fence drag falls back to a Committed move/reposition so preview, save, and reload satisfy pure server geometry checks while preserving existing Stretch placements), pure `classifyBoardGeometryX(boardX, sprintCount, subjectType)` (read-time validity & same-state repositioning, never applying Ended-Sprint rules per `M2`), and `classifyBoardDrop(boardX, sprints, subjectType, sourceSprint)` (enforcing `A5` Ended-Sprint source/destination & PI final-Sprint Stretch rules on drop and returning normalized `xPx` on disallowed-fence Committed fallbacks while rejecting Ended-majority drops).
@@ -44,7 +44,7 @@
   - **Validation/test location**: `tests/unit/pi-board-domain.test.ts` (`T005`).
   - **Out-of-scope files/components**: Persistence/SQL (`Phase 02`).
 
-- [ ] **T003** `[P]` `[US3, US4, US6]` Implement pure live Load Plan Checks and authoritative Feature Status roll-up / derived Sprint spans
+- [x] **T003** `[P]` `[US3, US4, US6]` Implement pure live Load Plan Checks and authoritative Feature Status roll-up / derived Sprint spans
   - **Target files/components**: `src/domain/pi-board/plan-checks.ts`, `src/domain/registry/feature-rollup.ts`
   - **Expected behavior**:
     - `plan-checks.ts`: Implement `evaluateBoardPlanChecks(sprints)` reusing F004's `calculateLoad(plannedSp, forecastSp)` (`src/domain/capacity/load.ts`). Flag `<85%` (`"<Sprint> is underutilized at <X>% of capacity (below 85%)."`) and `>115%` (`"<Sprint> is overloaded at <X>% of capacity (above 115%)."`), formatting load with one decimal place near boundary thresholds (`84.5 ≤ loadPct < 85` or `115 < loadPct < 115.5`) so `84.6%` never rounds to `"85% (below 85%)"`. Handle `forecastSp === null` (`load === null` → zero Load issues per `m5`) and `forecastSp === 0` safely (`0/0` → no issue; `N/0` → overloaded issue without `Infinity%`). Structure the issue union type cleanly so F010 can add `order` and `cross_team` without redesign.
@@ -53,7 +53,7 @@
   - **Validation/test location**: `tests/unit/pi-board-domain.test.ts` & `tests/unit/feature-rollup.test.ts` (`T005`).
   - **Out-of-scope files/components**: F010 Order/Cross-team dependency checks.
 
-- [ ] **T004** `[US1–US6]` Create strict Zod schemas, read-model contracts, and registry schema extensions — *depends on `T002, T003`*
+- [x] **T004** `[US1–US6]` Create strict Zod schemas, read-model contracts, and registry schema extensions — *depends on `T002, T003`*
   - **Target files/components**: `src/domain/pi-board/schemas.ts`, `src/domain/pi-board/read-models.ts`, `src/domain/pi-board/index.ts`, `src/domain/registry/schemas.ts`
   - **Expected behavior**:
     - `src/domain/pi-board/schemas.ts`: Strict Zod schemas matching `contracts/api.md` for `GetPiBoardQuerySchema`, `SaveBoardPlacementSchema` (column-relative `xPx` in `-232..1000`), `SaveLaneHeightSchema`, `DropBoardWorkItemSchema` (`action: 'move' | 'make_stretch' | 'commit'`, `expectedMutationVersion`, column-relative `xPx`), `CreateBufferSchema`, `UpdateBufferSchema` (strictly excluding `iterationId`, requiring `expectedMutationVersion`), `MoveBufferSprintSchema` (requiring `expectedMutationVersion` and column-relative `xPx`), and `DeleteBufferQuerySchema` (requiring `expectedMutationVersion`).
@@ -63,7 +63,7 @@
   - **Validation/test location**: `tests/unit/pi-board-domain.test.ts` & `tests/unit/feature-rollup.test.ts` (`T005`).
   - **Out-of-scope files/components**: API route handlers (`Phase 03`).
 
-- [ ] **T005** `[P]` `[US1–US4, US6]` Add comprehensive pure domain unit tests — *depends on `T002, T003, T004`*
+- [x] **T005** `[P]` `[US1–US4, US6]` Add comprehensive pure domain unit tests — *depends on `T002, T003, T004`*
   - **Target files/components**: `tests/unit/pi-board-domain.test.ts`, `tests/unit/feature-rollup.test.ts`
   - **Expected behavior**:
     - `pi-board-domain.test.ts`: Test pure `classifyBoardGeometryX` vs. `classifyBoardDrop` overlap boundaries (`24.9%` vs. `25.0%` vs. `75.0%`, tie-break, Ended source/left/right exclusions, Ended/current fence majority-on-current-side `normalizeCommittedColumnX` clamping into `0..298` vs. Ended-majority rejection, PI final Sprint exclusion + clamping, Stretch card retaining validity when its Sprint ends, Buffer never-Stretch), column-relative ↔ board-absolute coordinate conversion (`M3`), auto-placement (Committed inside column, Stretch straddling right fence or inside final Sprint, lane-wide collision avoidance with protruding adjacent-column Stretch rectangles), Blocked `+36px` lane min-height clamping, Buffer default titles, Planned SP aggregation (`Committed + Stretch + Buffer`), Load Plan Checks (`<85%`, `84.6%` 1-decimal formatting, `85%`, `115%`, `115.4%`, `>115%`, `forecastSp === null`, `0/0`, `N/0`), and Zod schema validation/rejections (including `UpdateBufferSchema` rejecting `iterationId`, `DeleteBufferQuerySchema` requiring `expectedMutationVersion`, and `UpdateFeatureSchema` rejecting a payload containing only `expectedImpactPreviewRevision`).
@@ -72,13 +72,17 @@
   - **Validation/test location**: `npx vitest run tests/unit/pi-board-domain.test.ts tests/unit/feature-rollup.test.ts`.
   - **Out-of-scope files/components**: PGlite integration tests (`Phases 02–03`).
 
-- [ ] **T006** Phase Verification — Spike, Domain Rules & Unit Tests — *depends on `T001–T005`*
+- [x] **T006** Phase Verification — Spike, Domain Rules & Unit Tests — *depends on `T001–T005`*
   - **Validation/test location**: `npx vitest run tests/unit/pi-board-domain.test.ts tests/unit/feature-rollup.test.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run `npx vitest run tests/unit/pi-board-domain.test.ts tests/unit/feature-rollup.test.ts`, `npm run typecheck`, and `npm run lint`.
+- [x] Run `npx vitest run tests/unit/pi-board-domain.test.ts tests/unit/feature-rollup.test.ts`, `npm run typecheck`, and `npm run lint`.
 - **Expected result**: React Flow spike verdict is recorded in `research.md`, all pure F009 domain & Feature roll-up unit tests pass, and lint/typecheck exit `0`.
 - **Deferred verification**: Full repository regression suite reserved for Phase 06.
+
+**Verified 2026-12-19** — 14 focused tests passed, plus 14 existing registry tests. Typecheck, lint, scoped Prettier checks, production build and the isolated React Flow spike passed. See [research.md](./research.md) for pointer measurements.
+
+**Review follow-up** — All 18 focused tests and 14 registry tests passed after adding coverage for board bounds, fractional pointer coordinates, fallback lane heights and blank Buffer notes.
 
 **Checkpoint**: `@xyflow/react` feasibility is confirmed and all pure PI Board, Buffer, Plan Checks, and Feature roll-up domain rules are verified.
 
@@ -88,7 +92,7 @@
 
 **Purpose**: Add the six F009 tables via additive migration `0012_team_pi_board_allocation.sql`, implement the reusable board-placement invalidation store and shared Planned SP query helper, and verify `0011 → 0012` upgrade and `db:backup`/`db:restore` round-trips on real PGlite (`Constitution Principle IV`).
 
-- [ ] **T007** `[US2, US4, US6, US7]` Define Drizzle schemas for PI Board layouts, Buffers, Feature comments, and Feature history
+- [x] **T007** `[US2, US4, US6, US7]` Define Drizzle schemas for PI Board layouts, Buffers, Feature comments, and Feature history
   - **Target files/components**: `src/persistence/schema/pi-board.ts`, `src/persistence/schema/registry.ts`, `src/persistence/schema/index.ts`
   - **Expected behavior**:
     - `pi-board.ts`: Define `boardInstances` (**`ON DELETE CASCADE`** on `train_id`, `team_id`, `pi_id` per `M4`), `boardPlacements` (column-relative `x_px` with `CHECK (x_px >= -232 AND x_px <= 1000)` per `M3`), `boardLaneLayouts`, and `buffers` (`ON DELETE RESTRICT` on parent FKs; **no `project_id`**, `work_item_key`, `state_id`, `feature_id`, `backlog_rank`, or `commitment_type`) matching `data-model.md §§2.1–2.4`.
@@ -98,14 +102,14 @@
   - **Validation/test location**: `npm run typecheck` and `tests/integration/pi-board-migration-backup.test.ts` (`T010`).
   - **Out-of-scope files/components**: Commitment/PlanVersion tables (`F012`/`F013`).
 
-- [ ] **T008** `[US7]` Author additive migration `0012_team_pi_board_allocation.sql` and update Drizzle journal/snapshot — *depends on `T007`*
+- [x] **T008** `[US7]` Author additive migration `0012_team_pi_board_allocation.sql` and update Drizzle journal/snapshot — *depends on `T007`*
   - **Target files/components**: `src/persistence/migrations/0012_team_pi_board_allocation.sql`, `src/persistence/migrations/meta/_journal.json`, `src/persistence/migrations/meta/0012_snapshot.json`
   - **Expected behavior**: Write clean additive SQL creating the six tables and all CHECK/FK/UNIQUE/index constraints matching `T007`; append entry `12` (`0012_team_pi_board_allocation`) to `meta/_journal.json`; generate `meta/0012_snapshot.json`.
   - **Constraints**: Zero modification to prior migrations `0000–0011`; zero data loss on upgrade from `0011_team_backlog_ranking.sql`.
   - **Validation/test location**: `tests/integration/pi-board-migration-backup.test.ts` (`T010`).
   - **Out-of-scope files/components**: Seed mock data (`T016`).
 
-- [ ] **T009** `[P]` `[US2, US4, US5]` Implement `placement-store.ts` and shared `planned-sp.ts` persistence helpers — *depends on `T007`*
+- [x] **T009** `[P]` `[US2, US4, US5]` Implement `placement-store.ts` and shared `planned-sp.ts` persistence helpers — *depends on `T007`*
   - **Target files/components**: `src/application/pi-board/placement-store.ts`, `src/application/pi-board/planned-sp.ts`
   - **Expected behavior**:
     - `placement-store.ts`: Export transactional helpers `getOrCreateBoardInstance(tx, { viewType, trainId, teamId, piId }, actor)`, `materializeUnplacedBoardSubjectsInTx(tx, boardInstanceId, unplacedPlacements, actor)` (`M1`), `upsertBoardPlacement(tx, { boardInstanceId, subjectType, subjectId, visualLaneKey, xPx, yPx }, actor)`, `upsertLaneLayout(tx, { boardInstanceId, laneKey, heightPx }, actor)`, `invalidateWorkItemBoardPlacementsInTx(tx, workItemIds)`, `invalidateFeatureBoardPlacementsInTx(tx, featureIds)`, `invalidateBufferBoardPlacementsInTx(tx, bufferIds)`, `cleanupProjectBoardLayoutsInTx(tx, projectId)`, and `guardBufferReferences(tx, scope, entity)` (`M4`).
@@ -114,7 +118,7 @@
   - **Validation/test location**: `tests/integration/pi-board-service.test.ts` & `tests/integration/capacity-persistence.test.ts` (`Phase 03`).
   - **Out-of-scope files/components**: HTTP route handlers (`Phase 03`).
 
-- [ ] **T010** `[US7]` Add `0011 → 0012` upgrade migration and `db:backup`/`db:restore` tests + update pinned migration assertions — *depends on `T008`*
+- [x] **T010** `[US7]` Add `0011 → 0012` upgrade migration and `db:backup`/`db:restore` tests + update pinned migration assertions — *depends on `T008`*
   - **Target files/components**: `tests/integration/pi-board-migration-backup.test.ts`, `tests/integration/backlog-migration-backup.test.ts`, `tests/integration/work-item-migration-backup.test.ts`, `tests/integration/registry-migration-backup.test.ts`, `tests/integration/preferences-migration-backup.test.ts`, `tests/integration/settings-persistence.test.ts`
   - **Expected behavior**:
     - `pi-board-migration-backup.test.ts`: Upgrade a genuine pre-`0012` (`0011`) populated PGlite cluster to `0012`; verify 100% prior F001–F008 data preservation; insert records into all 6 new tables (`board_instances`, `board_placements`, `board_lane_layouts`, `buffers`, `feature_comments`, `feature_history_events`); verify SQL CHECK/UNIQUE constraints (e.g., `size_sp > 0`, valid `view_type`, valid `status`); run CLI `db:backup` → `db:restore` and verify full round-trip fidelity.
@@ -123,13 +127,15 @@
   - **Validation/test location**: `npx vitest run tests/integration/pi-board-migration-backup.test.ts tests/integration/backlog-migration-backup.test.ts tests/integration/work-item-migration-backup.test.ts tests/integration/registry-migration-backup.test.ts tests/integration/preferences-migration-backup.test.ts tests/integration/settings-persistence.test.ts`.
   - **Out-of-scope files/components**: UI/E2E tests (`Phase 04`).
 
-- [ ] **T011** Phase Verification — Migration `0012` & Backup/Restore — *depends on `T007–T010`*
+- [x] **T011** Phase Verification — Migration `0012` & Backup/Restore — *depends on `T007–T010`*
   - **Validation/test location**: `npx vitest run tests/integration/pi-board-migration-backup.test.ts tests/integration/backlog-migration-backup.test.ts tests/integration/work-item-migration-backup.test.ts tests/integration/registry-migration-backup.test.ts tests/integration/preferences-migration-backup.test.ts tests/integration/settings-persistence.test.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run `npx vitest run tests/integration/pi-board-migration-backup.test.ts tests/integration/backlog-migration-backup.test.ts tests/integration/work-item-migration-backup.test.ts tests/integration/registry-migration-backup.test.ts tests/integration/preferences-migration-backup.test.ts tests/integration/settings-persistence.test.ts`, `npm run typecheck`, and `npm run lint`.
+- [x] Run `npx vitest run tests/integration/pi-board-migration-backup.test.ts tests/integration/backlog-migration-backup.test.ts tests/integration/work-item-migration-backup.test.ts tests/integration/registry-migration-backup.test.ts tests/integration/preferences-migration-backup.test.ts tests/integration/settings-persistence.test.ts`, `npm run typecheck`, and `npm run lint`.
 - **Expected result**: Additive migration `0011 → 0012`, SQL constraints, backup/restore round-trip, and all pinned migration tests pass with zero regressions.
 - **Deferred verification**: Full repository regression suite reserved for Phase 06.
+
+**Verified 2026-12-19** — All 11 tests across the six Phase 02 suites passed after correcting the location fixture and F007 table inventory. The populated 0011 upgrade preserved every baseline row. CLI backup and restore reproduced all 49 public tables, including the six populated additions. Typecheck, lint and scoped formatting passed.
 
 **Checkpoint**: All six F009 tables, migration `0012`, backup/restore, and placement/Planned-SP stores are verified on real PGlite.
 
@@ -139,7 +145,7 @@
 
 **Purpose**: Implement the transactional PI Board, Buffer, Capacity live-Planned-SP, and Feature page/impact/comment/history application services, wire external-edit placement invalidation across F006/F007/F008, expose all HTTP API contracts (`contracts/api.md`), update mock seed data, and verify with real-PGlite integration and API tests (`Constitution Principles III, IV & V`).
 
-- [ ] **T012** `[US2, US4]` Extend shared `applySprintChangeInTx`, wire external placement invalidation into F007/F008, and add Buffer deletion guards (`M4`)
+- [x] **T012** `[US2, US4]` Extend shared `applySprintChangeInTx`, wire external placement invalidation into F007/F008, and add Buffer deletion guards (`M4`)
   - **Target files/components**: `src/application/backlog/sprint-change.ts`, `src/application/backlog/backlog-service.ts`, `src/application/work-items/work-item-service.ts`, `src/application/work-items/work-item-lifecycle-service.ts`, `src/application/organization/organization-service.ts`, `src/application/organization/cadence-service.ts`, `src/application/categories/category-service.ts`
   - **Expected behavior**:
     - `sprint-change.ts`: Extend `applySprintChangeInTx` with optional `boardStretchAction?: 'make_stretch' | 'commit'` (default `undefined` so all non-board callers retain F008's automatic Stretch reset unchanged). For `'make_stretch'`: validate **source Sprint** (if assigned) is NOT Ended (`A5`, Codex Major #3), destination Sprint is active, non-Ended, non-started, NOT the PI's final active Sprint, and the immediately following active Sprint in the PI is also non-Ended (`A5`); clear any prior `stretch_reason`, set `commitment_type = 'stretch'`, derive `pi_id` if Sprint changed, and write **one** coherent History event. For `'commit'`: validate same Sprint, non-started, clear Stretch + `stretch_reason`, and write one History event.
@@ -152,7 +158,7 @@
   - **Validation/test location**: `tests/integration/pi-board-service.test.ts` (`T017`), `tests/integration/backlog-service.test.ts`, `tests/integration/work-item-service.test.ts`.
   - **Out-of-scope files/components**: PI Board UI (`Phase 04`).
 
-- [ ] **T013** `[P]` `[US1, US2, US3, US4]` Implement `buffer-service.ts` and `pi-board-service.ts` — *depends on `T009, T012`*
+- [x] **T013** `[P]` `[US1, US2, US3, US4]` Implement `buffer-service.ts` and `pi-board-service.ts` — *depends on `T009, T012`*
   - **Target files/components**: `src/application/pi-board/buffer-service.ts`, `src/application/pi-board/pi-board-service.ts`
   - **Expected behavior**:
     - `buffer-service.ts`: Implement `createBuffer`, `updateBuffer` (non-Sprint fields only; rejects `iterationId`, requires `expectedMutationVersion`, increments `mutation_version` on every edit per Codex Major #2), `moveBufferSprint` (requires `expectedMutationVersion`, validates column-relative `xPx` lands in `targetIterationId` as non-Stretch, validates `visualLaneKey` against the Team's active participating Project swimlanes — or `'__team_buffers__'` when 0 Project lanes exist — rejecting foreign-Team Project IDs with `409`, enforces Team-scoped started-Sprint & Ended-Sprint destination guards, increments `mutation_version`, materializes unplaced board cards per `M1`, and upserts `board_placements`), and `deleteBuffer` (requires `expectedMutationVersion`, removes `board_placements` atomically). On `createBuffer`, validate optional `visualLaneKey` against the Team's active participating Project swimlanes (or `'__team_buffers__'` when 0 Project lanes exist, rejecting foreign-Team Project IDs with `409`).
@@ -165,7 +171,7 @@
   - **Validation/test location**: `tests/integration/pi-board-service.test.ts` (`T017`).
   - **Out-of-scope files/components**: HTTP route handlers (`T016`).
 
-- [ ] **T014** `[P]` `[US5]` Wire live Planned SP and viewer-timezone `today` into Capacity Planner service and route — *depends on `T009`*
+- [x] **T014** `[P]` `[US5]` Wire live Planned SP and viewer-timezone `today` into Capacity Planner service and route — *depends on `T009`*
   - **Target files/components**: `src/application/capacity/capacity-service.ts`, `src/app/api/capacity/route.ts`
   - **Expected behavior**:
     - Update `readTeamPiCapacityInput` to call `readTeamPiPlannedSp(tx, teamId, activeSprintIds, activeDevCategoryIds)` and pass `plannedSpByIteration` and `plannedSpByCategoryAndIteration` into `calculateTeamPiCapacity`, and expose `archivedPlannedCategories` on `TeamPiCapacityView.allocation` (`m6`) when any archived development category holds Planned SP in the selected PI.
@@ -175,7 +181,7 @@
   - **Validation/test location**: `tests/integration/capacity-persistence.test.ts`, `tests/integration/capacity-routes.test.ts` (`T017`).
   - **Out-of-scope files/components**: `/capacity` UI (`T024`).
 
-- [ ] **T015** `[P]` `[US6]` Extend `registry-service.ts` for Feature Page, Impact Preview, Discussion, History & Placement Invalidation — *depends on `T009`*
+- [x] **T015** `[P]` `[US6]` Extend `registry-service.ts` for Feature Page, Impact Preview, Discussion, History & Placement Invalidation — *depends on `T009`*
   - **Target files/components**: `src/application/registry/registry-service.ts`
   - **Expected behavior**:
     - Add `getFeaturePage(db, featureId, options)`: Returns Board `5w-f` read model with `A3` derived Feature status roll-up, Progress bar & per-Sprint tiles (`resolveOperatorToday` for `NOW`), Stories table (with `hasPiMismatch` indicator), `feature_comments`, newest-first History (merging synthetic/stored creation, `feature_history_events`, `feature_estimate_revisions` add/edit events, and child `work_item_state_changes`), and picker options.
@@ -187,7 +193,7 @@
   - **Validation/test location**: `tests/integration/feature-page-service.test.ts` (`T017`), `tests/integration/registry-service.test.ts`.
   - **Out-of-scope files/components**: Feature page UI (`T025`).
 
-- [ ] **T016** `[US1–US6]` Add F009 HTTP API route handlers and seed sample PI-planned Buffers & Feature comments — *depends on `T013, T014, T015`*
+- [x] **T016** `[US1–US6]` Add F009 HTTP API route handlers and seed sample PI-planned Buffers & Feature comments — *depends on `T013, T014, T015`*
   - **Target files/components**: `src/app/api/pi-board/route.ts`, `src/app/api/pi-board/drop/route.ts`, `src/app/api/pi-board/placement/route.ts`, `src/app/api/pi-board/lanes/route.ts`, `src/app/api/pi-board/buffers/route.ts`, `src/app/api/pi-board/buffers/[id]/route.ts`, `src/app/api/pi-board/buffers/[id]/move/route.ts`, `src/app/api/registry/features/[id]/route.ts`, `src/app/api/registry/features/[id]/page/route.ts`, `src/app/api/registry/features/[id]/impact/route.ts`, `src/app/api/registry/features/[id]/comments/route.ts`, `scripts/db/mock-data.ts`, `tests/integration/seed-mock-data.test.ts`
   - **Expected behavior**:
     - Create all ten thin Next.js route handlers matching `contracts/api.md` (`Cache-Control: no-store`, Zod validation, `tz` / `X-Azusa-Time-Zone` forwarding, structured `400`/`404`/`409`/`503` responses) AND update `src/app/api/registry/features/[id]/route.ts` `PATCH` to call `updateFeatureWithImpact(...)` and return `{ feature, impactSummary }` as top-level sibling properties (`Codex Minor #5`).
@@ -196,7 +202,7 @@
   - **Validation/test location**: `tests/integration/pi-board-api.test.ts` (`T018`), `tests/integration/seed-mock-data.test.ts`.
   - **Out-of-scope files/components**: UI components (`Phase 04`).
 
-- [ ] **T017** `[P]` `[US1–US6]` Add real-PGlite integration tests for PI Board, Buffers, Capacity live Planned SP, and Feature Page — *depends on `T012, T013, T014, T015`*
+- [x] **T017** `[P]` `[US1–US6]` Add real-PGlite integration tests for PI Board, Buffers, Capacity live Planned SP, and Feature Page — *depends on `T012, T013, T014, T015`*
   - **Target files/components**: `tests/integration/pi-board-service.test.ts`, `tests/integration/feature-page-service.test.ts`, `tests/integration/capacity-persistence.test.ts`, `tests/integration/capacity-routes.test.ts`
   - **Expected behavior**:
     - `pi-board-service.test.ts`: Test `readTeamPiBoard` (`stories` & `features` views, nullable `forecastSp`/`load` per `m5`, Stretch auto-placement straddling right fence vs. final Sprint, lane-wide collision avoidance with protruding Stretch cards, `unscheduledFeatureCount`, live Load Plan Checks), first-write materialization (`M1`: drag one card on an unplaced board, reload, verify no other card shifted — in both `Stories` and `Features` views), Sprint insert/archive immunity (`M3`: insert earlier Sprint and archive a Sprint with placed Work Items & Buffers, verify relative `x_px` keeps every card under its true Sprint), `saveBoardPlacement` (layout-only, disallowed-fence Committed fallback normalized `0..298` reposition, Buffer presentation-only lane change strictly within Team's active board swimlanes rejecting foreign-Team Project IDs with `409`, `409` on cross-Sprint/cross-Project bypass, Feature `xPx=0`), `dropBoardWorkItem` (server-side geometry validation `400` on mismatched `xPx`/`action` per `m1`, disallowed-fence Ended/current Committed fallback normalized `0..298` move vs. Ended-majority `409` rejection, atomic Move, Make Stretch same-Sprint & cross-Sprint with single History event, Commit, untouched `backlog_rank`, `409` stale version, `409` Ended **source** Sprint on `make_stretch` without writes while ordinary `move` out of Ended Sprint succeeds per Codex Major #3, `409` Ended destination / Team-scoped started Sprint / Closed item / final-Sprint Stretch), F008 Stretch auto-reset regression outside explicit board Stretch, external placement invalidation (Backlog, PATCH Sprint/Project/**Commitment** per `M2` — modal Stretch, modal Commit, Sprint ending over time retaining Stretch position — Team transfer, Remove, Delete, Feature Change Project & `deleteFeature`), Buffer CRUD (`PATCH` rejects `iterationId`, `POST` & `/move` reject foreign-Team `visualLaneKey` with `409`, version increments on every edit, `DELETE` requires version, stale edit/delete `409`) + cross-Sprint `/move` + Ended-Sprint `409` + overhead-category rejection + last-Project-lane loss & fallback `Team buffers` (`'__team_buffers__'`) edit/delete/recovery when a new Project lane is added without a Project FK, `board_instances` CASCADE allowing empty ART/Team/PI deletion + `guardBufferReferences` clear `409` messages on ART/Team/Member/Sprint/Category deletion (`M4`) AND on `updateCategory` flipping a development category referenced solely by a Buffer to `overhead` (while preserving allowed category archival), and viewer-timezone midnight parity.
@@ -206,20 +212,22 @@
   - **Validation/test location**: `npx vitest run tests/integration/pi-board-service.test.ts tests/integration/feature-page-service.test.ts tests/integration/capacity-persistence.test.ts tests/integration/capacity-routes.test.ts`.
   - **Out-of-scope files/components**: Browser E2E (`Phase 04`).
 
-- [ ] **T018** `[P]` `[US1–US6]` Add F009 HTTP API contract test suite — *depends on `T016`*
+- [x] **T018** `[P]` `[US1–US6]` Add F009 HTTP API contract test suite — *depends on `T016`*
   - **Target files/components**: `tests/integration/pi-board-api.test.ts`
   - **Expected behavior**: Exercise all new/extended routes (`/api/pi-board`, `/drop`, `/placement`, `/lanes`, `/buffers*`, `/api/capacity`, `/api/registry/features/[id]/{page,impact,comments}` and `PATCH /api/registry/features/[id]`) verifying `200`/`201` (explicitly asserting top-level `{ feature, impactSummary }` on Feature `PATCH` and `{ workItem, placement, advisoryWarnings }` on `/drop`), `400 VALIDATION_ERROR` (including `PATCH /buffers/[id]` rejecting `iterationId`, `DELETE /buffers/[id]` missing `expectedMutationVersion`, `/drop` coordinate/action mismatch, and revision-only Feature `PATCH` with no field changes), `404 NOT_FOUND`, `409 CONFLICT` (including stale `expectedImpactPreviewRevision`, foreign-Team `visualLaneKey` on `POST /buffers` & `/move`, and Ended-source `make_stretch`), `503 DB_UNAVAILABLE`, `Cache-Control: no-store`, and viewer-timezone midnight boundary parity.
   - **Constraints**: Direct Next.js route handler invocation against real PGlite.
   - **Validation/test location**: `npx vitest run tests/integration/pi-board-api.test.ts`.
   - **Out-of-scope files/components**: Browser E2E (`Phase 04`).
 
-- [ ] **T019** Phase Verification — Services, APIs, Seed & Cross-Feature Regressions — *depends on `T016, T017, T018`*
+- [x] **T019** Phase Verification — Services, APIs, Seed & Cross-Feature Regressions — *depends on `T016, T017, T018`*
   - **Validation/test location**: `npx vitest run tests/integration/pi-board-service.test.ts tests/integration/pi-board-api.test.ts tests/integration/feature-page-service.test.ts tests/integration/capacity-persistence.test.ts tests/integration/capacity-routes.test.ts tests/integration/registry-service.test.ts tests/integration/backlog-service.test.ts tests/integration/work-item-service.test.ts tests/integration/seed-mock-data.test.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run `npx vitest run tests/integration/pi-board-service.test.ts tests/integration/pi-board-api.test.ts tests/integration/feature-page-service.test.ts tests/integration/capacity-persistence.test.ts tests/integration/capacity-routes.test.ts tests/integration/registry-service.test.ts tests/integration/backlog-service.test.ts tests/integration/work-item-service.test.ts tests/integration/seed-mock-data.test.ts`, `npm run typecheck`, and `npm run lint`.
+- [x] Run `npx vitest run tests/integration/pi-board-service.test.ts tests/integration/pi-board-api.test.ts tests/integration/feature-page-service.test.ts tests/integration/capacity-persistence.test.ts tests/integration/capacity-routes.test.ts tests/integration/registry-service.test.ts tests/integration/backlog-service.test.ts tests/integration/work-item-service.test.ts tests/integration/seed-mock-data.test.ts`, `npm run typecheck`, and `npm run lint`.
 - **Expected result**: All F009 backend services, HTTP APIs, seed alignment, and F004/F006/F007/F008 regression suites pass with zero errors.
 - **Deferred verification**: Full repository regression suite reserved for Phase 06.
+
+**Verified 2026-12-20** — All 54 tests across the nine Phase 03 suites passed against PGlite, including board reloads, stale writes, Sprint changes, live Planned SP, and timezone boundaries. Typecheck and lint passed.
 
 **Checkpoint**: All F009 backend domain, persistence, invalidation, capacity Planned SP, Buffer, Feature page, and HTTP API contracts are verified.
 
@@ -229,7 +237,7 @@
 
 **Purpose**: Deliver all three user-facing F009 workspaces at v5.0 visual fidelity (`1440px` baseline; collision-free responsive adaptation at `1024px` and `768px`), sync v5.0 Kumiko icons, promote `team-pi-board` in F022 Glossary, and verify with Playwright visual, E2E, and `@axe-core/playwright` suites (`Constitution Principles II, V & VII`).
 
-- [ ] **T020** `[P]` `[US1, US6, US7]` Sync v5.0 Kumiko status/seal icons, update pinned icon unit tests, extend `NewWorkItemModal` prefill props, and verify F022 Glossary terms
+- [x] **T020** `[P]` `[US1, US6, US7]` Sync v5.0 Kumiko status/seal icons, update pinned icon unit tests, extend `NewWorkItemModal` prefill props, and verify F022 Glossary terms
   - **Target files/components**: `src/ui/icons/kumiko-icons.ts`, `tests/unit/icons.test.ts`, `tests/unit/kumiko-icons.test.ts`, `src/ui/work-items/NewWorkItemModal.tsx`, `src/domain/glossary/data/glossary-data.json` (only if any v5.0 term referenced by F009 is missing)
   - **Expected behavior**:
     - `kumiko-icons.ts`: Add `status-not-started`, `status-in-progress`, and `status-done` matching `docs/handoffs/azusa-handoff-v5.0.zip → AZUSA_HANDOFF_v5.0.md §15.1` and `prototype/WorkItemFeature.dc.html`; update `commit-committed` to the v5.0 green seal (`#3E9A5B` hexagon with white inner hexagon outline). Update the pinned 48 → 51 icon key lists and semantic fill/stroke assertions in `tests/unit/icons.test.ts` and `tests/unit/kumiko-icons.test.ts`.
@@ -239,7 +247,7 @@
   - **Validation/test location**: `npx vitest run tests/unit/glossary-integrity.test.ts tests/unit/icons.test.ts tests/unit/kumiko-icons.test.ts` and `npm run typecheck`.
   - **Out-of-scope files/components**: Glossary destination promotion (`T026`, done once `/` is live).
 
-- [ ] **T021** `[US1, US3, US4]` Build Team PI Board page shell, title row, Filters bar, Legend popover, Zoom bar, and frozen Sprint/Project frame
+- [x] **T021** `[US1, US3, US4]` Build Team PI Board page shell, title row, Filters bar, Legend popover, Zoom bar, and frozen Sprint/Project frame
   - **Target files/components**: `src/app/page.tsx`, `src/ui/shell/shell.module.css`, `src/ui/pi-board/TeamPiBoardWorkspace.tsx`, `src/ui/pi-board/SprintHeaderRow.tsx`, `src/ui/pi-board/ProjectLaneColumn.tsx`, `src/ui/pi-board/BoardFiltersBar.tsx`, `src/ui/pi-board/BoardLegendPopover.tsx`, `src/ui/pi-board/BoardZoomBar.tsx`, `src/ui/pi-board/pi-board.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v5.0.zip → prototype/Main.dc.html#L25-L120`, `screenshots/01-team-pi-board.png`, `01d-team-pi-board-legend.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -255,7 +263,7 @@
     - `BoardZoomBar`: Floating dark bottom-right `− / % / + / Fit` control scaling only the board canvas (supporting `Fit < 50%` via `minZoom={0.2}`, switching compact `<70%` vs. full `≥70%`).
   - **Done when**: Tier 1 geometry checks (`T027`) pass at `1440`, `1024`, `768` and Tier 2 screenshots are reviewed against `01-team-pi-board.png` & `01d-team-pi-board-legend.png`.
 
-- [ ] **T022** `[US1, US2, US3, US4]` Build shared Work Item Board Card, Buffer Board Card, Derived-Span Feature Bar, and bounded React Flow canvas — *depends on `T001, T020, T021`*
+- [x] **T022** `[US1, US2, US3, US4]` Build shared Work Item Board Card, Buffer Board Card, Derived-Span Feature Bar, and bounded React Flow canvas — *depends on `T001, T020, T021`*
   - **Target files/components**: `src/ui/pi-board/WorkItemBoardCard.tsx`, `src/ui/pi-board/BufferBoardCard.tsx`, `src/ui/pi-board/FeatureSpanBar.tsx`, `src/ui/pi-board/PiBoardCanvas.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v5.0.zip → prototype/Main.dc.html#L121-L260, L640-L820`, `prototype/ProgramBoard.dc.html` (Feature bar adaptation `D5`), `screenshots/01-team-pi-board.png`, `01a-team-pi-board-100.png`, `01.3-team-pi-board-blocked.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -268,7 +276,7 @@
     - `PiBoardCanvas`: Bounded `@xyflow/react` canvas (`minZoom={0.2}`, or spike fallback if decided in `T001`) with full-height Sprint fences, Current Sprint warm `#FFFBF6` tint, resizable horizontal lane-boundary grips (`PUT /api/pi-board/lanes`, clamped to `minHeightPx`) supporting **both pointer dragging AND keyboard resizing** (`role="separator"`, `tabIndex={0}`, `aria-valuenow`/`aria-valuemin`, `ArrowUp`/`ArrowDown` 16px, `Shift+Arrow` 64px, `Home` reset to min height per `m7`), `<4px` pointer threshold, Project-lane hatching + floating dark note for Story/Bug cross-lane drags, live Stretch hexagon preview while dragging across eligible fences, consistent `normalizeCommittedColumnX` (`0..298`) clamping on disallowed-fence Committed fallbacks across preview/confirm/save (while preserving existing Stretch cards), fallback `Team buffers` lane rendering when 0 Project lanes + ≥1 Buffer exist, immediate `GET /api/pi-board` refresh after confirmed drops, and `409`/`404` authoritative board refetch on rejected drops.
   - **Done when**: Tier 1 geometry checks (`T027`) pass and Tier 2 screenshots are reviewed against `01-team-pi-board.png`, `01a-team-pi-board-100.png`, and `01.3-team-pi-board-blocked.png`.
 
-- [ ] **T023** `[US2, US4]` Build PI Board drop confirmation dialogs, compact Buffer dialog, and live Plan Checks modal — *depends on `T021, T022`*
+- [x] **T023** `[US2, US4]` Build PI Board drop confirmation dialogs, compact Buffer dialog, and live Plan Checks modal — *depends on `T021, T022`*
   - **Target files/components**: `src/ui/pi-board/BoardDropConfirmDialog.tsx`, `src/ui/pi-board/BufferDialog.tsx`, `src/ui/pi-board/PlanChecksModal.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v5.0.zip → prototype/PIBoardMove.dc.html`, `PIBoardStretch.dc.html`, `Main.dc.html` (Plan Checks modal), `screenshots/01.1-team-pi-board-move.png`, `01.2-team-pi-board-stretch.png`, `01c-team-pi-board-plan-checks.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -280,7 +288,7 @@
     - `PlanChecksModal`: Displays live `Load` rows (amber warning triangle, dark `"Load"` pill, explanatory sentence, crosshair button that closes modal, zooms to `100%`, and centers that Sprint) + `#F4F1EC` footer key explaining `Load` (and clean all-clear state with no passing list when 0 issues).
   - **Done when**: Tier 1 geometry checks (`T027`) pass and Tier 2 screenshots are reviewed against `01.1`, `01.2`, and `01c`.
 
-- [ ] **T024** `[P]` `[US5]` Align Capacity Planner (`/capacity`) with v5.0 Board 3 (compact summary, Deduction mode switch, live Team Allocation)
+- [x] **T024** `[P]` `[US5]` Align Capacity Planner (`/capacity`) with v5.0 Board 3 (compact summary, Deduction mode switch, live Team Allocation)
   - **Target files/components**: `src/ui/capacity/CapacityPlannerWorkspace.tsx`, `src/ui/capacity/CapacitySummaryHeader.tsx`, `src/ui/capacity/TeamAllocationMatrix.tsx`, `src/ui/capacity/capacity.module.css` (remove unused `CapacityKpiStrip.tsx` reference)
   - **Match**: `docs/handoffs/azusa-handoff-v5.0.zip → prototype/Capacity.dc.html`, `screenshots/03-capacity-planner.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -292,7 +300,7 @@
     - Update `TeamAllocationMatrix` to render live `Planned SP / Budget SP` per active development category across PI total and every Sprint, plus read-only historical rows for any archived development category carrying Planned SP in `allocation.archivedPlannedCategories` (outside the editable 100% total per `m6`), plus live `Planned SP / Forecast SP` and band-coloured Sprint load `%` pills in the `Planned SP` footer row, while preserving all existing inline 100% editing, drift warnings, and `Reset to Team defaults` behavior. Forward `OrganizationContext.timeZone` on `GET /api/capacity`.
   - **Done when**: Tier 1 geometry checks (`T027`) pass and Tier 2 screenshots are reviewed against `03-capacity-planner.png`.
 
-- [ ] **T025** `[P]` `[US6]` Implement Full Feature Page (`/features/[id]`, Board `5w-f`) and add `"Open as page"` + impact-preview dialogs to `FeatureDetailModal` — *depends on `T020`*
+- [x] **T025** `[P]` `[US6]` Implement Full Feature Page (`/features/[id]`, Board `5w-f`) and add `"Open as page"` + impact-preview dialogs to `FeatureDetailModal` — *depends on `T020`*
   - **Target files/components**: `src/app/features/[id]/page.tsx`, `src/ui/features/FeaturePageWorkspace.tsx`, `src/ui/features/FeatureProgressSection.tsx`, `src/ui/features/FeatureStoriesTable.tsx`, `src/ui/features/FeatureDiscussionSection.tsx`, `src/ui/features/FeatureHistoryTab.tsx`, `src/ui/features/FeatureImpactConfirmModal.tsx`, `src/ui/features/feature-page.module.css`, `src/ui/registry/FeatureDetailModal.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v5.0.zip → prototype/WorkItemFeature.dc.html`, `screenshots/05w-f-work-item-feature.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -304,14 +312,14 @@
     - `FeatureDetailModal.tsx`: Add `"Open as page"` action navigating to `/features/[id]` and reuse `FeatureImpactConfirmModal` for Project/PI changes when child Stories are impacted.
   - **Done when**: Tier 1 geometry checks (`T027`) pass and Tier 2 screenshots are reviewed against `05w-f-work-item-feature.png`.
 
-- [ ] **T026** `[US7]` Promote `team-pi-board` in F022 Glossary destinations now that `/` is live — *depends on `T021`*
+- [x] **T026** `[US7]` Promote `team-pi-board` in F022 Glossary destinations now that `/` is live — *depends on `T021`*
   - **Target files/components**: `src/domain/glossary/destinations.ts`, `tests/unit/glossary-integrity.test.ts`
   - **Expected behavior**: Add `'team-pi-board': '/'` to `IMPLEMENTED_DESTINATION_ROUTES`, promote `'team-pi-board'` in `GLOSSARY_DESTINATIONS` from `future(...)` to `implemented('team-pi-board', 'Team PI board')`, and update `tests/unit/glossary-integrity.test.ts`.
   - **Constraints**: Keep all unshipped destinations (`art-program-board`, `team-pi-brief`, `sprint-planning`, `sprint-board`, etc.) marked `future`.
   - **Validation/test location**: `npx vitest run tests/unit/glossary-integrity.test.ts`.
   - **Out-of-scope files/components**: Glossary UI layout.
 
-- [ ] **T027** `[P]` `[US1–US6]` Add/update Playwright visual geometry & screenshot suites (`1440px`, `1024px`, `768px`) — *depends on `T021–T025`*
+- [x] **T027** `[P]` `[US1–US6]` Add/update Playwright visual geometry & screenshot suites (`1440px`, `1024px`, `768px`) — *depends on `T021–T025`*
   - **Target files/components**: `tests/visual/pi-board.spec.ts`, `tests/visual/feature-page.spec.ts`, `tests/visual/capacity-planner.spec.ts`, `tests/visual/shell-fidelity.spec.ts`
   - **Expected behavior**:
     - `pi-board.spec.ts`: Verify `/` non-scrolling outer viewport at `1440 × 900`, frozen Sprint headers (`58px`) & Project lane column (`44px`), compact (`Fit`) vs. full (`100%`) cards, Move/Stretch/Blocked drag states, Plan Checks modal, Legend popover, Buffer card, `Features` view derived bars, and collision-free responsive adaptation at `1024px` and `768px`, capturing Tier 2 screenshots for review against Boards `1`, `1.1–1.3`, `1c`, `1d`.
@@ -322,7 +330,7 @@
   - **Validation/test location**: `npx playwright test tests/visual/pi-board.spec.ts tests/visual/feature-page.spec.ts tests/visual/capacity-planner.spec.ts tests/visual/shell-fidelity.spec.ts`.
   - **Out-of-scope files/components**: Unrelated visual specs.
 
-- [ ] **T028** `[P]` `[US1–US7]` Add/update Playwright E2E & `@axe-core/playwright` suites covering all 21 Brief §15.3 journeys — *depends on `T021–T026`*
+- [x] **T028** `[P]` `[US1–US7]` Add/update Playwright E2E & `@axe-core/playwright` suites covering all 21 Brief §15.3 journeys — *depends on `T021–T026`*
   - **Target files/components**: `tests/e2e/pi-board.spec.ts`, `tests/e2e/feature-page.spec.ts`, `tests/e2e/capacity-planner.spec.ts`, `tests/e2e/glossary.spec.ts`, `tests/e2e/foundation-smoke.spec.ts`
   - **Expected behavior**:
     - `pi-board.spec.ts`: Exercise Brief §15.3 journeys 1–14 & 21 (open `/`, switch `Stories`/`Features` views, first-drag stability verifying dragging one card on a fresh board does not reshuffle other cards on reload per `M1`, within-Sprint freehand drag persisting across reload with unchanged `backlog_rank`, Sprint move confirm & cancel, Stretch create across fence & re-commit, disallowed-fence Committed fallback normalization vs. Ended-majority rejection, Project-lane block, Ended-Sprint & Closed-item rejection vs. within-Sprint layout drag, shared Work Item modal edit including same-Sprint Committed ⇄ Stretch invalidating placement & external Sprint edit invalidating placement, pointer AND keyboard lane resize (`ArrowUp`/`ArrowDown` on separator per `m7`) + reload, zoom + Zoom-to-Sprint, Buffer create/edit/presentation-lane-drag/cross-Sprint move confirm/delete, fallback `Team buffers` lane accessibility when 0 Project lanes exist & load update, Plan Checks live update + crosshair locate, Filters dropdown Escape/outside-click dismissal while Filters button toggles bar (`m9`) + Highlight + Legend, Glossary `/glossary` `team-pi-board` link, zero commitment records created, and `@axe-core/playwright` zero-violation checks at `1440px`, `1024px`, `768px`).
@@ -334,13 +342,15 @@
   - **Validation/test location**: `npx playwright test tests/e2e/pi-board.spec.ts tests/e2e/feature-page.spec.ts tests/e2e/capacity-planner.spec.ts tests/e2e/glossary.spec.ts tests/e2e/foundation-smoke.spec.ts`.
   - **Out-of-scope files/components**: Unrelated E2E specs.
 
-- [ ] **T029** Phase Verification — UI, Visual Fidelity, Glossary & E2E checks — *depends on `T026, T027, T028`*
+- [x] **T029** Phase Verification — UI, Visual Fidelity, Glossary & E2E checks — *depends on `T026, T027, T028`*
   - **Validation/test location**: `npx vitest run tests/unit/glossary-integrity.test.ts tests/unit/icons.test.ts tests/unit/kumiko-icons.test.ts`, `npx playwright test tests/visual/pi-board.spec.ts tests/visual/feature-page.spec.ts tests/visual/capacity-planner.spec.ts tests/visual/shell-fidelity.spec.ts tests/e2e/pi-board.spec.ts tests/e2e/feature-page.spec.ts tests/e2e/capacity-planner.spec.ts tests/e2e/glossary.spec.ts tests/e2e/foundation-smoke.spec.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run `npx vitest run tests/unit/glossary-integrity.test.ts tests/unit/icons.test.ts tests/unit/kumiko-icons.test.ts`, `npx playwright test tests/visual/pi-board.spec.ts tests/visual/feature-page.spec.ts tests/visual/capacity-planner.spec.ts tests/visual/shell-fidelity.spec.ts tests/e2e/pi-board.spec.ts tests/e2e/feature-page.spec.ts tests/e2e/capacity-planner.spec.ts tests/e2e/glossary.spec.ts tests/e2e/foundation-smoke.spec.ts`, `npm run typecheck`, and `npm run lint`.
+- [x] Run `npx vitest run tests/unit/glossary-integrity.test.ts tests/unit/icons.test.ts tests/unit/kumiko-icons.test.ts`, `npx playwright test tests/visual/pi-board.spec.ts tests/visual/feature-page.spec.ts tests/visual/capacity-planner.spec.ts tests/visual/shell-fidelity.spec.ts tests/e2e/pi-board.spec.ts tests/e2e/feature-page.spec.ts tests/e2e/capacity-planner.spec.ts tests/e2e/glossary.spec.ts tests/e2e/foundation-smoke.spec.ts`, `npm run typecheck`, and `npm run lint`.
 - **Expected result**: All F009 visual geometry checks, Tier 2 screenshots, `@axe-core/playwright` zero-violation checks (`1440px`/`1024px`/`768px`), Glossary promotion, and all 21 Brief §15.3 E2E journeys pass.
 - **Deferred verification**: Full repository regression suite reserved for Phase 06.
+
+**Verified 2026-12-20** — All 12 focused unit tests and 37 Playwright tests across the nine Phase 04 suites passed across the initial run and targeted reruns. Both board journeys passed twice consecutively after the drag and Buffer refresh fixes. Reviewed v5.0 screenshots and checked accessibility at 1440, 1024 and 768 px. Typecheck, lint and scoped formatting passed.
 
 **Checkpoint**: `/`, `/capacity` (Board 3), `/features/[id]` (Board 5w-f), v5.0 icons, F022 Glossary promotion, and all focused Playwright visual/E2E/a11y suites are verified.
 
@@ -350,34 +360,36 @@
 
 **Purpose**: Synchronize release version (`0.12.0`) and update all affected living documentation per Constitution Principle VI and the Definition of Done.
 
-- [ ] **T030** `[US7]` Synchronize application version to `0.12.0`
+- [x] **T030** `[US7]` Synchronize application version to `0.12.0`
   - **Target files/components**: `package.json`, `package-lock.json` (root `version`), `src/persistence/version.ts` (and any version-pinning integration tests asserting `0.11.0`)
   - **Expected behavior**: Bump `APP_VERSION`, `package.json` `version`, and root `package-lock.json` `version` from `0.11.0` to `0.12.0`.
   - **Constraints**: Keep `/api/about` metadata consistent via `APP_VERSION`.
 
-- [ ] **T031** `[US7]` Add `CHANGELOG.md` entry for `0.12.0` (F009 Team PI Board & Allocation)
+- [x] **T031** `[US7]` Add `CHANGELOG.md` entry for `0.12.0` (F009 Team PI Board & Allocation)
   - **Target files/components**: `CHANGELOG.md`
   - **Expected behavior**: Document F009 additions and changes (freehand Team PI Board at `/` with `@xyflow/react`, Stories & derived-span Features views, resizable Project lanes, persistent `BoardPlacement`/`LaneLayout`, atomic Sprint/Stretch drops extending F008 `applySprintChangeInTx`, PI-planned Buffers, live Load Plan Checks, Capacity Planner `/capacity` v5.0 Board 3 alignment with live Planned SP & Team Deduction mode switch, full Feature Page `/features/[id]` with roll-up/Discussion/History/impact-preview moves, v5.0 Kumiko status & seal icons, F022 `team-pi-board` promotion, migration `0012`).
 
-- [ ] **T032** `[P]` `[US7]` Update architecture documentation, add ADR `0011-team-pi-board-allocation.md`, and register it in `docs-completeness.test.ts`
+- [x] **T032** `[P]` `[US7]` Update architecture documentation, add ADR `0011-team-pi-board-allocation.md`, and register it in `docs-completeness.test.ts`
   - **Target files/components**: `docs/architecture/domain-model.md`, `docs/architecture/data-dictionary.md`, `docs/architecture/overview.md`, `docs/architecture/decisions/0011-team-pi-board-allocation.md`, `tests/unit/docs-completeness.test.ts`
   - **Expected behavior**: Document `board_instances`, `board_placements`, `board_lane_layouts`, `buffers` (keyless, no `project_id`, presentation-only lane + `'__team_buffers__'` fallback), `feature_comments`, `feature_history_events`, migration `0012`, `APP_VERSION = 0.12.0`, `@xyflow/react` bounded-canvas spike outcome, atomic board Sprint+Stretch rules, `A3` Feature roll-up, `A4` derived Feature spans, and `A2` Capacity Planner live Planned SP & Deduction mode invariance; register `docs/architecture/decisions/0011-team-pi-board-allocation.md` in `tests/unit/docs-completeness.test.ts` alongside ADRs `0008–0010`.
 
-- [ ] **T033** `[P]` `[US7]` Update `docs/REPO_MAP.md`, `README.md`, and `docs/operations/database-and-recovery.md`
+- [x] **T033** `[P]` `[US7]` Update `docs/REPO_MAP.md`, `README.md`, and `docs/operations/database-and-recovery.md`
   - **Target files/components**: `docs/REPO_MAP.md`, `README.md`, `docs/operations/database-and-recovery.md`
   - **Expected behavior**: Add F009 module entries (`src/domain/pi-board/`, `src/domain/registry/feature-rollup.ts`, `src/application/pi-board/`, `src/app/api/pi-board/`, `src/ui/pi-board/`, `src/app/features/[id]/`, `src/ui/features/`, migration `0012`), update implemented feature summary in `README.md`, and note migration `0012` in `database-and-recovery.md` if tracked there.
 
-- [ ] **T034** `[US7]` Synchronize `docs/feature-roadmap.md` for F009
+- [x] **T034** `[US7]` Synchronize `docs/feature-roadmap.md` for F009
   - **Target files/components**: `docs/feature-roadmap.md`
   - **Expected behavior**: Update F009's dependency list and dependency summary table to include `F008` (per Brief §18.4, since F009 consumes F008's shared Sprint-change operation) and update F009 status text to reflect implemented / pending operator UAT.
   - **Constraints**: **Do NOT check the F009 completion checkbox before explicit operator UAT acceptance.**
 
-- [ ] **T035** `[US7]` Run Release Prep sanity checks — *depends on `T030–T034`*
+- [x] **T035** `[US7]` Run Release Prep sanity checks — *depends on `T030–T034`*
   - **Expected behavior**: Verify version consistency (`0.12.0`) across `package.json`, `package-lock.json`, and `src/persistence/version.ts`; inspect docs for stale references or duplicated specs; run `npx vitest run tests/unit/docs-completeness.test.ts`.
 
 ### Phase Verification
-- [ ] Run `npx vitest run tests/unit/docs-completeness.test.ts` and inspect `git diff` across docs and version files.
+- [x] Run `npx vitest run tests/unit/docs-completeness.test.ts` and inspect `git diff` across docs and version files.
 - **Expected result**: Version `0.12.0` is synchronized everywhere, F008 is added to F009's roadmap dependencies, and living docs pass completeness checks without premature roadmap completion.
+
+**Verified 2026-12-20** — Release 0.12.0 matches both package manifests, APP_VERSION, and the About route. All 33 documentation tests and five Settings route tests passed. Typecheck, lint, scoped Prettier, and diff checks passed. Both F009 dependency lists include F008. Operator UAT is pending.
 
 **Checkpoint**: Release metadata and affected documentation are synchronized.
 

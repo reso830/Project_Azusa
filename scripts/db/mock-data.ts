@@ -1,3 +1,5 @@
+import { createBuffer } from '../../src/application/pi-board/buffer-service';
+import { addFeatureComment } from '../../src/application/registry/registry-service';
 import { eq, sql } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { createMilestone } from '@/application/calendar/calendar-service';
@@ -838,5 +840,35 @@ export async function seedMockData(
   await createTag(db, { name: 'unused-tag' });
 
   const { items } = await listWorkItems(db, { includeRemoved: true });
+  await createBuffer(
+    db,
+    {
+      teamId: kestrel.id,
+      piId: pi.id,
+      iterationId: sprint3.id,
+      categoryId: bug,
+      holderMemberId: lee.id,
+      title: 'Bugfix buffer',
+      sizeSp: 8,
+      note: 'Reserve for triage.',
+    },
+    { today },
+  );
+  await createBuffer(
+    db,
+    {
+      teamId: kestrel.id,
+      piId: nextPi.id,
+      iterationId: sprint4.id,
+      categoryId: feature,
+      holderMemberId: noor.id,
+      title: 'Feature buffer',
+      sizeSp: 5,
+    },
+    { today },
+  );
+  await addFeatureComment(db, savedCards.id, {
+    body: 'Confirm the saved card flow with the payment provider.',
+  });
   return { workItems: items.length };
 }

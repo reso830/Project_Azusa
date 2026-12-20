@@ -185,6 +185,14 @@ it('routes all six operations and reads persisted changes back as uncached JSON'
     pi: { id: pair.piId },
     velocity: { source: 'unset' },
     kpi: { piDevDaysRaw: 10 },
+    allocation: { archivedPlannedCategories: [] },
+    iterations: expect.arrayContaining([
+      expect.objectContaining({
+        plannedSp: 0,
+        forecastSpDisplay: null,
+        load: null,
+      }),
+    ]),
   });
 
   expect(

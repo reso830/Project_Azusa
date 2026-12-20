@@ -65,7 +65,7 @@ Stores operator-resized swimlane heights per board instance.
 |---|---|---|
 | `id` + audit | standard | UUIDv4 text PK + `auditColumns()` |
 | `board_instance_id` | `text NOT NULL` | `REFERENCES board_instances(id) ON DELETE CASCADE` |
-| `lane_key` | `text NOT NULL` | `CHECK (length(trim(lane_key)) > 0)` — Project ID |
+| `lane_key` | `text NOT NULL` | `CHECK (length(trim(lane_key)) > 0)` — Project ID or `__team_buffers__` for the Stories fallback lane |
 | `height_px` | `integer NOT NULL` | `CHECK (height_px >= 120 AND height_px <= 10000)` — Operator-preferred lane height in unscaled `100%` pixels; rendered height is always `max(height_px, contentMinHeight)` |
 
 - **Unique index**: `board_lane_layouts_instance_lane_unique` on `(board_instance_id, lane_key)`.
@@ -185,14 +185,14 @@ For a Team PI Board (`teamId`, `piId`) with chronological active Sprints `[S_0, 
 Geometry classification and lifecycle eligibility are intentionally split into **two pure functions** so persisted Stretch placements never become falsely "stale" when a Sprint ends over time (`M2`):
 
 1. **Pure geometry (`classifyBoardGeometryX(boardX, sprintCount, subjectType)`)** — used for read-time validity checks and same-state repositioning:
-   - Given unscaled geometry (`CARD_WIDTH = 232`, `SPRINT_COL_WIDTH = 530`, `N` active Sprints `0..N-1`) and board-absolute `boardX = sprintIndex * SPRINT_COL_WIDTH + xPx`, clamp `boardX` to `[0, N * SPRINT_COL_WIDTH - CARD_WIDTH]`.
+   - Given unscaled geometry (`CARD_WIDTH = 232`, `SPRINT_COL_WIDTH = 530`, `N` active Sprints `0..N-1`) and board-absolute `boardX = sprintIndex * SPRINT_COL_WIDTH + xPx`, return `null` for non-finite coordinates or positions outside `[0, N * SPRINT_COL_WIDTH - CARD_WIDTH]`.
    - `leftCol = floor(boardX / SPRINT_COL_WIDTH)`, `rightCol = floor((boardX + CARD_WIDTH - 1) / SPRINT_COL_WIDTH)`.
    - If `leftCol === rightCol`: `{ sprintIndex: leftCol, isStretch: false }`.
    - If `leftCol !== rightCol` (crossing fence at `fenceX = (leftCol + 1) * SPRINT_COL_WIDTH`, `leftOverlap = fenceX - boardX`, `rightOverlap = boardX + CARD_WIDTH - fenceX`):
      - **Work Items**: If `leftOverlap >= CARD_WIDTH * 0.25 && rightOverlap >= CARD_WIDTH * 0.25`, returns `{ sprintIndex: leftCol, isStretch: true }`; otherwise majority Sprint `{ sprintIndex: leftOverlap >= rightOverlap ? leftCol : rightCol, isStretch: false }`.
      - **Buffers**: Never Stretch; always returns majority Sprint `{ sprintIndex: leftOverlap >= rightOverlap ? leftCol : rightCol, isStretch: false }`.
 2. **Drop validation & coordinate normalization (`classifyBoardDrop(boardX, sprints, subjectType, sourceSprint)` & `normalizeCommittedColumnX(xPx)`)** — invoked on client drop preview AND authoritatively on the server in `POST /api/pi-board/drop` (`m1`):
-   - Runs `classifyBoardGeometryX`.
+   - For pointer input, round finite `boardX` with `Math.round`, then clamp to the board before classifying. The server first validates the submitted integer coordinates with strict `classifyBoardGeometryX` and rejects off-board writes.
    - If `subjectType === 'work_item'` and geometry yields `isStretch: true`, enforces `A5` eligibility: `sourceSprint` (if any) must NOT be Ended, `sprints[leftCol]` must NOT be Ended, `leftCol < sprints.length - 1`, and `sprints[leftCol + 1]` must NOT be Ended.
    - When Stretch is disallowed on a fence (Ended Sprint on either side, or right edge of PI's final Sprint) and the majority Sprint is an eligible active Sprint, `normalizeCommittedColumnX(xPx)` clamps column-relative `xPx` into `[0, SPRINT_COL_WIDTH - CARD_WIDTH]` (`0..298`) of that majority Sprint for preview, drop submission, persistence, and reload — ensuring submitted coordinates always agree with Committed geometry on the server. (If the majority Sprint is Ended, drop is rejected cleanly and card returns to origin.)
 

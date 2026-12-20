@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.11.0 includes F001–F008, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
+Azusa 0.12.0 includes F001–F009, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
 
 ## Entry points and boundaries
 
@@ -147,6 +147,18 @@ See the [F007 package](../specs/007-work-item-management/) and [ADR 0009](archit
 | [Domain](../tests/unit/backlog-domain.test.ts), [service](../tests/integration/backlog-service.test.ts), [API](../tests/integration/backlog-api.test.ts), [migration/backup](../tests/integration/backlog-migration-backup.test.ts), [E2E](../tests/e2e/backlog.spec.ts), and [visual](../tests/visual/backlog.spec.ts) | Rank and grouping rules, concurrency, persistence, scheduling and browser behavior. |
 
 See the [F008 package](../specs/008-team-backlog/) and [ADR 0010](architecture/decisions/0010-team-backlog.md).
+
+## F009 Team PI Board and Allocation
+
+| Area | Start here |
+| --- | --- |
+| Planning rules | [Board domain](../src/domain/pi-board/) for placement, fence classification, Buffers, and load checks. [Feature roll-up](../src/domain/registry/feature-rollup.ts) for status, progress, and derived spans. |
+| Board requests | [API routes](../src/app/api/pi-board/) and [board services](../src/application/pi-board/) for reads, layout writes, and transactional drops using F008 scheduling. |
+| Board and planner | [Home route](../src/app/page.tsx), [board components](../src/ui/pi-board/), and [Capacity planner](../src/ui/capacity/) for the canvas, Plan checks, live allocations, and deduction defaults. |
+| Feature details | [Feature route](../src/app/features/%5Bid%5D/) and [Feature components](../src/ui/features/) for progress, discussion, history, and move previews. |
+| Storage | [Board schema](../src/persistence/schema/pi-board.ts) and [migration 0012](../src/persistence/migrations/0012_team_pi_board_allocation.sql). |
+
+See the [F009 package](../specs/009-team-pi-board-allocation/) and [ADR 0011](architecture/decisions/0011-team-pi-board-allocation.md).
 
 ## Common modification paths
 

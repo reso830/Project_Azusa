@@ -1,3 +1,5 @@
+import { guardBufferReferences } from '../pi-board/placement-store';
+import { buffers } from '@/persistence/schema/pi-board';
 import { and, asc, eq, exists, or } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
@@ -439,6 +441,7 @@ export async function updateIteration(
 export async function deleteIteration(db: PgliteDatabase, iterationId: string) {
   const { id } = validate(IdPathSchema, { id: iterationId });
   return writeOrganization(db, async (tx) => {
+    await guardBufferReferences(tx, eq(buffers.iterationId, id), 'Sprint');
     await guardWorkItemReferences(tx, eq(workItems.sprintId, id), 'Iteration');
     if (
       await tx.$count(

@@ -1,3 +1,5 @@
+import { removeWorkItem } from '@/application/work-items/work-item-lifecycle-service';
+import { seedMockData } from '../../scripts/db/mock-data';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -10,6 +12,7 @@ import {
   acknowledgeGeneralWorkReview,
   bulkApplyOverheadDeductions,
   clearTeamPiVelocityOverride,
+  readTeamPiCapacityInput,
   getTeamPiCapacity,
   setTeamPiVelocityOverride,
   updateTeamCapacitySettings,
@@ -31,6 +34,10 @@ import {
 } from '../../src/application/organization/organization-service';
 import { runMigrations } from '../../src/persistence/migrate';
 import {
+  features,
+  workItems,
+  buffers,
+  teamOverheadDefaults,
   absenceTypes,
   absences,
   categories,
@@ -179,7 +186,7 @@ it('reads the canonical Palawan PI from real organization and allocation records
   expect(result.kpi).toMatchObject({
     piDevDaysRaw: 287.5,
     piForecastSpDisplay: 264,
-    plannedSp: null,
+    plannedSp: 0,
   });
   expect(result.allocation.rows.map((row) => row.piBudgetSpDisplay)).toEqual([
     147, 40, 37, 20, 20,
@@ -235,7 +242,17 @@ it('updates Team settings while stored deductions remain fixed in hours', async 
     overheadDefaults: [overheadDefault],
     velocityRollingWindow: 6,
   });
-  await updateTeamDefaults(db, { teamId, deductionMode: 'fixed_hours' });
+  const defaults = () =>
+    db
+      .select()
+      .from(teamOverheadDefaults)
+      .orderBy(asc(teamOverheadDefaults.categoryId));
+  const defaultsBefore = await defaults();
+  await updateTeamCapacitySettings(db, {
+    teamId,
+    deductionMode: 'fixed_hours',
+  });
+  expect(await defaults()).toEqual(defaultsBefore);
   await updateTeamDefaults(db, { teamId, deductionMode: 'percent' });
   expect(
     await db
@@ -788,5 +805,77 @@ it('keeps archived Members in past capacity, rejects ineligible writes, and guar
       categoryId: id('training'),
       piTotalHours: expect.any(Number),
     }),
+  );
+}, 90000);
+
+it('reconciles live Stories, Bugs and reserved Buffers including archived categories', async () => {
+  const today = '2027-01-03';
+  await seedMockData(db, today);
+  const [f] = await db
+    .select()
+    .from(features)
+    .where(eq(features.name, 'Saved cards'));
+  const pair = { teamId: f!.owningTeamId, piId: f!.piId };
+  const [reserve] = await db
+    .select()
+    .from(buffers)
+    .innerJoin(iterations, eq(buffers.iterationId, iterations.id))
+    .where(
+      and(eq(buffers.teamId, pair.teamId), eq(iterations.piId, pair.piId)),
+    );
+  const { iterationId, categoryId, id, sizeSp } = reserve!.buffers;
+  const rows = await db
+    .select()
+    .from(workItems)
+    .where(
+      and(
+        eq(workItems.teamId, pair.teamId),
+        eq(workItems.sprintId, iterationId),
+        eq(workItems.isRemoved, false),
+      ),
+    );
+  const total = rows.reduce((n, r) => n + (r.sizeSp ?? 0), 0);
+  const category = rows.reduce(
+    (n, r) => n + (r.categoryId === categoryId ? (r.sizeSp ?? 0) : 0),
+    0,
+  );
+  const read = () =>
+    db.transaction((tx) => readTeamPiCapacityInput(tx, pair, today));
+  const input = await read();
+  expect(input.plannedSpByIteration.get(iterationId)).toBe(total + sizeSp);
+  expect(
+    input.plannedSpByCategoryAndIteration.get(categoryId)?.get(iterationId),
+  ).toBe(category + sizeSp);
+  await db
+    .update(categories)
+    .set({ recordStatus: 'archived' })
+    .where(eq(categories.id, categoryId));
+  const view = await getTeamPiCapacity(db, pair, { today });
+  expect(view.allocation.archivedPlannedCategories).toMatchObject([
+    {
+      categoryId,
+      byIteration: expect.arrayContaining([
+        { iterationId, plannedSp: category + sizeSp },
+      ]),
+    },
+  ]);
+  await db
+    .update(buffers)
+    .set({ status: 'released' })
+    .where(eq(buffers.id, id));
+  const removed = rows.find((r) => r.sizeSp)!;
+  await removeWorkItem(
+    db,
+    removed.id,
+    {
+      reason:
+        removed.itemType === 'story'
+          ? 'Not needed anymore'
+          : 'Not reproducible',
+    },
+    { today },
+  );
+  expect((await read()).plannedSpByIteration.get(iterationId)).toBe(
+    total - removed.sizeSp!,
   );
 }, 90000);

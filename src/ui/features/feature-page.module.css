@@ -1,0 +1,285 @@
+.page {
+  background: white;
+  border-radius: 16px;
+  padding: 22px 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.page header,
+.meta,
+.page nav,
+.comment,
+.page h2,
+.tiles {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.page header > div:first-child {
+  margin-right: auto;
+  flex: 1;
+  min-width: 0;
+}
+.page h1 {
+  margin: 0;
+  font: 700 24px var(--font-heading);
+}
+.page h1 input {
+  font: inherit;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: white;
+}
+.page button,
+.confirm button {
+  cursor: pointer;
+  font: inherit;
+}
+.page header > button,
+.page header > a,
+.confirm button {
+  display: inline-flex;
+  background: #f4f1ec;
+  border-radius: 10px;
+  color: #1a1b22;
+  padding: 10px;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border: 0;
+}
+.page header .primary,
+.confirm .primary {
+  background: #1a1b22;
+  color: white;
+  padding: 0 16px;
+}
+.meta {
+  gap: 24px;
+  margin: 14px 0 24px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.meta > div > span,
+.table th {
+  display: block;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #67635c;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.meta > div > b {
+  display: flex;
+  gap: 6px;
+}
+.page nav button,
+.columns section button:not([aria-expanded]),
+.revision button {
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  color: #974300;
+  font-weight: 600;
+}
+.page nav button {
+  color: #49453f;
+  border-bottom: 3px solid transparent;
+}
+.page nav button[aria-pressed='true'] {
+  border-color: #e07f24;
+  color: #1a1b22;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr);
+  gap: 36px;
+  margin-top: 22px;
+}
+.columns aside {
+  border-left: 1px solid #ece7df;
+  padding-left: 22px;
+}
+.page h2 {
+  font-size: 14px;
+  justify-content: space-between;
+  margin: 0 0 10px;
+}
+.page h2 small {
+  margin-right: auto;
+}
+.page section {
+  margin-bottom: 28px;
+}
+.page small {
+  color: #615c55;
+  font-size: 12px;
+}
+.page p {
+  white-space: pre-wrap;
+  margin: 6px 0 12px;
+}
+.page textarea {
+  width: 100%;
+  min-height: 72px;
+  border: 1px solid #dcd6cc;
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+}
+.total {
+  font-size: 26px;
+}
+.spaced {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background: #e6e1da;
+}
+.progress {
+  display: flex;
+  background: #e6e1da;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.spaced > span:first-child .swatch,
+.progress i {
+  background: #349e56;
+}
+.spaced > span:nth-child(2) .swatch,
+.progress i + i {
+  background: #2f62c8;
+}
+.tiles {
+  margin-top: 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tiles div {
+  background: #faf8f5;
+  border: 1px solid #eeeae4;
+  flex: 1;
+  min-width: 94px;
+  font-size: 11px;
+  padding: 10px;
+  border-radius: 10px;
+}
+.tiles strong {
+  display: block;
+  font-size: 16px;
+}
+.tiles em {
+  color: #904509;
+  font-style: normal;
+}
+.table {
+  overflow: auto;
+}
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.table th {
+  display: table-cell;
+}
+.table td,
+.revision,
+.page aside label {
+  border-bottom: 1px solid #eeeae4;
+  padding: 10px 4px;
+}
+.table tr {
+  cursor: pointer;
+}
+.table td:not(:nth-child(2)) {
+  white-space: nowrap;
+}
+.table svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+.page h2 {
+  font-weight: 650;
+}
+.meta > div > b {
+  font-weight: 600;
+}
+.table td b {
+  padding: 3px 7px;
+  border-radius: 12px;
+}
+.table tr:hover {
+  background: #faf8f5;
+}
+.columns .table td button:not([aria-expanded]) {
+  color: inherit;
+  text-align: left;
+  padding: 0;
+}
+.avatar {
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: white;
+  font-size: 11px;
+  font-weight: bold;
+  flex: none;
+}
+.comment {
+  align-items: start;
+}
+.revision strong {
+  float: right;
+}
+.page aside label {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+.page aside input,
+.page aside select {
+  max-width: 60%;
+  border: 1px solid #dedad4;
+  border-radius: 6px;
+  padding: 6px;
+  background: white;
+  color: inherit;
+}
+.confirm {
+  width: min(500px, 94vw);
+}
+.confirm button {
+  margin: 5px;
+}
+@media (max-width: 1000px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .columns aside {
+    padding: 0;
+    border: 0;
+  }
+  .page header {
+    gap: 6px;
+  }
+  .meta {
+    gap: 16px;
+  }
+}

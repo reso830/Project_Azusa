@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import {
   formatLocalDate,
   resolveSupportedTimeZone,
@@ -151,9 +151,42 @@ export async function applySprintChangeInTx(
   options: WorkItemOptions & {
     skipHistoryWrite?: boolean;
     requestedStretch?: boolean;
+    boardStretchAction?: 'make_stretch' | 'commit';
   } = {},
 ) {
-  if (nextSprintId === item.sprintId) {
+  const action = options.boardStretchAction;
+  if (
+    action === 'commit' &&
+    (nextSprintId !== item.sprintId || item.commitmentType !== 'stretch')
+  )
+    throw new ConflictError(
+      'Commit requires a Stretch item in the same Sprint.',
+    );
+  let piId = item.piId;
+  if (action === 'make_stretch') {
+    if (nextSprintId === item.sprintId && item.commitmentType === 'stretch')
+      throw new ConflictError(
+        'Already Stretch in this Sprint. Use a layout change to reposition the card.',
+      );
+    if (!nextSprintId) throw new ConflictError('Choose a Sprint for Stretch.');
+    piId = await validateSprintAssignment(tx, item, nextSprintId, options);
+    if (item.sprintId && item.sprintId !== nextSprintId)
+      await validateSprintAssignment(tx, item, item.sprintId, options);
+    const ordered = await tx
+      .select()
+      .from(iterations)
+      .where(
+        and(eq(iterations.piId, piId), eq(iterations.recordStatus, 'active')),
+      )
+      .orderBy(asc(iterations.startDate), asc(iterations.id));
+    const next = ordered[ordered.findIndex((s) => s.id === nextSprintId) + 1];
+    if (!next)
+      throw new ConflictError(
+        'Stretch requires a following Sprint in this PI.',
+      );
+    await validateSprintAssignment(tx, item, next.id, options);
+  }
+  if (!action && nextSprintId === item.sprintId) {
     return {
       changed: false,
       patch: {},
@@ -163,33 +196,42 @@ export async function applySprintChangeInTx(
     } as const;
   }
   await assertSprintMutableForBacklog(tx, item.teamId, item.sprintId, options);
-  await assertSprintMutableForBacklog(tx, item.teamId, nextSprintId, options);
-  const piId =
-    nextSprintId === null
-      ? item.piId
-      : await validateSprintAssignment(tx, item, nextSprintId, options);
+  if (nextSprintId !== item.sprintId)
+    await assertSprintMutableForBacklog(tx, item.teamId, nextSprintId, options);
+  if (!action && nextSprintId !== null)
+    piId = await validateSprintAssignment(tx, item, nextSprintId, options);
   const stretchWasReset =
-    item.commitmentType === 'stretch' || options.requestedStretch === true;
+    action !== 'make_stretch' &&
+    (item.commitmentType === 'stretch' || options.requestedStretch === true);
   const patch = {
     sprintId: nextSprintId,
     piId,
-    ...(stretchWasReset
-      ? { commitmentType: 'committed' as const, stretchReason: null }
-      : {}),
+    ...(action === 'make_stretch'
+      ? { commitmentType: 'stretch' as const, stretchReason: null }
+      : stretchWasReset
+        ? { commitmentType: 'committed' as const, stretchReason: null }
+        : {}),
   };
-  const summary = stretchWasReset
-    ? 'Sprint changed; Stretch reset to Committed'
-    : 'Sprint changed';
+  const summary =
+    action === 'make_stretch'
+      ? nextSprintId === item.sprintId
+        ? 'Designated as Stretch'
+        : 'Sprint changed and designated as Stretch'
+      : action === 'commit'
+        ? 'Stretch cleared; returned to Committed'
+        : stretchWasReset
+          ? 'Sprint changed; Stretch reset to Committed'
+          : 'Sprint changed';
   if (!options.skipHistoryWrite)
     await recordHistory(tx, item.id, actor, 'planning_changed', summary, {
       changes: {
         sprintId: { before: item.sprintId, after: nextSprintId },
         piId: { before: item.piId, after: piId },
-        ...(stretchWasReset
+        ...('commitmentType' in patch
           ? {
               commitmentType: {
                 before: item.commitmentType,
-                after: 'committed',
+                after: patch.commitmentType,
               },
               stretchReason: { before: item.stretchReason, after: null },
             }
