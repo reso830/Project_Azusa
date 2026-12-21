@@ -352,6 +352,7 @@ export function PiBoardCanvas({
                 key={l.laneKey}
                 className={s.grip}
                 role="separator"
+                aria-disabled={busy}
                 aria-label={'Resize ' + l.name}
                 aria-orientation="horizontal"
                 aria-valuenow={l.effectiveHeightPx}
@@ -360,6 +361,7 @@ export function PiBoardCanvas({
                 tabIndex={0}
                 style={{ top: (l.top + l.effectiveHeightPx) * zoom - 6 }}
                 onKeyDown={(e) => {
+                  if (busy) return;
                   if (!['ArrowUp', 'ArrowDown', 'Home'].includes(e.key)) return;
                   e.preventDefault();
                   save(
@@ -374,6 +376,7 @@ export function PiBoardCanvas({
                   );
                 }}
                 onPointerDown={(e) => {
+                  if (busy) return;
                   const el = e.currentTarget;
                   el.setPointerCapture(e.pointerId);
                   const start = e.clientY;

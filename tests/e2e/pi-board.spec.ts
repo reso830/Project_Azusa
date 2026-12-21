@@ -250,6 +250,7 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     await expect.poll(async () => (await story()).sprintId).toBe(f.sprint.id);
     await button('Close work item').click();
     const grip = page.getByRole('separator', { name: /Resize/ }).first();
+    await expect(grip).toHaveAttribute('aria-disabled', 'false');
     const start = Number(await grip.getAttribute('aria-valuenow'));
     await grip.press('Shift+ArrowDown');
     await expect(grip).toHaveAttribute('aria-valuenow', String(start + 64));
