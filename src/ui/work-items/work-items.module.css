@@ -617,8 +617,42 @@
   border-bottom: 1px solid #f3efe9;
   overflow-wrap: anywhere;
 }
-.definition {
-  margin: 4px 0;
+.checkTabs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.checkTabs .tabs {
+  gap: 4px 20px;
+  font-size: 12px;
+}
+.checkTabs .tabs > button {
+  min-height: 31px;
+}
+.checkTabs .definition {
+  display: inline-flex;
+  border: 0;
+  text-decoration: none;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.checkRow {
+  min-height: 30px;
+  font-size: 12px;
+}
+.checkRow .check {
+  gap: 9px;
+  align-items: center;
+}
+.checkRow .check > span:first-child {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+@media (hover: hover) {
+  .checkRow:not(:hover, :focus-within) .rowActions {
+    opacity: 0;
+  }
 }
 .checkRow small {
   margin-left: auto;
@@ -1268,4 +1302,27 @@
   .lookupTable td:nth-child(8) {
     display: none;
   }
+}
+
+.entry.checkAdd {
+  margin-left: 25px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.entry.checkAdd :is(input, button) {
+  min-height: 29px;
+  height: 29px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.entry.checkAdd .quiet {
+  background: transparent;
+  border: 0;
+}
+.entry.checkAdd .primary:disabled {
+  background: #e6e1da;
+  color: #59554e;
+  opacity: 1;
 }

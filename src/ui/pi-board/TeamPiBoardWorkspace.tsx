@@ -73,6 +73,10 @@ function Board({
       0.2,
       Math.min(1, (width - 44) / (530 * (board?.sprints.length || 1))),
     );
+  const columnWidth = Math.max(
+    530,
+    (width - 44) / ((board?.sprints.length || 1) * zoom),
+  );
   const [focused, mark] = useState<number>();
   const viewport = useRef<HTMLDivElement>(null);
   const ready = !!board;
@@ -218,6 +222,7 @@ function Board({
             key={board.view}
             board={board}
             zoom={zoom}
+            columnWidth={columnWidth}
             highlight={highlight}
             busy={busy}
             write={write}

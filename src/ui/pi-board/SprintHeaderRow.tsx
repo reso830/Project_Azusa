@@ -9,12 +9,12 @@ const date = (value: string) =>
   });
 export function SprintHeaderRow({
   columns,
-  zoom,
+  columnWidth,
   focus,
   focused,
 }: {
   columns: PiBoardSprintColumn[];
-  zoom: number;
+  columnWidth: number;
   focus: (i: number) => void;
   focused?: number;
 }) {
@@ -28,7 +28,7 @@ export function SprintHeaderRow({
         return (
           <section
             key={c.iterationId}
-            style={{ width: 530 * zoom }}
+            style={{ width: columnWidth }}
             data-now={c.isCurrent}
           >
             <div className={s.sprintName}>
@@ -39,14 +39,30 @@ export function SprintHeaderRow({
               aria-label={
                 focused === i ? 'Back to Fit' : 'Zoom to Sprint ' + c.name
               }
+              aria-pressed={focused === i}
               onClick={() => focus(i)}
             >
-              {focused === i ? '⊖' : '⊕'}
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="M15.5 15.5L20 20M7.8 10.5H13.2" />
+                {focused !== i && <path d="M10.5 7.8V13.2" />}
+              </svg>
             </button>
             <small>
               {date(c.scheduledStartDate)} – {date(c.scheduledEndDate)}
             </small>
             <button
+              className={s.loadNumber}
+              data-band={c.load?.band}
               onClick={() => toggle(!percent)}
               aria-describedby={'load-' + c.iterationId}
               aria-pressed={percent}
@@ -59,9 +75,11 @@ export function SprintHeaderRow({
                 )
               ) : (
                 <>
-                  {c.committedBaseSp}
-                  {c.stretchSp > 0 ? ' + ' + c.stretchSp : ''} /{' '}
-                  {c.forecastSp ?? '—'}
+                  <b>
+                    {c.committedBaseSp}
+                    {c.stretchSp > 0 ? ' + ' + c.stretchSp : ''}
+                  </b>
+                  <span> / {c.forecastSp ?? '—'}</span>
                 </>
               )}
             </button>
@@ -70,7 +88,8 @@ export function SprintHeaderRow({
               role="tooltip"
               id={'load-' + c.iterationId}
             >
-              Toggle load percentage
+              Committed + Stretch vs Capacity. Click to toggle to{' '}
+              {percent ? 'SP' : 'percentage'}
             </span>
             <div className={s.gauge} data-band={c.load?.band}>
               <i style={{ width: c.committedBaseSp * ratio + '%' }} />

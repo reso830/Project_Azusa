@@ -72,7 +72,12 @@ export function WorkItemBoardCard({
           <KumikoIcon name="expand" size={16} />
         </button>
       </footer>
-      {c.isBlocked && <aside>Blocked · {c.blockedReason}</aside>}
+      {c.isBlocked && (
+        <aside>
+          <KumikoIcon name="flag-blocked" size={15} />
+          <span>Blocked · {c.blockedReason}</span>
+        </aside>
+      )}
       <span id={'hint-' + c.id} role="tooltip" className={s.hint}>
         {c.stateName} · {c.owner?.fullName ?? 'Unassigned'}
         {c.isBlocked && ' · ' + c.blockedReason}

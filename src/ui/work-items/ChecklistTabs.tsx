@@ -58,6 +58,14 @@ export function ChecklistTabs({
     <section aria-label="Checklists">
       <WorkItemTabs
         label="Checklist type"
+        help={
+          <GlossaryTerm
+            termId={checklistTerms[kind]}
+            className={styles.definition}
+          >
+            <KumikoIcon name="info" size={16} label={labels[kind]} />
+          </GlossaryTerm>
+        }
         tabs={tabs}
         value={kind}
         select={(id) => {
@@ -65,11 +73,6 @@ export function ChecklistTabs({
           select(id);
         }}
       >
-        <div className={styles.definition}>
-          <GlossaryTerm termId={checklistTerms[kind]}>
-            {labels[kind]}
-          </GlossaryTerm>
-        </div>
         {rows.length ? (
           <ul className={styles.rows} role="list">
             {rows.map(({ id, label, status, source }) => (
@@ -148,7 +151,8 @@ export function ChecklistTabs({
         {draft && kind !== 'ac' ? null : editing === 'new' ? (
           <InlineEntry
             label="New checklist item"
-            submitLabel="Add item"
+            checklistAdd
+            submitLabel="Add"
             cancel={() => edit(undefined)}
             busy={busy}
             save={(label) =>

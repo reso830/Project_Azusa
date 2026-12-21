@@ -13,55 +13,67 @@ export type WorkItemWrite = (
 export function WorkItemTabs<T extends string>({
   label,
   tabs,
+  help,
   value,
   select,
   children,
 }: {
   label: string;
+  help?: ReactNode;
   tabs: readonly { id: T; label: string; count?: string }[];
   value: T;
   select: (id: T) => void;
   children: ReactNode;
 }) {
   const id = useId();
+  const tablist = (
+    <div role="tablist" aria-label={label} className={styles.tabs}>
+      {tabs.map((tab, index) => (
+        <button
+          type="button"
+          key={tab.id}
+          role="tab"
+          aria-selected={value === tab.id}
+          tabIndex={value === tab.id ? 0 : -1}
+          id={id + tab.id}
+          aria-controls={id + '-panel-' + tab.id}
+          onClick={() => select(tab.id)}
+          onKeyDown={(event) => {
+            const offsets: Record<string, number | undefined> = {
+              ArrowRight: 1,
+              ArrowLeft: -1,
+            };
+            const move = offsets[event.key];
+            const target =
+              event.key === 'Home'
+                ? tabs[0]
+                : event.key === 'End'
+                  ? tabs.at(-1)
+                  : move === undefined
+                    ? undefined
+                    : tabs[(index + move + tabs.length) % tabs.length];
+            if (!target) return;
+            event.preventDefault();
+            select(target.id);
+            document.getElementById(id + target.id)?.focus();
+          }}
+        >
+          {tab.label}
+          {tab.count && <span>{tab.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <>
-      <div role="tablist" aria-label={label} className={styles.tabs}>
-        {tabs.map((tab, index) => (
-          <button
-            type="button"
-            key={tab.id}
-            role="tab"
-            aria-selected={value === tab.id}
-            tabIndex={value === tab.id ? 0 : -1}
-            id={id + tab.id}
-            aria-controls={id + '-panel-' + tab.id}
-            onClick={() => select(tab.id)}
-            onKeyDown={(event) => {
-              const offsets: Record<string, number | undefined> = {
-                ArrowRight: 1,
-                ArrowLeft: -1,
-              };
-              const move = offsets[event.key];
-              const target =
-                event.key === 'Home'
-                  ? tabs[0]
-                  : event.key === 'End'
-                    ? tabs.at(-1)
-                    : move === undefined
-                      ? undefined
-                      : tabs[(index + move + tabs.length) % tabs.length];
-              if (!target) return;
-              event.preventDefault();
-              select(target.id);
-              document.getElementById(id + target.id)?.focus();
-            }}
-          >
-            {tab.label}
-            {tab.count && <span>{tab.count}</span>}
-          </button>
-        ))}
-      </div>
+      {help ? (
+        <div className={styles.checkTabs}>
+          {tablist}
+          {help}
+        </div>
+      ) : (
+        tablist
+      )}
       {tabs.map((tab) => (
         <div
           key={tab.id}
@@ -82,6 +94,7 @@ export function InlineEntry({
   label,
   initial = '',
   submitLabel,
+  checklistAdd,
   cancel,
   save,
   busy,
@@ -92,6 +105,7 @@ export function InlineEntry({
   label: string;
   initial?: string;
   submitLabel: string;
+  checklistAdd?: boolean;
   cancel: () => void;
   save: (value: string) => Promise<boolean>;
   busy: boolean;
@@ -105,6 +119,16 @@ export function InlineEntry({
     if (!busy && (allowBlank || value.trim()) && (await save(value.trim())))
       cancel();
   }
+  const cancelButton = (
+    <button
+      type="button"
+      className={styles.quiet}
+      disabled={busy}
+      onClick={cancel}
+    >
+      Cancel
+    </button>
+  );
   const props = {
     'aria-label': label,
     value,
@@ -116,7 +140,9 @@ export function InlineEntry({
   };
   return (
     <form
-      className={styles.entry}
+      className={
+        checklistAdd ? styles.entry + ' ' + styles.checkAdd : styles.entry
+      }
       onSubmit={submit}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !busy) {
@@ -127,15 +153,15 @@ export function InlineEntry({
       }}
     >
       {prefix}
-      {multiline ? <textarea {...props} rows={3} /> : <input {...props} />}
-      <button
-        className={styles.quiet}
-        type="button"
-        disabled={busy}
-        onClick={cancel}
-      >
-        Cancel
-      </button>
+      {multiline ? (
+        <textarea {...props} rows={3} />
+      ) : (
+        <input
+          {...props}
+          placeholder={checklistAdd ? 'Add an item' : undefined}
+        />
+      )}
+      {!checklistAdd && cancelButton}
       <button
         className={styles.primary}
         type="submit"
@@ -143,6 +169,7 @@ export function InlineEntry({
       >
         {submitLabel}
       </button>
+      {checklistAdd && cancelButton}
     </form>
   );
 }

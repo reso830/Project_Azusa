@@ -29,6 +29,7 @@ type Preview = {
 export function PiBoardCanvas({
   board: b,
   zoom,
+  columnWidth,
   focused,
   focus,
   highlight,
@@ -39,6 +40,7 @@ export function PiBoardCanvas({
 }: {
   board: TeamPiBoardView;
   zoom: number;
+  columnWidth: number;
   focused?: number;
   focus: (i: number) => void;
   highlight: string[];
@@ -72,7 +74,19 @@ export function PiBoardCanvas({
     height += effectiveHeightPx;
     lanes.push({ ...l, top, effectiveHeightPx });
   }
-  const width = b.sprints.length * 530;
+  const width = b.sprints.length * columnWidth;
+  // Expand only the space where a card fits fully inside a column. Keep
+  // fence overlaps pixel-for-pixel so Stretch thresholds stay unchanged.
+  function mapX(x: number, from: number, to: number) {
+    const index = Math.floor(x / from);
+    const offset = x - index * from;
+    const free = from - 232;
+    return (
+      index * to +
+      (offset >= free ? offset + to - from : (offset * (to - 232)) / free)
+    );
+  }
+  const displayX = (x: number) => mapX(x, 530, columnWidth);
   const lane = (key: string) => lanes.find((l) => l.laneKey === key)!;
   const nodes: Node[] = [];
   function add(
@@ -114,11 +128,11 @@ export function PiBoardCanvas({
         add(
           f.id,
           {
-            x: f.startSprintIndex * 530 + 16,
+            x: f.startSprintIndex * columnWidth + 16,
             y: lane(f.projectId).top + f.placementY,
           },
           <FeatureSpanBar bar={f} />,
-          (1 + f.endSprintIndex - f.startSprintIndex) * 530 - 32,
+          (1 + f.endSprintIndex - f.startSprintIndex) * columnWidth - 32,
           58,
           f.id,
         );
@@ -128,7 +142,7 @@ export function PiBoardCanvas({
       const work = 'workItemKey' in c;
       add(
         c.id,
-        { x: p.boardXPx, y: lane(p.visualLaneKey).top + p.yPx },
+        { x: displayX(p.boardXPx), y: lane(p.visualLaneKey).top + p.yPx },
         work ? (
           <WorkItemBoardCard
             card={c}
@@ -175,7 +189,7 @@ export function PiBoardCanvas({
     if (f)
       return {
         id,
-        position: { x: f.startSprintIndex! * 530 + 16, y },
+        position: { x: f.startSprintIndex! * columnWidth + 16, y },
         placement: { ...base, subjectType: 'feature', xPx: 0 },
       };
     if (!c) throw new Error('Missing board subject');
@@ -191,7 +205,7 @@ export function PiBoardCanvas({
       };
     const subjectType = work ? 'work_item' : 'buffer';
     const from = c.sprintIndex;
-    const x = Math.round(position.x);
+    const x = Math.round(mapX(position.x, columnWidth, 530));
     const raw = classifyBoardGeometryX(x, b.sprints.length, subjectType);
     const stretch = work && c.commitmentType === 'stretch';
     const same =
@@ -203,7 +217,7 @@ export function PiBoardCanvas({
     if (!result)
       return { id, position, blocked: 'Cannot move into an ended Sprint.' };
     const { sprintIndex: to, xPx, isStretch } = result;
-    const point = { x: to * 530 + xPx, y };
+    const point = { x: displayX(to * 530 + xPx), y };
     if (same || (from === to && stretch === isStretch))
       return { id, position: point, placement: { ...base, subjectType, xPx } };
     const dest = b.sprints[to]!;
@@ -237,6 +251,9 @@ export function PiBoardCanvas({
       stretch: isStretch,
       drop: {
         title,
+        subject: c.title,
+        action,
+        wasStretch: stretch,
         from,
         to,
         sp: c.sizeSp ?? 0,
@@ -277,7 +294,7 @@ export function PiBoardCanvas({
     >
       <SprintHeaderRow
         columns={b.sprints}
-        zoom={zoom}
+        columnWidth={columnWidth * zoom}
         focused={focused}
         focus={focus}
       />
@@ -292,7 +309,10 @@ export function PiBoardCanvas({
               className={s.fence}
               data-now={col.isCurrent}
               key={col.iterationId}
-              style={{ left: i * 530 * zoom, width: 530 * zoom }}
+              style={{
+                left: i * columnWidth * zoom,
+                width: columnWidth * zoom,
+              }}
             />
           ))}
           {drag &&
@@ -306,7 +326,7 @@ export function PiBoardCanvas({
                 <div
                   className={s.origin}
                   style={{
-                    left: c.placement.boardXPx * zoom,
+                    left: displayX(c.placement.boardXPx) * zoom,
                     top:
                       (lane(c.placement.visualLaneKey).top + c.placement.yPx) *
                       zoom,

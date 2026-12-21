@@ -123,6 +123,24 @@ test('PI board frame, zoom, legend and plan checks', async ({
       await snap(width + '-fit');
       await page.getByRole('button', { name: /^\d+%$/ }).click();
     }
+    await page.setViewportSize({ width: 2160, height: 900 });
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    await expect(page.getByRole('button', { name: '75%' })).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .getByRole('button', { name: /Zoom to Sprint/ })
+          .last()
+          .evaluate((el) =>
+            Math.abs(
+              el.parentElement!.getBoundingClientRect().right -
+                el.closest('[aria-busy]')!.getBoundingClientRect().right,
+            ),
+          ),
+      )
+      .toBeLessThan(2);
+    await snap('wide-75');
+    await page.getByRole('button', { name: '75%' }).click();
     await page.setViewportSize({ width: 1440, height: 900 });
     const board = await read();
     const story = board.workItems.find((c) => c.id === f.story.id)!;
@@ -173,14 +191,22 @@ test('PI board frame, zoom, legend and plan checks', async ({
     await expect(page.getByText('Categories', { exact: true })).toBeVisible();
     await snap('legend');
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /Plan checks/ }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await snap('checks');
-    await page.keyboard.press('Escape');
+    for (const width of [768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.getByRole('button', { name: /Plan checks/ }).click();
+      const checks = page.getByRole('dialog');
+      await expect(checks).toHaveCSS('width', '600px');
+      await expect(checks).toHaveCSS('padding', '22px 24px');
+      await snap(width === 1440 ? 'checks' : width + '-checks');
+      await checks.getByRole('button', { name: 'Close plan checks' }).click();
+    }
     await page.getByRole('button', { name: 'Filters' }).click();
-    await page
-      .getByRole('combobox', { name: 'View', exact: true })
-      .selectOption('features');
+    await page.getByRole('button', { name: /^Highlight None/ }).click();
+    await snap('highlight-options');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^View Stories/ }).click();
+    await snap('view-options');
+    await page.getByRole('button', { name: /^Features One card/ }).click();
     await expect(
       page.getByRole('link', { name: new RegExp(f.feature.name) }),
     ).toBeVisible();

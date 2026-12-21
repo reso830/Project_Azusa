@@ -91,9 +91,9 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
       .first()
       .press('ArrowDown');
     await saveStarted;
-    await page
-      .getByRole('combobox', { name: 'View', exact: true })
-      .selectOption('features');
+    await page.getByRole('button', { name: /^View Stories/ }).click();
+
+    await page.getByRole('button', { name: /^Features One card/ }).click();
     await expect(
       page.getByRole('link', { name: new RegExp(f.feature.name) }),
     ).toBeVisible();
@@ -101,26 +101,21 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     await expect(
       page.locator('[data-pi-board-viewport] [aria-busy="true"]'),
     ).toHaveCount(0);
-    await expect(
-      page.getByRole('combobox', { name: 'View', exact: true }),
-    ).toHaveValue('features');
-    await page
-      .getByRole('combobox', { name: 'View', exact: true })
-      .selectOption('stories');
+    await expect(button('View Features')).toBeVisible();
+    await button('View Features').click();
+    await page.getByRole('button', { name: /^Stories Every story/ }).click();
     await page.getByRole('button', { name: /^Highlight/ }).click();
     await page.getByLabel(f.feature.name).check();
     await page.keyboard.press('Escape');
-    await expect(
-      page.getByRole('combobox', { name: 'View', exact: true }),
-    ).toBeVisible();
+    await expect(button('View Stories')).toBeVisible();
     await expect(card(f.blocked.workItemKey).locator('..')).toHaveCSS(
       'opacity',
       '0.35',
     );
     await page.getByRole('button', { name: /^Highlight/ }).click();
-    await button('Clear').click();
+    await button('Clear highlight').click();
     await page.getByRole('heading', { name: 'Team PI board' }).click();
-    await expect(button('Clear')).toBeHidden();
+    await expect(button('Clear highlight')).toBeHidden();
     await button('Filters').click();
     await button('Legend').click();
     await expect(page.getByText('Categories', { exact: true })).toBeVisible();
@@ -156,8 +151,17 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
       .filter({ hasText: '/' })
       .first();
     await expect(loadToggle).toHaveAccessibleDescription(
-      'Toggle load percentage',
+      'Committed + Stretch vs Capacity. Click to toggle to percentage',
     );
+    await loadToggle.click();
+    const percentToggle = page
+      .getByRole('button', { pressed: true })
+      .filter({ hasText: /%|—/ })
+      .first();
+    await expect(percentToggle).toHaveAccessibleDescription(
+      'Committed + Stretch vs Capacity. Click to toggle to SP',
+    );
+    await percentToggle.click();
     const initial = await read();
     const story = async () =>
       (await read()).workItems.find((c) => c.id === f.story.id)!;
@@ -215,8 +219,10 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     for (const confirm of [false, true]) {
       await drag(414 - (await story()).placement.xPx, 0);
       await expect(dialog).toContainText('a stretch?');
+      await expect(dialog).toContainText('planned but not committed');
+      await expect(dialog).not.toContainText('→');
       await page.screenshot({ path: info.outputPath('stretch.png') });
-      await button(confirm ? 'Confirm' : 'Cancel').click();
+      await button(confirm ? 'Make stretch' : 'Cancel').click();
       await expect(dialog).toBeHidden();
     }
     await expect
@@ -224,7 +230,7 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
       .toBe('stretch');
     await drag(-160, 0);
     await expect(dialog).toContainText('Commit');
-    await button('Confirm').click();
+    await button('Commit').click();
     await expect
       .poll(async () => (await story()).commitmentType)
       .toBe('committed');
@@ -233,8 +239,10 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     expect((await story()).sprintId).toBe(f.sprint.id);
     await drag(320, 0);
     await expect(dialog).toContainText('Move');
+    await expect(dialog).toContainText('moves from');
+    await expect(dialog.getByText(/SP →/)).toHaveCount(2);
     await page.screenshot({ path: info.outputPath('move.png') });
-    await button('Confirm').click();
+    await dialog.getByRole('button', { name: /^Move to / }).click();
     await expect.poll(async () => (await story()).sprintId).toBe(f.future.id);
     await button('Open ' + f.story.workItemKey).click();
     await expect(dialog).toBeVisible();
@@ -296,7 +304,7 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
       button('Reserve fixes').locator('..'),
     );
     await expect(dialog).toContainText('Move Reserve fixes');
-    await button('Confirm').click();
+    await dialog.getByRole('button', { name: /^Move to / }).click();
     await expect
       .poll(async () => (await read()).buffers[0]?.iterationId)
       .toBe(f.future.id);
@@ -310,7 +318,7 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     await sprintPicker.focus();
     await sprintPicker.press('ArrowDown');
     await expect(dialog).toContainText('Move Reserve fixes');
-    await button('Confirm').press('Enter');
+    await dialog.getByRole('button', { name: /^Move to / }).press('Enter');
     await expect
       .poll(
         async () =>
@@ -426,19 +434,15 @@ test('Team buffers lane supports keyboard resize and feeds live Planned SP', asy
     await expect(picker).toBeEnabled();
     await expect(picker.getByRole('option')).toHaveCount(2);
     await picker.press('ArrowDown');
-    await page
-      .getByRole('button', { name: 'Confirm', exact: true })
-      .press('Enter');
+    await page.getByRole('button', { name: /^Move to / }).press('Enter');
     await expect
       .poll(
         async () =>
           (await read()).buffers.find((c) => c.id === buffer.id)?.iterationId,
       )
       .toBe(f.future.id);
-    await page.getByRole('button', { name: 'Filters', exact: true }).click();
-    await page
-      .getByRole('combobox', { name: 'PI', exact: true })
-      .selectOption(f.nextPi.id);
+    await page.getByRole('button', { name: /^PI: .*Switch PI/ }).click();
+    await page.getByRole('menuitemradio', { name: /^PI next\b/ }).click();
     await expect(
       page.getByRole('link', { name: 'Settings → Iterations' }),
     ).toHaveAttribute('href', '/settings/organization/iterations');

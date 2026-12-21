@@ -69,6 +69,8 @@ export function BufferDialog({
     ).at(-1)!;
     setDrop({
       title: 'Move ' + c.title + ' to ' + b.sprints[to]!.name + '?',
+      subject: c.title,
+      action: 'move',
       from: c.sprintIndex,
       to,
       sp: c.sizeSp,

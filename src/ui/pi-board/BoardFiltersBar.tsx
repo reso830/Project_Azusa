@@ -1,5 +1,6 @@
 import type { TeamPiBoardView } from '@/domain/pi-board';
-import { useOrganizationContext } from '../shell/OrganizationContext';
+import { KumikoIcon } from '../icons/KumikoIcon';
+import { getFeaturePastel } from '@/domain/registry/feature-palette';
 import s from './pi-board.module.css';
 export function BoardFiltersBar({
   board,
@@ -12,47 +13,54 @@ export function BoardFiltersBar({
   highlight: string[];
   set: (v: string[]) => void;
 }) {
-  const { selected, trains, setTeamId, setPiId } = useOrganizationContext();
+  const selected = board.features.filter((f) => highlight.includes(f.id));
+  const options = [
+    ['stories', 'Stories', 'Every story and bug as its own card'],
+    ['features', 'Features', 'One card per feature, spanning its sprints'],
+  ] as const;
   return (
     <div className={s.filters}>
-      <label>
-        Team{' '}
-        <select
-          value={board.team.id}
-          onChange={(e) => setTeamId(e.target.value)}
-        >
-          {trains.map((t) => (
-            <optgroup key={t.id} label={t.name}>
-              {t.teams.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <label>
-        PI{' '}
-        <select value={board.pi.id} onChange={(e) => setPiId(e.target.value)}>
-          {selected.train?.pis.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        View{' '}
-        <select value={board.view} onChange={(e) => change(e.target.value)}>
-          <option value="stories">Stories</option>
-          <option value="features">Features</option>
-        </select>
-      </label>
-      <button popoverTarget="highlights">
-        Highlight {highlight.length || '▾'}
+      <button popoverTarget="boardViews">
+        View <b>{board.view === 'stories' ? 'Stories' : 'Features'}</b>
+        <KumikoIcon name="chevron" size={16} />
       </button>
-      <div id="highlights" popover="auto" className={s.pop}>
+      <div popover="auto" id="boardViews" className={s.options}>
+        {options.map(([id, name, detail]) => (
+          <button
+            key={id}
+            aria-pressed={board.view === id}
+            onClick={(e) => {
+              e.currentTarget.parentElement?.hidePopover();
+              change(id);
+            }}
+          >
+            <span>
+              {name}
+              <small>{detail}</small>
+            </span>
+            {board.view === id && <KumikoIcon name="check" size={16} />}
+          </button>
+        ))}
+      </div>
+      <button popoverTarget="highlights">
+        Highlight{' '}
+        {selected.slice(0, 4).map((f) => (
+          <i
+            key={f.id}
+            style={{ background: getFeaturePastel(f.colorToken).swatch }}
+          />
+        ))}
+        <b>
+          {selected.length === 0
+            ? 'None'
+            : selected.length === 1
+              ? selected[0]!.featureKey + ' ' + selected[0]!.name
+              : selected.length + ' features'}
+        </b>
+        <KumikoIcon name="chevron" size={16} />
+      </button>
+      <div id="highlights" popover="auto" className={s.options}>
+        <strong>Highlight features</strong>
         {board.features.map((f) => (
           <label key={f.id}>
             <input
@@ -66,10 +74,14 @@ export function BoardFiltersBar({
                 )
               }
             />
-            {f.name}
+            <i style={{ background: getFeaturePastel(f.colorToken).swatch }} />
+            {f.featureKey} {f.name}
           </label>
         ))}
-        <button onClick={() => set([])}>Clear</button>
+        {!board.features.length && <p>No features</p>}
+        {!!selected.length && (
+          <button onClick={() => set([])}>Clear highlight</button>
+        )}
       </div>
     </div>
   );
