@@ -74,12 +74,36 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true });
     await button('Filters').click();
+    const laneSave = Promise.withResolvers<void>();
+    await page.route(
+      '**/api/pi-board/lanes?*',
+      async (route) => {
+        await laneSave.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const saveStarted = page.waitForRequest((r) =>
+      r.url().includes('/pi-board/lanes?'),
+    );
+    await page
+      .getByRole('separator', { name: /Resize/ })
+      .first()
+      .press('ArrowDown');
+    await saveStarted;
     await page
       .getByRole('combobox', { name: 'View', exact: true })
       .selectOption('features');
     await expect(
       page.getByRole('link', { name: new RegExp(f.feature.name) }),
     ).toBeVisible();
+    laneSave.resolve();
+    await expect(
+      page.locator('[data-pi-board-viewport] [aria-busy="true"]'),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('combobox', { name: 'View', exact: true }),
+    ).toHaveValue('features');
     await page
       .getByRole('combobox', { name: 'View', exact: true })
       .selectOption('stories');
@@ -276,7 +300,23 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
       .poll(async () => (await read()).buffers[0]?.iterationId)
       .toBe(f.future.id);
     await button('Reserve fixes').click();
-    await expect(dialog).toContainText('Sprint upcoming');
+    const sprintPicker = dialog.getByRole('combobox', {
+      name: 'Move buffer to Sprint',
+    });
+    await expect(sprintPicker.locator('option:checked')).toHaveText(
+      'Sprint upcoming',
+    );
+    await sprintPicker.focus();
+    await sprintPicker.press('ArrowDown');
+    await expect(dialog).toContainText('Move Reserve fixes');
+    await button('Confirm').press('Enter');
+    await expect
+      .poll(
+        async () =>
+          (await read()).buffers.find((c) => c.id === buffer.id)?.iterationId,
+      )
+      .toBe(f.sprint.id);
+    await button('Reserve fixes').click();
     await button('Delete buffer').click();
     await button('Delete buffer').click();
     await expect(button('Reserve fixes')).toHaveCount(0);

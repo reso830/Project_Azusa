@@ -23,6 +23,7 @@ import {
   createFeature,
   createProject,
 } from '@/application/registry/registry-service';
+import { updateTeamDefaults } from '@/application/settings/team-defaults-service';
 import { createTemplateItem } from '@/application/work-items/checklist-template-service';
 import { createTag } from '@/application/work-items/tag-service';
 import {
@@ -70,6 +71,9 @@ export async function seedMockData(
     trainId: otherArt.id,
     name: 'Osprey',
   });
+  // Without a velocity no Sprint has a forecast, so load and Plan Checks stay empty.
+  for (const { id } of [kestrel, heron, osprey])
+    await updateTeamDefaults(db, { teamId: id, seedNormalizedVelocity: 1 });
   const manila = await createLocation(db, {
     code: 'MNL',
     name: 'Manila',
@@ -248,6 +252,14 @@ export async function seedMockData(
     piId: pi.id,
     name: 'Address book',
     colorToken: 'moss',
+  });
+  // No Stories yet: the PI board's Features view counts it as unscheduled.
+  await createFeature(db, {
+    projectId: refunds.id,
+    owningTeamId: kestrel.id,
+    piId: pi.id,
+    name: 'Refund reasons',
+    colorToken: 'sand',
   });
   const passkeys = await createFeature(db, {
     projectId: identity.id,
@@ -851,6 +863,20 @@ export async function seedMockData(
       title: 'Bugfix buffer',
       sizeSp: 8,
       note: 'Reserve for triage.',
+    },
+    { today },
+  );
+  // Brings Sprint 3 into the green band, so the board shows all three load bands.
+  await createBuffer(
+    db,
+    {
+      teamId: kestrel.id,
+      piId: pi.id,
+      iterationId: sprint3.id,
+      categoryId: enabler,
+      holderMemberId: raj.id,
+      title: 'Enabler buffer',
+      sizeSp: 8,
     },
     { today },
   );

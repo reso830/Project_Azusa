@@ -1,6 +1,8 @@
+import { BoardDropConfirmDialog, type Drop } from './BoardDropConfirmDialog';
 import { useState } from 'react';
 import { MutationDialog } from '../organization/controls';
 import {
+  autoPlaceCardsInLane,
   defaultBufferTitleForCategory,
   type TeamPiBoardView,
   type PiBoardBufferCard,
@@ -29,12 +31,57 @@ export function BufferDialog({
   const category = cats.find((x) => x.id === categoryId);
   const [title, setTitle] = useState(c?.title);
   const [remove, ask] = useState(false);
+  const [drop, setDrop] = useState<Drop>();
+  const [dirty, setDirty] = useState(false);
   const path = '/buffers' + (c ? '/' + c.id : '');
   const members =
     c && !b.members.some((m) => m.id === c.holder.id)
       ? [c.holder, ...b.members]
       : b.members;
   const eligible = b.sprints.filter((x) => !x.isEnded && !x.isStarted);
+  const source = c && b.sprints[c.sprintIndex];
+  if (drop)
+    return (
+      <BoardDropConfirmDialog
+        board={b}
+        drop={drop}
+        busy={busy}
+        close={() => setDrop(undefined)}
+        confirm={async () => {
+          await write(drop.path, 'POST', drop.body);
+          setDrop(undefined);
+        }}
+      />
+    );
+  function move(targetIterationId: string) {
+    if (!c || !targetIterationId) return;
+    const to = b.sprints.findIndex((s) => s.iterationId === targetIterationId);
+    const { visualLaneKey } = c.placement;
+    const occupied = [...b.workItems, ...b.buffers].filter(
+      (card) =>
+        card.id !== c.id && card.placement.visualLaneKey === visualLaneKey,
+    );
+    const { xPx, yPx } = autoPlaceCardsInLane(
+      [...occupied, { id: c.id, sprintIndex: to }],
+      b.sprints.length,
+    ).at(-1)!;
+    setDrop({
+      title: 'Move ' + c.title + ' to ' + b.sprints[to]!.name + '?',
+      from: c.sprintIndex,
+      to,
+      sp: c.sizeSp,
+      path: path + '/move',
+      body: {
+        teamId: b.team.id,
+        piId: b.pi.id,
+        targetIterationId,
+        visualLaneKey,
+        xPx,
+        yPx,
+        expectedMutationVersion: c.mutationVersion,
+      },
+    });
+  }
   return (
     <MutationDialog
       title={remove ? 'Delete buffer?' : c ? 'Edit buffer' : 'Add buffer'}
@@ -43,6 +90,9 @@ export function BufferDialog({
       className={s.dialog}
     >
       <form
+        onChange={(e) => {
+          if (c && e.target.name) setDirty(true);
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           if (remove && c) {
@@ -67,10 +117,33 @@ export function BufferDialog({
         ) : (
           <>
             {c ? (
-              <p>
-                Sprint {b.sprints[c.sprintIndex]?.name} · Drag the buffer across
-                Sprints to move it.
-              </p>
+              <label>
+                Sprint
+                <select
+                  aria-label="Move buffer to Sprint"
+                  value=""
+                  disabled={
+                    busy ||
+                    dirty ||
+                    source?.isStarted ||
+                    source?.isEnded ||
+                    eligible.length < 2
+                  }
+                  onChange={(e) => move(e.target.value)}
+                >
+                  <option value="">{source?.name}</option>
+                  {eligible
+                    .filter((s) => s.iterationId !== c.iterationId)
+                    .map((s) => (
+                      <option key={s.iterationId} value={s.iterationId}>
+                        {s.name}
+                      </option>
+                    ))}
+                </select>
+                {dirty && (
+                  <small>Save changes before moving this buffer.</small>
+                )}
+              </label>
             ) : (
               <label>
                 Sprint

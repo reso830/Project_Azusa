@@ -62,6 +62,27 @@ test('opens a Feature, creates linked Stories, comments, previews Project and PI
     await expect(page).toHaveURL('/features/' + f.feature.id);
     await expect(page.getByRole('heading', { name: 'Progress' })).toBeVisible();
     await expect(page.getByText('Revision 1')).toBeVisible();
+    await expect(page.getByText(/Local Scrum Master/).first()).toBeVisible();
+    await expect(page.getByText(/local:sm/)).toHaveCount(0);
+    const title = page.getByLabel('Feature title', { exact: true });
+    const key = page.getByLabel('Feature key', { exact: true });
+    const save = Promise.withResolvers<void>();
+    await page.route(
+      '**/api/registry/features/' + f.feature.id,
+      async (route) => {
+        await save.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await title.fill('Updated checkout');
+    await title.press('Enter');
+    await expect(key).toBeDisabled();
+    await expect(title).toBeDisabled();
+    save.resolve();
+    await expect(key).toBeEnabled();
+    await page.reload();
+    await expect(title).toHaveValue('Updated checkout');
     for (const width of [1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 900 });
       const issues = (await new AxeBuilder({ page }).analyze()).violations;

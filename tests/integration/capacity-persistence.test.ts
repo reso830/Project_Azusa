@@ -816,14 +816,18 @@ it('reconciles live Stories, Bugs and reserved Buffers including archived catego
     .from(features)
     .where(eq(features.name, 'Saved cards'));
   const pair = { teamId: f!.owningTeamId, piId: f!.piId };
-  const [reserve] = await db
+  const reserves = await db
     .select()
     .from(buffers)
     .innerJoin(iterations, eq(buffers.iterationId, iterations.id))
     .where(
       and(eq(buffers.teamId, pair.teamId), eq(iterations.piId, pair.piId)),
     );
-  const { iterationId, categoryId, id, sizeSp } = reserve!.buffers;
+  const { iterationId, categoryId, id, sizeSp } = reserves[0]!.buffers;
+  const otherSp = reserves
+    .slice(1)
+    .filter((r) => r.buffers.iterationId === iterationId)
+    .reduce((sum, r) => sum + r.buffers.sizeSp, 0);
   const rows = await db
     .select()
     .from(workItems)
@@ -842,7 +846,9 @@ it('reconciles live Stories, Bugs and reserved Buffers including archived catego
   const read = () =>
     db.transaction((tx) => readTeamPiCapacityInput(tx, pair, today));
   const input = await read();
-  expect(input.plannedSpByIteration.get(iterationId)).toBe(total + sizeSp);
+  expect(input.plannedSpByIteration.get(iterationId)).toBe(
+    total + sizeSp + otherSp,
+  );
   expect(
     input.plannedSpByCategoryAndIteration.get(categoryId)?.get(iterationId),
   ).toBe(category + sizeSp);
@@ -876,6 +882,6 @@ it('reconciles live Stories, Bugs and reserved Buffers including archived catego
     { today },
   );
   expect((await read()).plannedSpByIteration.get(iterationId)).toBe(
-    total - removed.sizeSp!,
+    total + otherSp - removed.sizeSp!,
   );
 }, 90000);

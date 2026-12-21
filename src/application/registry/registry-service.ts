@@ -1265,6 +1265,8 @@ export async function getFeaturePage(
           recordedAt: change.changedAt.toISOString(),
         });
       const directory = await actorDirectory(tx, [
+        feature.createdBy,
+        feature.updatedBy,
         ...entries.map((e) => e.actor),
         ...comments.map((c) => c.createdBy),
       ]);
@@ -1309,7 +1311,16 @@ export async function getFeaturePage(
       };
       return {
         today,
-        feature: { ...feature, artName: train.name },
+        feature: {
+          ...feature,
+          artName: train.name,
+          createdByName: formatActorDisplay(feature.createdBy, directory),
+          updatedByName: formatActorDisplay(feature.updatedBy, directory),
+          estimateHistory: feature.estimateHistory.map((r) => ({
+            ...r,
+            createdByName: formatActorDisplay(r.createdBy, directory),
+          })),
+        },
         stories,
         status: deriveFeatureStatus(stories),
         progress: computeFeatureProgress(stories, sprints),

@@ -121,6 +121,7 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
             <input
               key={f.name}
               aria-label="Feature title"
+              disabled={busy}
               defaultValue={f.name}
               required
               maxLength={160}
@@ -323,7 +324,8 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
                   </div>
                   <p>{r.note}</p>
                   <small>
-                    {new Date(r.createdAt).toLocaleDateString()} · {r.createdBy}
+                    {new Date(r.createdAt).toLocaleDateString()} ·{' '}
+                    {r.createdByName}
                   </small>
                 </div>
               ))}
@@ -335,6 +337,7 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
                 <input
                   key={f.featureKey}
                   aria-label="Feature key"
+                  disabled={busy}
                   defaultValue={f.featureKey}
                   onBlur={(e) => {
                     if (e.target.value !== f.featureKey)
@@ -350,6 +353,7 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
                   style={{ background: getFeaturePastel(f.colorToken).swatch }}
                 />
                 <select
+                  disabled={busy}
                   value={f.colorToken}
                   onChange={(e) => void save({ colorToken: e.target.value })}
                 >
@@ -366,8 +370,9 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
               </p>
               <small>
                 Created {new Date(f.createdAt).toLocaleDateString()} by{' '}
-                {f.createdBy} · Updated{' '}
-                {new Date(f.updatedAt).toLocaleDateString()} by {f.updatedBy}
+                {f.createdByName} · Updated{' '}
+                {new Date(f.updatedAt).toLocaleDateString()} by{' '}
+                {f.updatedByName}
               </small>
             </section>
           </aside>

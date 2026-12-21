@@ -55,7 +55,10 @@ function Board({
   const [revision, refresh] = useState(0);
   const [board, update] = useState<TeamPiBoardView>();
   const [error, fail] = useState('');
-  const [busy, pending] = useState(false);
+  const [saving, pending] = useState(false);
+  const [loadedRevision, setLoadedRevision] = useState(0);
+  const busy =
+    saving || loadedRevision !== revision || (!!board && board.view !== view);
   const [filters, toggle] = useState(false);
   const [highlight, set] = useState<string[]>([]);
   const [modal, show] = useState<
@@ -91,10 +94,16 @@ function Board({
     const a = new AbortController();
     api<TeamPiBoardView>(boardUrl, a.signal).then(
       (data) => {
-        if (!a.signal.aborted) update(data);
+        if (!a.signal.aborted) {
+          update(data);
+          setLoadedRevision(revision);
+        }
       },
       (e) => {
-        if (!a.signal.aborted) fail(e.message);
+        if (!a.signal.aborted) {
+          fail(e.message);
+          setLoadedRevision(revision);
+        }
       },
     );
     return () => a.abort();
@@ -119,15 +128,9 @@ function Board({
         close();
       fail((e as Error).message);
     } finally {
-      // Keep the canvas locked until cards carry their new mutation versions.
-      try {
-        update(await api<TeamPiBoardView>(boardUrl));
-      } catch (e) {
-        fail((e as Error).message);
-        reload();
-      } finally {
-        pending(false);
-      }
+      // Refresh the current context through the abortable read, keeping writes locked.
+      reload();
+      pending(false);
     }
   };
   function fit() {

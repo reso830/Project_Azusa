@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, or } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import {
   boardInstances,
@@ -194,16 +194,39 @@ export async function readBoardInTx(
     .innerJoin(categories, eq(categories.id, workItems.categoryId))
     .innerJoin(workflowStates, eq(workflowStates.id, workItems.stateId))
     .leftJoin(members, eq(members.id, workItems.ownerId))
-    .where(and(eq(workItems.teamId, teamId), eq(workItems.isRemoved, false)))
+    .where(
+      and(
+        eq(workItems.teamId, teamId),
+        eq(workItems.isRemoved, false),
+        or(
+          inArray(workItems.sprintId, [...indices.keys()]),
+          // Include unscheduled children for PI Feature roll-ups in both views.
+          inArray(
+            workItems.featureId,
+            featureRows.filter((f) => f.piId === piId).map((f) => f.id),
+          ),
+        ),
+      ),
+    )
     .orderBy(asc(workItems.id));
-  const projectIds = new Set([...rows, ...featureRows].map((r) => r.projectId));
+  // Project participation is Team-wide, including backlog and other PIs.
+  const itemProjects = tx
+    .selectDistinct({ id: workItems.projectId })
+    .from(workItems)
+    .where(and(eq(workItems.teamId, teamId), eq(workItems.isRemoved, false)));
   const participating = await tx
     .select({ id: projects.id, name: projects.name, color: projects.color })
     .from(projects)
     .where(
       and(
         eq(projects.trainId, team.trainId),
-        inArray(projects.id, [...projectIds]),
+        or(
+          inArray(projects.id, itemProjects),
+          inArray(
+            projects.id,
+            featureRows.map((f) => f.projectId),
+          ),
+        ),
       ),
     )
     .orderBy(asc(projects.name), asc(projects.id));

@@ -78,9 +78,9 @@ it('materializes both views without shifting other cards or changing planning da
   expect(b.boardInstanceId).toBeNull();
   expect(b.planChecks).toEqual(evaluateBoardPlanChecks(b.sprints));
   expect(b.sprints[2]!.plannedSp).toBe(
-    b.workItems
+    [...b.workItems, ...b.buffers]
       .filter((c) => c.sprintIndex === 2)
-      .reduce((sum, c) => sum + (c.sizeSp ?? 0), 8),
+      .reduce((sum, c) => sum + (c.sizeSp ?? 0), 0),
   );
   const c = b.workItems[0]!;
   const data = {
@@ -415,7 +415,9 @@ it('anchors persisted Work Items and Buffers to Sprint IDs after archive and rei
       .set({ recordStatus })
       .where(eq(iterations.id, buffer.iterationId));
     const current = await read();
-    expect(current.buffers.length).toBe(recordStatus === 'archived' ? 0 : 1);
+    expect(current.buffers.length).toBe(
+      recordStatus === 'archived' ? 0 : before.buffers.length,
+    );
     for (const card of [...current.workItems, ...current.buffers]) {
       const old = [...before.workItems, ...before.buffers].find(
         (row) => row.id === card.id,
