@@ -703,6 +703,9 @@
   flex-wrap: wrap;
   font-size: 13px;
 }
+.summary article {
+  align-self: stretch;
+}
 .summary .velocityHeading {
   order: 1;
 }
