@@ -399,11 +399,11 @@
 
 **Purpose**: Execute final verification against the completed F009 feature candidate AFTER Release Prep using `scripts/prompts/agent-07-feature-verification.md`.
 
-- [ ] **T036** `[US1–US7]` Execute all standard quality gates
+- [x] **T036** `[US1–US7]` Execute all standard quality gates
   - **Commands**: `npm run test:run`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`
   - **Expected result**: All 5 commands exit `0` with zero failures.
 
-- [ ] **T037** `[US5, US7]` Verify migration `0011 → 0012`, `db:backup`/`db:restore` recovery, and F004 capacity golden fixture parity
+- [x] **T037** `[US5, US7]` Verify migration `0011 → 0012`, `db:backup`/`db:restore` recovery, and F004 capacity golden fixture parity
   - **Expected result**: `tests/integration/pi-board-migration-backup.test.ts`, existing F004 capacity golden unit/integration tests, and full integration suite pass on real PGlite.
 
 - [ ] **T038** `[US1–US6]` Execute full visual regression suite and review Tier 2 screenshots
@@ -414,10 +414,10 @@
   - **Commands**: `npm run test:e2e`
   - **Expected result**: All E2E specs and `@axe-core/playwright` checks (`1440px`, `1024px`, `768px`) pass with zero violations.
 
-- [ ] **T040** `[US1–US7]` Perform real-browser walkthrough of US1–US7 Independent Tests
+- [x] **T040** `[US1–US7]` Perform real-browser walkthrough of US1–US7 Independent Tests
   - **Expected result**: Verified in real browser: `/` Team PI Board (non-scrolling outer viewport, frozen Sprint headers & Project lanes, Zoom/Fit/Zoom-to-Sprint, Filters Highlight, Legend, freehand drag + lane resize persistence, Project-lane hatch block, Sprint move / Make Stretch / Commit confirmation dialogs, Ended-Sprint & Closed-item guards, `+ Buffer` CRUD & cross-Sprint move confirm, live Load Plan Checks + crosshair locate, `Features` view derived spans & vertical drag), `/capacity` Board 3 alignment (compact summary, velocity override, Team Deduction mode toggle leaving PI `overhead_deductions` unchanged, live Planned/Budget SP + Sprint load `%` pills + 100% validation & snapshot independence), `/features/[id]` (roll-up, Progress tiles, Stories table, `+ Story`, persistent Discussion, Estimate History, History tab, Change Project & Move PI impact previews), empty/loading/error states, keyboard operation, non-color status indicators, and `/glossary` `team-pi-board` link.
 
-- [ ] **T041** `[US7]` Populate `## Verification Record` below with exact verification date, branch, verified source commit SHA, working-tree status, command results, workflows executed, and any residual risks or skipped checks.
+- [x] **T041** `[US7]` Populate `## Verification Record` below with exact verification date, branch, verified source commit SHA, working-tree status, command results, workflows executed, and any residual risks or skipped checks.
 
 - [ ] **T042** `[US1–US7]` Prepare concise Operator UAT checklist from US1–US7 Independent Tests and hand off for explicit operator acceptance (keep F009 roadmap checkbox unchecked until explicit operator acceptance).
 
@@ -427,42 +427,63 @@
 
 ## Verification Record
 
+### Findings follow-up — 2026-12-21
+
+All findings below were addressed in the working tree based on `d9719b1903277bdfb23ea602de89220e34e874e8`. The original verification record describes that commit before remediation. A clean-commit verdict and T042 operator handoff remain pending.
+
+- **T038** — `npm run test:visual` passed 41/41 in 3.3 minutes. The live Capacity summary restores the amber override background at all three widths. Removed the unused KPI strip and its CSS. Reviewed the updated board, Capacity and Feature screenshots, including the 768px Fit header and long Story title fixture.
+- **T039** — The first E2E rerun passed 45/46 and exposed a redirect readiness race. After waiting for the organization read, `npm run test:e2e` passed 46/46 in 5.5 minutes including accessibility. Playwright now builds and serves the application on 3100, with a separate development server on 3101 for the two simulated failure scenarios. Both full suites exited normally on Windows and released both ports. No listener warnings or Webpack runtime errors appeared in the final logs.
+- **UI** — Sprint labels avoid duplicate IP markers. The name truncates separately from NOW. Board zoom clears attribution and drag previews keep SP visible. Feature details use single-line table headings, padded SP, a labelled colour swatch and distinct NOW and CURRENT pills. Category defaults no longer overwrite custom or existing Buffer titles.
+- **Regression checks** — `npm run test:run` passed 423/423 across 64 files outside the Windows sandbox, including lock aliases. Typecheck, lint, formatting and whitespace checks passed. Both browser runs built the production application in the isolated Playwright output directory.
+
 ### Verification Summary
 
-- Status: NOT RUN
+- Status: Needs Changes
 - Feature: F009 — Team PI Board & Allocation
 - Branch: `009-team-pi-board-allocation`
-- Verified source SHA: —
-- Verification date: —
-- Working-tree status: —
+- Verified source SHA: `d9719b1903277bdfb23ea602de89220e34e874e8`
+- Verification date: `2026-12-21`
+- Working-tree status: Clean tracked working tree before Phase 06 verification (only pre-existing untracked `debug.log`). Only `specs/009-team-pi-board-allocation/tasks.md` was updated during Phase 06.
 
 ### Quality Gates
 
 | Check | Result | Notes |
 |---|---|---|
-| Unit/domain tests (`npm run test:run`) | NOT RUN | |
-| Lint (`npm run lint`) | NOT RUN | |
-| Formatting (`npm run format:check`) | NOT RUN | |
-| Type checking (`npm run typecheck`) | NOT RUN | |
-| Production build (`npm run build`) | NOT RUN | |
-| Integration | NOT RUN | |
-| Visual (`npm run test:visual`) | NOT RUN | |
-| E2E (`npm run test:e2e`) | NOT RUN | |
-| Browser walkthrough | NOT RUN | |
+| Unit/domain tests (`npm run test:run`) | PASS | `63/64` files (`419/422` tests) passed in sandbox; `tests/integration/lock-alias.test.ts` (`3/3`) failed with Windows sandbox symlink `EPERM` and passed `3/3` outside sandbox (`64/64` files, `422/422` tests total). |
+| Lint (`npm run lint`) | PASS | `eslint .` exited `0`. |
+| Formatting (`npm run format:check`) | PASS | `prettier --check .` exited `0`. |
+| Type checking (`npm run typecheck`) | PASS | `tsc --noEmit` exited `0`. |
+| Production build (`npm run build`) | PASS | `next build --webpack` exited `0`; `/` and `/features/[id]` compiled cleanly as dynamic routes. |
+| Integration | PASS | All PGlite integration suites passed (`pi-board-service`, `pi-board-api`, `pi-board-migration-backup`, `feature-page-service`, `capacity-persistence`, `capacity-routes`, `seed-mock-data`, `lock-alias` unsandboxed, etc.). |
+| Visual (`npm run test:visual`) | FAIL | `38/41` passed; `3` deterministic failures in `tests/visual/settings-m0-alignment.spec.ts:83:3` (`1440px`, `1024px`, `768px`) where overridden `Normalized velocity` `<article>` computed `background-color: rgba(0, 0, 0, 0)` instead of `rgb(252, 239, 226)`. All F009 visual specs (`pi-board`, `capacity-planner`, `feature-page`, `shell-fidelity`) passed; Tier 2 screenshot review surfaced minor visual polish defects. |
+| E2E (`npm run test:e2e`) | FAIL | Full 46-test run had `39/46` passed and `7` failures (`organization-cadence.spec.ts`, 4× `settings-m0-alignment.spec.ts`, 1× `team-calendar.spec.ts`, 1× `work-items.spec.ts`) from `next dev` server stalls / 12s navigation timeouts after test 21. All F009 E2E specs (`pi-board`, `feature-page`, `capacity-planner`, `glossary`, `foundation-smoke`) passed on the full run, and re-running the 4 failed specs in isolation passed `16/16`. |
+| Browser walkthrough | PASS (with observations) | Executed real Chromium walkthrough against `next start` production build (`0.12.0`) with isolated `npm run db:seed` database (`47` work items): `0` console errors, `0` 4xx/5xx network responses, non-scrolling `1440×900` `/` viewport, Filters/Highlight Escape retention (`m9`), Legend, `Features` view, Plan Checks, Buffer create/delete, `/capacity` Board 3 & null-forecast rendering, `/projects` → `Open as page` → `/features/[id]` Discussion reload persistence & History tab, and `1024px`/`768px` overflow checks. Surfaced `OWNE`/`R` header wrap in `/features/[id]` Stories table and `IP Sprint · IP` suffix duplication. |
 
 ### Additional Verification
 
 | Workflow | Result | Evidence / Notes |
 |---|---|---|
-| Migration (`0011 → 0012`) | NOT RUN | |
-| Backup and recovery (`db:backup` / `db:restore`) | NOT RUN | |
-| Golden fixtures (F004 capacity parity) | NOT RUN | |
-| Accessibility (`@axe-core/playwright` 1440/1024/768) | NOT RUN | |
+| Migration (`0011 → 0012`) | PASS | `tests/integration/pi-board-migration-backup.test.ts` and `tests/integration/migration-upgrade.test.ts` passed on real PGlite. |
+| Backup and recovery (`db:backup` / `db:restore`) | PASS | `tests/integration/pi-board-migration-backup.test.ts`, `backup-restore.test.ts`, `backup-locking.test.ts`, `backup-recovery.test.ts` passed. |
+| Golden fixtures (F004 capacity parity) | PASS | `tests/unit/capacity-golden.test.ts` (`4/4`) and `tests/unit/capacity-engine.test.ts` (`36/36`) passed. |
+| Accessibility (`@axe-core/playwright` 1440/1024/768) | PASS | Zero axe violations across all F009 E2E suites (`pi-board`, `feature-page`, `capacity-planner`, `glossary`, `foundation-smoke`) and all other E2E suites (including `work-items`, `team-calendar`, `settings-m0-alignment` on rerun). |
 
 ### Known Failures and Residual Risks
 
-- None recorded.
+1. **BLOCKER (Visual Regression — `npm run test:visual` `38/41`)**: `tests/visual/settings-m0-alignment.spec.ts:83:3` fails at `1440px`, `1024px`, and `768px` on line 114 (`expect(tile).toHaveCSS('background-color', 'rgb(252, 239, 226)')` received `rgba(0, 0, 0, 0)`). Root cause: `CapacitySummaryHeader.tsx` replaced `<section className={styles.kpis}>` with `<section className={styles.summary}>`, so `.kpis .velocityOverridden { border-color: #e3ad68; background: #fcefe2; }` (`src/ui/capacity/capacity.module.css:263-266`) no longer matches, and `.summary .velocityOverridden` (`capacity.module.css:760-762`) only sets `color: #924507;`.
+2. **BLOCKER (Full E2E Suite Reliability — `npm run test:e2e` `39/46`)**: Running all 46 E2E tests against a single `next dev --webpack` server (`scripts/test/start-playwright-server.ts`) hit 7 failures (`organization-cadence.spec.ts:135`, 4× `settings-m0-alignment.spec.ts`, `team-calendar.spec.ts:49`, `work-items.spec.ts:523`) with 12s `page.goto` timeouts, hung `Loading capacity…`/`Loading Team backlog…` states, `[WebServer] MaxListenersExceededWarning` on `[Socket]` during `pi-board.spec.ts`, and `TypeError: __webpack_require__.C is not a function` on `/api/work-items/[id]/comments`. All 16 tests in those 4 specs pass `16/16` in isolation.
+3. **MINOR (Visual — `/features/[id]` Stories table `OWNER` header wraps mid-word)**: On `src/ui/features/feature-page.module.css:7`, `.page { overflow-wrap: anywhere; }` causes the `OWNER` column `<th>` in `FeatureStoriesTable` to split onto two lines (`OWNE` / `R`) when long Story titles are present (observed on seeded `F-1` `Saved cards`).
+4. **MINOR (Visual — Team PI Board `768px` Fit zoom header overlap)**: In `test-results/.../768-fit.png`, long Sprint titles (`Sprint prefill`) overlap the `NOW` badge pill at narrow column widths (`32%` Fit zoom) inside `SprintHeaderRow.tsx:31-34` / `pi-board.module.css:407-411`.
+5. **MINOR (Visual/Data — Duplicate `"IP Sprint · IP"` label)**: `SprintHeaderRow.tsx:33` (and `FeatureProgressSection` / Capacity headers) unconditionally append `' · IP'` whenever `kind === 'ip'`, producing `IP Sprint · IP` when an IP Sprint's name already includes `"IP"` (observed across `/`, `/capacity`, and `/features/[id]` on the seeded DB).
+6. **MINOR (Cleanup — Dead `CapacityKpiStrip.tsx` & `.kpis` CSS)**: `src/ui/capacity/CapacityKpiStrip.tsx` is now unreferenced dead code after `T024`, and `.kpis` rules in `capacity.module.css` remain orphaned.
+7. **INFO / Polish**:
+   - `React Flow` attribution text in the bottom-right corner sits directly underneath/crowded by `.zoom` (`BoardZoomBar`).
+   - Hover tooltip `New · Unassigned` on `WorkItemBoardCard` (`pi-board.module.css:113-131`) positions at `top: 2px; right: 4px`, covering the `05 SP` badge while dragging/hovering (visible in `blocked.png`).
+   - On `/features/[id]`, `Estimate History` renders `Revision 1 Edit latest` with tight spacing and no `CURRENT` pill, `Sprint prefill NOW` renders `NOW` as plain text instead of a pill, `Colour` select displays lowercase token (`sky`) without a swatch, and `SP` column is unpadded (`3` vs `03`).
+   - In `BufferDialog.tsx:100-108`, changing Category unconditionally overwrites the `Title` input even when editing an existing Buffer or after typing a custom title.
+   - Playwright `webServer` teardown (`scripts/test/start-playwright-server.ts`) hangs on Windows after all tests complete instead of exiting cleanly.
 
 ### Skipped Checks
 
-- None recorded.
+- Host Chrome DevTools `browser` subagent attachment was unavailable (`DevToolsActivePort` not present in default Chrome profile). Real-browser walkthrough (`T040`) was executed instead via Playwright Chromium against the `next start` production build (`0.12.0`) and an isolated `npm run db:seed` database.
+- `T042` Operator UAT handoff is withheld until the blocking visual regression and full-suite E2E instability are resolved and re-verified (`Pass`).

@@ -10,6 +10,7 @@ import {
 import {
   FEATURE_PASTEL_PALETTE,
   getFeaturePastel,
+  projectColorLabel,
 } from '@/domain/registry/feature-palette';
 import { api, MutationDialog } from '../organization/controls';
 import { useOrganizationContext } from '../shell/OrganizationContext';
@@ -310,11 +311,16 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
               </h2>
               {f.estimateHistory.map((r) => (
                 <div className={s.revision} key={r.id}>
-                  <b>Revision {r.revisionNumber}</b>{' '}
-                  {r.id === f.currentEstimate?.id && (
-                    <button onClick={() => setRev(r)}>Edit latest</button>
-                  )}
-                  <strong>{estimate(r)}</strong>
+                  <div className={s.revisionHeader}>
+                    <b>Revision {r.revisionNumber}</b>
+                    {r.id === f.currentEstimate?.id && (
+                      <>
+                        <span className={s.current}>CURRENT</span>
+                        <button onClick={() => setRev(r)}>Edit latest</button>
+                      </>
+                    )}
+                    <strong>{estimate(r)}</strong>
+                  </div>
                   <p>{r.note}</p>
                   <small>
                     {new Date(r.createdAt).toLocaleDateString()} · {r.createdBy}
@@ -337,13 +343,20 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
                 />
               </label>
               <label>
-                Colour{' '}
+                Colour
+                <span
+                  aria-hidden="true"
+                  className={s.colour}
+                  style={{ background: getFeaturePastel(f.colorToken).swatch }}
+                />
                 <select
                   value={f.colorToken}
                   onChange={(e) => void save({ colorToken: e.target.value })}
                 >
                   {FEATURE_PASTEL_PALETTE.map((c) => (
-                    <option key={c.token}>{c.token}</option>
+                    <option key={c.token} value={c.token}>
+                      {projectColorLabel(c.swatch)}
+                    </option>
                   ))}
                 </select>
               </label>

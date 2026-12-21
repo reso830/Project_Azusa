@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { sprintDisplayName } from '@/domain/organization/cadence';
 import type { PiBoardSprintColumn } from '@/domain/pi-board';
 import s from './pi-board.module.css';
 const date = (value: string) =>
@@ -30,10 +31,10 @@ export function SprintHeaderRow({
             style={{ width: 530 * zoom }}
             data-now={c.isCurrent}
           >
-            <strong>
-              {c.name}
-              {c.kind === 'ip' && ' · IP'} {c.isCurrent && <em>NOW</em>}
-            </strong>
+            <div className={s.sprintName}>
+              <strong>{sprintDisplayName(c)}</strong>
+              {c.isCurrent && <em>NOW</em>}
+            </div>
             <button
               aria-label={
                 focused === i ? 'Back to Fit' : 'Zoom to Sprint ' + c.name

@@ -1,6 +1,7 @@
 node_modules/
 .next/
 .next-playwright/
+.next-playwright-faults/
 .azusa/
 coverage/
 playwright-report/

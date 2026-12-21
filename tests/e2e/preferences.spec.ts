@@ -533,6 +533,16 @@ test('searchable time zones drive the clocks and week start persists', async ({
     '0200h',
     '1430h',
   ]);
+  // The clocks render before Capacity applies the deep link to the shared context.
+  await expect(page).toHaveURL('/capacity');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key) ?? '{}'),
+        contextKey,
+      ),
+    )
+    .toMatchObject({ teamId: ids.team, piId: ids.pi });
   await page.goto('/calendar');
   const calendar = page.getByRole('table', { name: 'Sprint calendar' });
   await expect(calendar).toBeVisible();

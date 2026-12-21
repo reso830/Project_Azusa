@@ -183,7 +183,26 @@
 }
 .tiles em {
   color: #904509;
+  background: #ffe9d3;
   font-style: normal;
+}
+.tiles em,
+.current {
+  display: inline-block;
+  border-radius: 8px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.current {
+  background: #e1f3e5;
+  color: #216630;
+}
+.colour {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  margin-right: -16px;
 }
 .table {
   overflow: auto;
@@ -196,6 +215,8 @@
 }
 .table th {
   display: table-cell;
+  white-space: nowrap;
+  padding: 0 8px 0 4px;
 }
 .table td,
 .revision,
@@ -245,8 +266,14 @@
 .comment {
   align-items: start;
 }
-.revision strong {
-  float: right;
+.revisionHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.revisionHeader strong {
+  margin-left: auto;
 }
 .page aside label {
   display: flex;

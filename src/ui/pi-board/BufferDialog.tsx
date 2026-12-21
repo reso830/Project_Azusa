@@ -25,9 +25,9 @@ export function BufferDialog({
   const cats = b.categories.filter(
     (x) => x.recordStatus === 'active' || x.id === c?.categoryId,
   );
-  const [title, setTitle] = useState(
-    c?.title ?? (cats[0] ? defaultBufferTitleForCategory(cats[0]) : ''),
-  );
+  const [categoryId, setCategoryId] = useState(c?.categoryId ?? cats[0]?.id);
+  const category = cats.find((x) => x.id === categoryId);
+  const [title, setTitle] = useState(c?.title);
   const [remove, ask] = useState(false);
   const path = '/buffers' + (c ? '/' + c.id : '');
   const members =
@@ -95,14 +95,8 @@ export function BufferDialog({
               <select
                 name="categoryId"
                 required
-                defaultValue={c?.categoryId}
-                onChange={(e) =>
-                  setTitle(
-                    defaultBufferTitleForCategory(
-                      cats[e.target.selectedIndex]!,
-                    ),
-                  )
-                }
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
               >
                 {cats.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -115,7 +109,10 @@ export function BufferDialog({
               Title
               <input
                 name="title"
-                value={title}
+                value={
+                  title ??
+                  (category ? defaultBufferTitleForCategory(category) : '')
+                }
                 onChange={(e) => setTitle(e.target.value)}
                 required
                 maxLength={160}

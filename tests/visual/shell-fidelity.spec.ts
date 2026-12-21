@@ -760,36 +760,40 @@ test('all 51 Kumiko icons preserve wrapper geometry and size ramp', async ({
   }
 });
 
-test('structured failure stages are visible in the error scene', async ({
-  page,
-}, info) => {
-  await freezeClock(page);
-  for (const stage of ['init', 'backup', 'migration']) {
-    await page.setExtraHTTPHeaders({ 'x-azusa-test-simulate-error': stage });
-    await page.goto('/');
-    const alert = page.locator('main').getByRole('alert');
-    await expect(alert).toContainText(`${stage}: Simulated failure`);
-    await expect(alert).toHaveCSS('border-top-width', '1px');
-    await expect(alert).toContainText(
-      'docs/operations/database-and-recovery.md',
-    );
-    expect(
-      (await alert.textContent())?.match(
-        /docs\/operations\/database-and-recovery\.md/g,
-      ),
-    ).toHaveLength(1);
-    expect(
-      (
-        await page.request.get('/api/health', {
-          headers: { 'x-azusa-test-simulate-error': stage },
-        })
-      ).status(),
-    ).toBe(503);
-    await page.screenshot({
-      path: info.outputPath(`${stage}-error.png`),
-      fullPage: true,
-    });
-  }
+test.describe('Development fault injection', () => {
+  test.use({ baseURL: 'http://127.0.0.1:3101' });
+
+  test('structured failure stages are visible in the error scene', async ({
+    page,
+  }, info) => {
+    await freezeClock(page);
+    for (const stage of ['init', 'backup', 'migration']) {
+      await page.setExtraHTTPHeaders({ 'x-azusa-test-simulate-error': stage });
+      await page.goto('/');
+      const alert = page.locator('main').getByRole('alert');
+      await expect(alert).toContainText(`${stage}: Simulated failure`);
+      await expect(alert).toHaveCSS('border-top-width', '1px');
+      await expect(alert).toContainText(
+        'docs/operations/database-and-recovery.md',
+      );
+      expect(
+        (await alert.textContent())?.match(
+          /docs\/operations\/database-and-recovery\.md/g,
+        ),
+      ).toHaveLength(1);
+      expect(
+        (
+          await page.request.get('/api/health', {
+            headers: { 'x-azusa-test-simulate-error': stage },
+          })
+        ).status(),
+      ).toBe(503);
+      await page.screenshot({
+        path: info.outputPath(`${stage}-error.png`),
+        fullPage: true,
+      });
+    }
+  });
 });
 
 for (const width of [1440, 1024, 768]) {

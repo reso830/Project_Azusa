@@ -137,6 +137,13 @@ export function validatePiContainsIterations<T extends DateRange>(
     : null;
 }
 
+export function sprintDisplayName({
+  name,
+  kind,
+}: Pick<Iteration, 'name' | 'kind'>) {
+  return kind === 'ip' && !/\bIP\b/i.test(name) ? name + ' · IP' : name;
+}
+
 export function formatTodaySprintLabel(name: string): string {
   return /^sprint\b/i.test(name) ? name : `Sprint ${name}`;
 }

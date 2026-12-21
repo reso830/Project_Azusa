@@ -127,6 +127,15 @@
 .headers button:is(:hover, :focus-visible) + .hint {
   display: block;
 }
+.card .hint {
+  top: auto;
+  bottom: 4px;
+  max-height: calc(100% - 38px);
+  overflow: hidden;
+}
+.canvas :global(.react-flow__node.dragging) .hint {
+  display: none;
+}
 .scroll {
   overflow: auto;
   flex: 1;
@@ -185,7 +194,7 @@
 .headers section {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   padding: 6px 10px;
   border-left: 1px solid #e4dfd8;
@@ -413,7 +422,20 @@
   width: 20px;
   height: 20px;
 }
-.frame[data-compact='true'] .headers strong {
+.sprintName {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  grid-column: 1/-1;
+  padding-right: 22px;
+  min-width: 0;
+}
+.sprintName + button {
+  position: absolute;
+  right: 10px;
+  top: 6px;
+}
+.sprintName strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -459,7 +481,7 @@
 }
 .zoom {
   position: absolute;
-  bottom: 12px;
+  bottom: 24px;
   right: 12px;
   background: #1a1b22;
   color: white;

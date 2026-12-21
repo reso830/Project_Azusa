@@ -95,7 +95,7 @@ test('PI board frame, zoom, legend and plan checks', async ({
       ).toEqual([width, 900]);
       const header = page
         .getByText('Sprint ended', { exact: true })
-        .locator('..');
+        .locator('xpath=ancestor::section[1]');
       await expect(header).toHaveCSS('height', '58px');
       await expect(
         page
@@ -110,6 +110,16 @@ test('PI board frame, zoom, legend and plan checks', async ({
       await snap(width + '-full');
       await page.getByRole('button', { name: 'Fit', exact: true }).click();
       await expect(page.locator('[data-compact=true]')).toBeVisible();
+      const now = page.getByText('NOW', { exact: true });
+      const name = now.locator('..').locator('strong');
+      const titleBox = (await name.boundingBox())!;
+      const badgeBox = (await now.boundingBox())!;
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(badgeBox.x);
+      expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(
+        (await page
+          .getByRole('button', { name: 'Zoom to Sprint Sprint prefill' })
+          .boundingBox())!.x,
+      );
       await snap(width + '-fit');
       await page.getByRole('button', { name: /^\d+%$/ }).click();
     }

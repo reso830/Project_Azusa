@@ -1,5 +1,6 @@
 'use client';
 
+import { sprintDisplayName } from '@/domain/organization/cadence';
 import Link from 'next/link';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { formatLocalDate } from '../../domain/calendar/iso-week';
@@ -242,7 +243,7 @@ export function HeaderContextSelector({
     open === 'sprint'
       ? [...sprintSchedules].reverse().map((sprint): Choice => ({
           id: sprint.iterationId,
-          name: sprint.kind === 'ip' ? `${sprint.name} · IP` : sprint.name,
+          name: sprintDisplayName(sprint),
           dateRange: sprintDates.formatRange(
             new Date(sprint.scheduledStartDate),
             new Date(sprint.scheduledEndDate),

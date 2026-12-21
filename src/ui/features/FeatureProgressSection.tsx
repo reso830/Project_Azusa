@@ -1,4 +1,5 @@
 import type { PageData } from './FeaturePageWorkspace';
+import { sprintDisplayName } from '@/domain/organization/cadence';
 import s from './feature-page.module.css';
 export function FeatureProgressSection({
   progress: p,
@@ -32,8 +33,7 @@ export function FeatureProgressSection({
       <div className={s.tiles}>
         {p.sprintTiles.map((t) => (
           <div key={t.iterationId}>
-            {t.name}
-            {t.kind === 'ip' && ' · IP'} {t.isCurrent && <em>NOW</em>}
+            {sprintDisplayName(t)} {t.isCurrent && <em>NOW</em>}
             <strong>{t.storyCount ? t.sp + ' SP' : '—'}</strong>
             {t.storyCount
               ? t.storyCount + (t.storyCount === 1 ? ' story' : ' stories')

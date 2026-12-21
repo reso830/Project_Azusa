@@ -82,7 +82,7 @@ npm run test:visual
 npm run test:e2e
 ```
 
-Vitest uses temporary database/backup defaults and reusable fixtures. Playwright starts its own server on `127.0.0.1:3100`, uses `.next-playwright` and `.azusa/test-playwright/`, and resets only that test storage. It does not reuse the development server. Run browser suites sequentially; bootstrap tolerates a previous force-killed test server's stale lock for up to 15 seconds. Visual tests check shell fidelity; E2E tests cover keyboard interaction, local time, persistence, errors, sibling restore, external-request isolation, and Axe accessibility. Documentation tests check files, README links, release metadata, and roadmap coverage without opening a database.
+Vitest uses temporary database/backup defaults and reusable fixtures. Playwright builds the app in `.next-playwright` and starts it on `127.0.0.1:3100` with freshly seeded `.azusa/test-playwright/` storage. Two startup-failure scenarios use a separate development server on `127.0.0.1:3101` with `.next-playwright-faults` output and `.azusa/test-playwright-faults/` storage. Both ports must be free. Run browser suites sequentially; bootstrap tolerates a previous force-killed test server's stale lock for up to 15 seconds. Visual tests check shell fidelity; E2E tests cover keyboard interaction, local time, persistence, errors, sibling restore, external-request isolation, and Axe accessibility. Documentation tests check files, README links, release metadata, and roadmap coverage without opening a database.
 
 For a production-mode local run, use `npm run build` followed by `npm run start` with the development server stopped.
 

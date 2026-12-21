@@ -7,6 +7,7 @@ const config = [
       '.azusa/**',
       '.next/**',
       '.next-playwright/**',
+      '.next-playwright-faults/**',
       'node_modules/**',
       'playwright-report/**',
       'test-results/**',

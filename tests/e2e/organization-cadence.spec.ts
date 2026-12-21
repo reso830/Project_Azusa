@@ -121,11 +121,19 @@ test('US1–US4 Organization management, persistence, shell and accessibility', 
   ).toBeVisible();
   await page.goto('/organization');
   await expect(page).toHaveURL(destinations.teams);
+  // Wait for the redirected page's client-side organization read before using the shell.
+  const panel = section(page, 'ARTs and teams');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText('Loading…')).toHaveCount(0);
   await expect(page.getByTestId('today-widget')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Context' })).toHaveCount(
     0,
   );
   await action(page, 'Open navigation').click();
+  await expect(action(page, 'Open navigation')).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await expect(
     page
       .getByRole('navigation', { name: 'Primary navigation' })

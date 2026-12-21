@@ -1,3 +1,4 @@
+import { sprintDisplayName } from '@/domain/organization/cadence';
 import { LoadPill } from './CapacitySummaryHeader';
 import type { getTeamPiCapacity } from '@/application/capacity/capacity-service';
 import Link from 'next/link';
@@ -21,7 +22,7 @@ export function capacityColumns(view: TeamPiCapacityView) {
     },
     ...view.iterations.map((sprint) => ({
       id: sprint.iterationId,
-      title: sprint.kind === 'ip' ? `${sprint.name} · IP` : sprint.name,
+      title: sprintDisplayName(sprint),
       dates: capacityDates(sprint.scheduledStartDate, sprint.scheduledEndDate),
       sprint,
     })),

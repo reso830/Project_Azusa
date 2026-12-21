@@ -1,6 +1,5 @@
 import { rm, realpath, lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { getDbContext, closeDbContext } from '../../src/persistence/client';
 import { acquirePlaywrightLock } from './acquire-playwright-lock';
 import { seedCapacityBrowserFixture } from '../../tests/support/capacity-browser-fixture';
@@ -39,44 +38,6 @@ async function main() {
     await seedCapacityBrowserFixture(db);
   } finally {
     await closeDbContext();
-  }
-  const child = spawn(
-    process.execPath,
-    [
-      require.resolve('next/dist/bin/next'),
-      'dev',
-      '--webpack',
-      '--hostname',
-      '127.0.0.1',
-      '--port',
-      '3100',
-    ],
-    {
-      stdio: 'inherit',
-      env: { ...process.env, AZUSA_DB_DIR: dbDir, AZUSA_BACKUP_DIR: backupDir },
-    },
-  );
-  for (const signal of ['SIGINT', 'SIGTERM'] as const)
-    process.on(signal, () => child.kill(signal));
-  child.on('exit', (code) => {
-    process.exitCode = code ?? 1;
-  });
-  let initialized = false;
-  for (let attempt = 0; attempt < 120 && child.exitCode === null; attempt++) {
-    try {
-      const response = await fetch('http://127.0.0.1:3100/api/health');
-      if (response.ok) {
-        initialized = true;
-        break;
-      }
-    } catch {
-      /* server is still starting */
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  if (!initialized) {
-    child.kill();
-    throw new Error('Playwright server failed to initialize');
   }
 }
 main().catch((error) => {

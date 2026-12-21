@@ -243,6 +243,9 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     const before = (await read()).sprints[1]!.plannedSp;
     await button('+ Buffer').click();
     await dialog.getByLabel('Title').fill('Reserve testing');
+    const category = dialog.getByLabel('Category');
+    await category.selectOption({ index: 1 });
+    await expect(dialog.getByLabel('Title')).toHaveValue('Reserve testing');
     await dialog.getByLabel('SP', { exact: true }).fill('4');
     await button('Create buffer').click();
     await expect
@@ -256,6 +259,8 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     await expect(dialog).toContainText(issue.message);
     await page.keyboard.press('Escape');
     await button('Reserve testing').click();
+    await category.selectOption({ index: 0 });
+    await expect(dialog.getByLabel('Title')).toHaveValue('Reserve testing');
     await dialog.getByLabel('Title').fill('Reserve fixes');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(button('Reserve fixes')).toBeVisible();

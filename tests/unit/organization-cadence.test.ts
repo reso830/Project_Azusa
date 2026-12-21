@@ -3,6 +3,7 @@ import {
   computeTeamIterationSchedule,
   dateRangesOverlap,
   formatTodaySprintLabel,
+  sprintDisplayName,
   isWeekday,
   resolveTodayCadenceStatus,
   shiftWorkdays,
@@ -30,6 +31,14 @@ const sprint = {
 };
 
 describe('organization cadence', () => {
+  it('marks IP Sprints once and preserves ordinary names', () => {
+    for (const name of ['IP Sprint', 'Sprint · IP', 'ip 1'])
+      expect(sprintDisplayName({ kind: 'ip', name })).toBe(name);
+    expect(sprintDisplayName({ kind: 'ip', name: '2710' })).toBe('2710 · IP');
+    expect(sprintDisplayName({ kind: 'development', name: '2710' })).toBe(
+      '2710',
+    );
+  });
   it('validates weekdays and shifts across weekends without changing canonical dates', () => {
     expect(isWeekday('2027-01-09')).toBe(false);
     expect(isWeekday('2027-01-10')).toBe(false);

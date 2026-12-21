@@ -85,9 +85,11 @@ export function CapacitySummaryHeader({
         planned{' '}
         <LoadPill planned={kpi.plannedSp} forecast={kpi.piForecastSpDisplay} />
       </article>
+      <span aria-hidden="true">·</span>
       <article>
         <Term name="Development capacity">{developmentDays} dev days</Term>
       </article>
+      <span aria-hidden="true">·</span>
       <article
         className={
           velocity.piOverrideValue !== null
@@ -202,6 +204,7 @@ export function CapacitySummaryHeader({
           </div>
         )}
       </article>
+      <span aria-hidden="true">·</span>
       <article>
         <div className={styles.kpiValue}>
           {view.excludedMembers.length ? (

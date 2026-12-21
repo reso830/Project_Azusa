@@ -9,6 +9,10 @@ test('Feature layout at all three widths and PI impact', async ({
   test.setTimeout(150000);
   const f = await seedBacklog(request, 'Feature visual');
   try {
+    await workItemRequest(request, 'work-items/' + f.story.id, 'PATCH', {
+      title:
+        'Review the saved payment method and verify the order confirmation for returning customers',
+    });
     await workItemRequest(
       request,
       'registry/features/' + f.feature.id + '/estimates',
@@ -42,6 +46,17 @@ test('Feature layout at all three widths and PI impact', async ({
             exact: true,
           }),
         ).toBeVisible();
+        if (tab === 'Details') {
+          await expect(
+            page.getByRole('columnheader', { name: 'Owner' }),
+          ).toHaveCSS('white-space', 'nowrap');
+          await expect(
+            page.getByText('CURRENT', { exact: true }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole('cell', { name: '05', exact: true }).first(),
+          ).toBeVisible();
+        }
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBe(width);

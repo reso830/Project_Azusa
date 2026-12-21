@@ -40,7 +40,9 @@ export function FeatureStoriesTable({
                     <strong title={c.piName ?? ''}> · Outside PI</strong>
                   )}
                 </td>
-                <td>{c.sizeSp ?? '—'}</td>
+                <td>
+                  {c.sizeSp == null ? '—' : String(c.sizeSp).padStart(2, '0')}
+                </td>
                 <td>
                   {c.owner ? (
                     <span
