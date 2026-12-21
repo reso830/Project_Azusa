@@ -406,11 +406,11 @@
 - [x] **T037** `[US5, US7]` Verify migration `0011 → 0012`, `db:backup`/`db:restore` recovery, and F004 capacity golden fixture parity
   - **Expected result**: `tests/integration/pi-board-migration-backup.test.ts`, existing F004 capacity golden unit/integration tests, and full integration suite pass on real PGlite.
 
-- [ ] **T038** `[US1–US6]` Execute full visual regression suite and review Tier 2 screenshots
+- [x] **T038** `[US1–US6]` Execute full visual regression suite and review Tier 2 screenshots
   - **Commands**: `npm run test:visual`
   - **Expected result**: All visual specs pass; Tier 2 screenshots at `1440px` reviewed against v5.0 Boards `1`, `1.1–1.3`, `1c`, `1d`, `3`, and `5w-f` (confirming documented deviations `D1–D10`).
 
-- [ ] **T039** `[US1–US7]` Execute full E2E and accessibility suite
+- [x] **T039** `[US1–US7]` Execute full E2E and accessibility suite
   - **Commands**: `npm run test:e2e`
   - **Expected result**: All E2E specs and `@axe-core/playwright` checks (`1440px`, `1024px`, `768px`) pass with zero violations.
 
@@ -419,13 +419,50 @@
 
 - [x] **T041** `[US7]` Populate `## Verification Record` below with exact verification date, branch, verified source commit SHA, working-tree status, command results, workflows executed, and any residual risks or skipped checks.
 
-- [ ] **T042** `[US1–US7]` Prepare concise Operator UAT checklist from US1–US7 Independent Tests and hand off for explicit operator acceptance (keep F009 roadmap checkbox unchecked until explicit operator acceptance).
+- [x] **T042** `[US1–US7]` Prepare concise Operator UAT checklist from US1–US7 Independent Tests and hand off for explicit operator acceptance (keep F009 roadmap checkbox unchecked until explicit operator acceptance).
 
 **Checkpoint**: All mandatory verification requirements pass and are recorded; feature is ready for Operator UAT.
 
 ---
 
 ## Verification Record
+
+### F009 — PASS — 2026-12-21
+
+Verified source `5d2d66296bbfbcdbf23c9a0d1b16ad6f365aba28` on `009-team-pi-board-allocation`. All tracked inputs were clean. An unrelated untracked `debug.log` was excluded. This record is a subsequent documentation-only update.
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| `npm run test:run` | PASS | 423 tests in 64 files, including real PGlite migration 0011 → 0012, backup/restore, F004 golden fixtures and lock aliases |
+| `npm run lint` | PASS | Exit 0 |
+| `npm run format:check` | PASS | Exit 0 |
+| `npm run typecheck` | PASS | Exit 0 |
+| `npm run build` | PASS | Production build, exit 0 |
+| `npm run test:e2e` | PASS | 46/46 in 6.0 minutes, including Preferences → Capacity → Calendar and axe at 1440, 1024 and 768px |
+| `npm run test:visual` | PASS | 41/41 in 3.5 minutes, run separately before E2E |
+
+An earlier run at `81aadef` passed 46/46 E2E but failed the 1440px Capacity center alignment assertion (40/41 visual). The corrected CSS gives all summary items a shared row height. The test assertion is unchanged.
+
+The Preferences test waits for the canonical Capacity URL and persisted Team and PI before Calendar navigation. Production (3100) and fault simulation (3101) used separate Next.js output directories and databases. Both servers released their ports.
+
+Chromium covered US1–US7 across board layout, zoom, filters, legend, card and lane persistence, scheduling confirmations and guards, Buffers, Plan Checks, Capacity inputs and allocation, Feature roll-up, Stories, Discussion, History, impact previews and Glossary. An additional production walkthrough on an isolated seeded database recovered from a simulated 503 with Retry, resized a lane by keyboard, dragged a Feature bar from (28, 263) to (28, 279), confirmed its position after reloading and reopening Features, and followed its link.
+
+Reviewed 1440px Fit and full board, Move, Stretch, blocked hint, Plan Checks, Legend, Capacity and Feature Details against v5.0 Boards 1, 1.1–1.3, 1c, 1d, 3 and 5w-f with D1–D10, plus compact Fit and the velocity override separator. Screenshots use fixture data. No mandatory checks skipped or unresolved failures. Operator acceptance remains pending.
+
+### T042 — Operator UAT
+
+- [ ] US1 — Check sticky headers and lanes, Fit, Sprint zoom, Highlight and Legend.
+- [ ] US2 — Drag and resize, reload, then try Move, Stretch, Commit and blocked scheduling.
+- [ ] US3 — Check derived Feature spans and vertical placement after reopening Features.
+- [ ] US4 — Create, move and delete a Buffer. Locate a live load issue through Plan Checks.
+- [ ] US5 — Compare Capacity loads, velocity override, deduction modes and 100% allocation validation.
+- [ ] US6 — Add a Story and comment, check progress and history, and preview Project and PI changes.
+- [ ] US7 — Check Glossary navigation and confirm board data survives backup and restore in an isolated test environment.
+
+The F009 roadmap remains unchecked pending explicit operator acceptance.
+
+## Historical verification — superseded by the pass above
+
 
 ### Findings follow-up — 2026-12-21
 
