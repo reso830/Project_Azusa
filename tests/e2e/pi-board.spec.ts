@@ -398,6 +398,43 @@ test('Team buffers lane supports keyboard resize and feeds live Planned SP', asy
     await grip.press('Shift+ArrowUp');
     await expect(grip).toHaveAttribute('aria-valuenow', String(height));
     expect((await read()).sprints[1]?.plannedSp).toBe(7);
+    // Simulate the source Sprint ending with just one eligible destination.
+    const board = await read();
+    const buffer = board.buffers[0]!;
+    await page.route(
+      '**/api/pi-board?*',
+      (route) =>
+        route.fulfill({
+          json: {
+            ...board,
+            sprints: board.sprints.map((s) => ({
+              ...s,
+              isEnded: s.iterationId === buffer.iterationId || s.isEnded,
+              isStarted: s.iterationId === f.empty.id,
+            })),
+          },
+        }),
+      { times: 1 },
+    );
+    await page.reload();
+    await page
+      .getByRole('button', { name: buffer.title, exact: true })
+      .press('Enter');
+    const picker = page.getByRole('combobox', {
+      name: 'Move buffer to Sprint',
+    });
+    await expect(picker).toBeEnabled();
+    await expect(picker.getByRole('option')).toHaveCount(2);
+    await picker.press('ArrowDown');
+    await page
+      .getByRole('button', { name: 'Confirm', exact: true })
+      .press('Enter');
+    await expect
+      .poll(
+        async () =>
+          (await read()).buffers.find((c) => c.id === buffer.id)?.iterationId,
+      )
+      .toBe(f.future.id);
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'PI', exact: true })

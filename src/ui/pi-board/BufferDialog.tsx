@@ -38,7 +38,9 @@ export function BufferDialog({
     c && !b.members.some((m) => m.id === c.holder.id)
       ? [c.holder, ...b.members]
       : b.members;
-  const eligible = b.sprints.filter((x) => !x.isEnded && !x.isStarted);
+  const eligible = b.sprints.filter(
+    (x) => !x.isEnded && !x.isStarted && x.iterationId !== c?.iterationId,
+  );
   const source = c && b.sprints[c.sprintIndex];
   if (drop)
     return (
@@ -123,22 +125,16 @@ export function BufferDialog({
                   aria-label="Move buffer to Sprint"
                   value=""
                   disabled={
-                    busy ||
-                    dirty ||
-                    source?.isStarted ||
-                    source?.isEnded ||
-                    eligible.length < 2
+                    busy || dirty || source?.isStarted || !eligible.length
                   }
                   onChange={(e) => move(e.target.value)}
                 >
                   <option value="">{source?.name}</option>
-                  {eligible
-                    .filter((s) => s.iterationId !== c.iterationId)
-                    .map((s) => (
-                      <option key={s.iterationId} value={s.iterationId}>
-                        {s.name}
-                      </option>
-                    ))}
+                  {eligible.map((s) => (
+                    <option key={s.iterationId} value={s.iterationId}>
+                      {s.name}
+                    </option>
+                  ))}
                 </select>
                 {dirty && (
                   <small>Save changes before moving this buffer.</small>
