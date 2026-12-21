@@ -427,6 +427,14 @@
 
 ## Verification Record
 
+### PR #18 review follow-up — 2026-12-21
+
+Focused checks passed on the changes committed as `738b45af16548257532ccd4dac5bf0fda3e3ddc0` on `009-team-pi-board-allocation`. The tracked tree was clean after the source commit. The checks below supplement the original Phase 06 record. Operator UAT remains pending.
+
+- `npm run test:run -- pi-board feature-page seed-mock-data registry-service capacity-persistence` passed 47/47 across eight files after updating the Sprint totals and archival assertions for the additional seeded Buffer.
+- `playwright test pi-board.spec.ts feature-page.spec.ts --workers=1` passed 5/5 on Chromium, including the delayed layout save across a View change, pending Feature edits, actor names, keyboard Buffer movement with load confirmation, and responsive visual and accessibility checks.
+- Typecheck, lint, changed-file Prettier and whitespace checks passed. The production Playwright build succeeded.
+
 ### F009 — PASS — 2026-12-21
 
 Verified source `5d2d66296bbfbcdbf23c9a0d1b16ad6f365aba28` on `009-team-pi-board-allocation`. All tracked inputs were clean. An unrelated untracked `debug.log` was excluded. This record is a subsequent documentation-only update.
