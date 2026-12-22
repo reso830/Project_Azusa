@@ -1,3 +1,4 @@
+import { invalidateWorkItemBoardPlacementsInTx } from '../pi-board/placement-store';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import {
@@ -331,6 +332,8 @@ export async function moveBacklogItem(
       actor,
       clockOptions,
     );
+    if (sprintChange.changed)
+      await invalidateWorkItemBoardPlacementsInTx(tx, [item.id]);
     const computeRank = async () =>
       computeAnchoredRank(
         await tx

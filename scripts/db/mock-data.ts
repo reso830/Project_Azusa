@@ -1,3 +1,5 @@
+import { createBuffer } from '../../src/application/pi-board/buffer-service';
+import { addFeatureComment } from '../../src/application/registry/registry-service';
 import { eq, sql } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { createMilestone } from '@/application/calendar/calendar-service';
@@ -21,6 +23,7 @@ import {
   createFeature,
   createProject,
 } from '@/application/registry/registry-service';
+import { updateTeamDefaults } from '@/application/settings/team-defaults-service';
 import { createTemplateItem } from '@/application/work-items/checklist-template-service';
 import { createTag } from '@/application/work-items/tag-service';
 import {
@@ -68,6 +71,9 @@ export async function seedMockData(
     trainId: otherArt.id,
     name: 'Osprey',
   });
+  // Without a velocity no Sprint has a forecast, so load and Plan Checks stay empty.
+  for (const { id } of [kestrel, heron, osprey])
+    await updateTeamDefaults(db, { teamId: id, seedNormalizedVelocity: 1 });
   const manila = await createLocation(db, {
     code: 'MNL',
     name: 'Manila',
@@ -246,6 +252,14 @@ export async function seedMockData(
     piId: pi.id,
     name: 'Address book',
     colorToken: 'moss',
+  });
+  // No Stories yet: the PI board's Features view counts it as unscheduled.
+  await createFeature(db, {
+    projectId: refunds.id,
+    owningTeamId: kestrel.id,
+    piId: pi.id,
+    name: 'Refund reasons',
+    colorToken: 'sand',
   });
   const passkeys = await createFeature(db, {
     projectId: identity.id,
@@ -838,5 +852,49 @@ export async function seedMockData(
   await createTag(db, { name: 'unused-tag' });
 
   const { items } = await listWorkItems(db, { includeRemoved: true });
+  await createBuffer(
+    db,
+    {
+      teamId: kestrel.id,
+      piId: pi.id,
+      iterationId: sprint3.id,
+      categoryId: bug,
+      holderMemberId: lee.id,
+      title: 'Bugfix buffer',
+      sizeSp: 8,
+      note: 'Reserve for triage.',
+    },
+    { today },
+  );
+  // Brings Sprint 3 into the green band, so the board shows all three load bands.
+  await createBuffer(
+    db,
+    {
+      teamId: kestrel.id,
+      piId: pi.id,
+      iterationId: sprint3.id,
+      categoryId: enabler,
+      holderMemberId: raj.id,
+      title: 'Enabler buffer',
+      sizeSp: 8,
+    },
+    { today },
+  );
+  await createBuffer(
+    db,
+    {
+      teamId: kestrel.id,
+      piId: nextPi.id,
+      iterationId: sprint4.id,
+      categoryId: feature,
+      holderMemberId: noor.id,
+      title: 'Feature buffer',
+      sizeSp: 5,
+    },
+    { today },
+  );
+  await addFeatureComment(db, savedCards.id, {
+    body: 'Confirm the saved card flow with the payment provider.',
+  });
   return { workItems: items.length };
 }

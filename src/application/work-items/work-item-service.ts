@@ -1,3 +1,4 @@
+import { invalidateWorkItemBoardPlacementsInTx } from '../pi-board/placement-store';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import {
@@ -495,6 +496,12 @@ export async function updateWorkItem(
       }
     }
     const updated = await updateLockedItem(tx, id, actor, patch);
+    if (
+      item.sprintId !== updated.sprintId ||
+      item.projectId !== updated.projectId ||
+      item.commitmentType !== updated.commitmentType
+    )
+      await invalidateWorkItemBoardPlacementsInTx(tx, [id]);
     await recordPatchHistory(tx, actor, item, updated, sprintChange.summary);
     if (
       recategorized &&

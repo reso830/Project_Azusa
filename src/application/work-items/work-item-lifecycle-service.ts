@@ -1,3 +1,4 @@
+import { invalidateWorkItemBoardPlacementsInTx } from '../pi-board/placement-store';
 import { asc, eq } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import {
@@ -180,6 +181,7 @@ export async function removeWorkItem(
     const item = await lockEditableWorkItem(tx, id);
     if (item.isRemoved)
       throw new ConflictError('The work item is already Removed.');
+    await invalidateWorkItemBoardPlacementsInTx(tx, [id]);
     if (!isRemovedReasonForType(item.itemType, reason))
       throw new ValidationError(
         'Choose a Removal reason for this work item type.',
@@ -250,6 +252,7 @@ async function deleteLockedItem(
   // F012/F013 supply this callback once authoritative commitment tables exist.
   if (await options.hasCommitmentHistory?.(tx, item.id))
     throw new ConflictError('In a PI or Sprint commitment: use Remove.');
+  await invalidateWorkItemBoardPlacementsInTx(tx, [item.id]);
   await tx.delete(workItems).where(eq(workItems.id, item.id));
   return { id: item.id, workItemKey: item.workItemKey };
 }
@@ -464,6 +467,7 @@ export async function moveWorkItemTeam(
           .from(features)
           .where(eq(features.id, item.featureId))
       : [];
+    await invalidateWorkItemBoardPlacementsInTx(tx, [id]);
     const sprintChange = await applySprintChangeInTx(tx, item, null, actor, {
       ...options,
       skipHistoryWrite: true,

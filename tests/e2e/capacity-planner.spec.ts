@@ -31,7 +31,7 @@ async function capacity(
 async function openCapacity(page: Page, team = ids.team, pi = ids.pi) {
   await page.goto(`/capacity?teamId=${team}&piId=${pi}`);
   await expect(
-    page.getByRole('region', { name: 'Capacity summary' }),
+    page.getByRole('article', { name: 'Normalized velocity' }),
   ).toBeVisible();
 }
 
@@ -192,10 +192,9 @@ async function expectGoldenPlan(
   expect(
     view.iterations.map(({ forecastSpDisplay }) => forecastSpDisplay),
   ).toEqual(forecasts);
-  await expect(summary).toContainText(`${piDays} days`);
   await expect(
-    summary.getByRole('button', { name: 'Inspect PI forecast' }),
-  ).toHaveText(piForecast + ' SP');
+    summary.getByRole('button', { name: 'Forecast SP', exact: true }),
+  ).toBeVisible();
   await expect(
     memberTable
       .getByRole('row', { name: /^Team dev days/ })
@@ -205,7 +204,10 @@ async function expectGoldenPlan(
     ...sprintDays.map((days) => String(Math.round(days * 10) / 10)),
   ]);
   await expect(
-    allocation.getByRole('row', { name: /^Forecast SP/ }).getByRole('button'),
+    allocation
+      .getByRole('row', { name: /^Forecast SP/ })
+      .locator('td')
+      .getByRole('button'),
   ).toHaveText([piForecast, ...forecasts].map((forecast) => `${forecast} SP`));
   for (const [index, category] of SAMPLE_CATEGORY_CATALOG.filter(
     ({ kind }) => kind === 'development',
@@ -216,7 +218,7 @@ async function expectGoldenPlan(
       .locator('..');
     await expect(row.getByRole('cell')).toHaveText(
       [piBudgets[index], ...sprintBudgets.map((sprint) => sprint[index])].map(
-        (budget) => `— / ${budget}`,
+        (budget) => `0 / ${budget}`,
       ),
     );
   }
@@ -241,7 +243,7 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await page.clock.setFixedTime(new Date('2027-02-05T06:11:00.000Z'));
     await openCapacity(page);
     await expect(page).toHaveURL(/\/capacity$/);
-    const summary = page.getByRole('region', { name: 'Capacity summary' });
+    const summary = page.getByRole('main');
     const context = page.getByRole('navigation', { name: 'Context' });
     const memberTable = page.getByRole('region', {
       name: 'Member capacity table',
@@ -254,13 +256,44 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
       summary
         .getByRole('button', { name: 'Edit PI velocity override' })
         .click();
-    await expect(summary).toContainText('Not yet available');
-    await expect(summary.getByTitle('Velocity source: Unset')).toBeVisible();
-    await expect(summary).toContainText('7.5 FTE');
-    await summary.getByRole('button', { name: 'Excluded members (2)' }).click();
-    await expect(page.getByText(/Maya Santos · SM/)).toBeVisible();
-    await expect(page.getByText(/Pat Reyes · PO/)).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(
+      summary
+        .getByRole('row', { name: /^Planned SP/ })
+        .locator('td strong')
+        .first(),
+    ).toContainText('0');
+    await expect(
+      summary.locator('[aria-describedby="velocity-source"]', {
+        hasText: 'Velocity source: Unset',
+      }),
+    ).toBeVisible();
+    await expect(summary).not.toContainText('7.5 FTE');
+    await expect(
+      summary.getByRole('button', { name: /Excluded members/ }),
+    ).toHaveCount(0);
+    await expect(
+      summary
+        .getByRole('article', { name: 'Normalized velocity' })
+        .locator('[title]'),
+    ).toHaveCount(0);
+    const edit = summary.getByRole('button', {
+      name: 'Edit PI velocity override',
+    });
+    await edit.hover();
+    const hint = summary
+      .getByRole('tooltip')
+      .filter({ hasText: 'Override for this PI' });
+    await expect(hint).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(hint).toHaveCSS('background-color', 'rgb(26, 27, 34)');
+    await page.mouse.move(1, 1);
+    await expect(hint).toBeHidden();
+    await edit.focus();
+    await page.keyboard.press('Tab');
+    await expect(
+      summary
+        .getByRole('tooltip')
+        .filter({ hasText: 'Velocity source: Unset' }),
+    ).toBeVisible();
 
     await editVelocity();
     const overrideField = velocity.getByLabel('PI velocity override');
@@ -292,13 +325,38 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await openCapacity(page);
     await page.reload();
     await expect(
-      summary.getByTitle('Velocity source: Manual seed'),
+      summary.locator('[aria-describedby="velocity-source"]', {
+        hasText: 'Velocity source: Manual seed',
+      }),
     ).toBeVisible();
-    await expect(allocation).toContainText('Total 100% ✓');
+    await expect(allocation).toContainText('Total 100%');
     await expect(
-      summary.getByRole('button', { name: 'Inspect PI forecast' }),
+      summary.getByRole('button', { name: 'Forecast SP', exact: true }),
     ).toBeVisible();
 
+    const adjust = allocation
+      .getByRole('button', { name: /^Adjust .* allocation,/ })
+      .first();
+    await adjust.click();
+    const percents = allocation.getByRole('spinbutton');
+    const prior = [
+      Number(await percents.nth(0).inputValue()),
+      Number(await percents.nth(1).inputValue()),
+    ];
+    await percents.nth(0).fill(String(prior[0]! - 1));
+    const submit = page.getByRole('button', { name: 'Save PI allocation' });
+    await expect(submit).toBeDisabled();
+    await percents.nth(1).fill(String(prior[1]! + 1));
+    await submit.click();
+    await expect(adjust).toContainText(String(prior[0]! - 1) + '%');
+    await adjust.click();
+    await page.getByRole('button', { name: 'Reset to Team defaults' }).click();
+    await expect(submit).toBeHidden();
+    await expect(adjust).toBeEnabled();
+    await expect(adjust).not.toContainText(String(prior[0]! - 1) + '%');
+    await prepareCapacityCatalog(request);
+    await page.reload();
+    await expect(adjust).toContainText(String(prior[0]) + '%');
     const bulkApply = page.getByRole('button', { name: 'Bulk apply' });
     await page
       .getByRole('button', { name: 'Bulk overhead for General work' })
@@ -415,11 +473,23 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     expect(afterHours.kpi.piDevDaysRaw).toBeLessThan(
       beforeHours.kpi.piDevDaysRaw,
     );
-    await page.getByRole('radio', { name: '% of available capacity' }).check();
-    await saveTeam();
+    await openCapacity(page);
+    const mode = page.getByRole('group', { name: 'Deduction mode' });
+    const percentMode = mode.getByRole('button', { name: '% of available' });
+    await mode.getByRole('button', { name: 'Fixed hours' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(percentMode).toBeFocused();
+    await expect(mode.getByRole('tooltip')).toBeVisible();
+    await expect(percentMode).toHaveAccessibleDescription(
+      /Existing PI deductions stay unchanged/,
+    );
+    await percentMode.click();
     await expect
       .poll(async () => (await stored()).team.deductionMode)
       .toBe('percent');
+    expect(
+      (await stored()).overheadCategories.map((row) => row.piTotalHours),
+    ).toEqual(afterHours.overheadCategories.map((row) => row.piTotalHours));
     await openCapacity(page);
     await page
       .getByRole('button', { name: 'Bulk overhead for General work' })
@@ -459,8 +529,16 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
       name: 'Reset PI velocity override',
     });
     await expect(resetVelocity).toBeEnabled();
+    await resetVelocity.hover();
     await expect(
-      summary.getByTitle('Velocity source: PI override'),
+      summary
+        .getByRole('tooltip')
+        .filter({ hasText: 'Reset to Manual seed (0.92)' }),
+    ).toBeVisible();
+    await expect(
+      summary.locator('[aria-describedby="velocity-source"]', {
+        hasText: 'Velocity source: PI override',
+      }),
     ).toBeVisible();
     expect((await stored()).kpi.piForecastSpDisplay).toBeGreaterThan(
       baseline.kpi.piForecastSpDisplay!,
@@ -472,7 +550,9 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await resetVelocity.click();
     await expect(resetVelocity).toHaveCount(0);
     await expect(
-      summary.getByTitle('Velocity source: Manual seed'),
+      summary.locator('[aria-describedby="velocity-source"]', {
+        hasText: 'Velocity source: Manual seed',
+      }),
     ).toBeVisible();
 
     const override = await request.put('/api/capacity/overhead-deductions', {
@@ -527,7 +607,7 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await expect(
       page.getByText(/Drift warning|Invalid allocation/),
     ).toBeVisible();
-    await expect(allocation.getByText('Total 100% ✓')).toHaveCount(0);
+    await expect(allocation.getByText('Total 100%')).toHaveCount(0);
     await expect(
       page
         .getByRole('main')
@@ -544,7 +624,11 @@ test('persists planner inputs, explains capacity, and keeps URL selection and ac
     await expect(context).toContainText('Delivery ART');
     await expect(context).toContainText('Delivery PI');
     await expect(page.getByText('This PI has no Iterations.')).toBeVisible();
-    await expect(summary.getByTitle('Velocity source: Unset')).toBeVisible();
+    await expect(
+      summary.locator('[aria-describedby="velocity-source"]', {
+        hasText: 'Velocity source: Unset',
+      }),
+    ).toBeVisible();
     await expect(page.getByText('No eligible Team members.')).toBeVisible();
     await context.getByRole('button', { name: /Switch Team/ }).click();
     await page

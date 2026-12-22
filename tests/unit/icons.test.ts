@@ -3,10 +3,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { kumikoIcons } from '../../src/ui/icons/kumiko-icons';
 import { KumikoIcon } from '../../src/ui/icons/KumikoIcon';
-it('preserves all 48 icons and their common SVG geometry', () => {
-  expect(Object.keys(kumikoIcons)).toHaveLength(48);
+it('preserves all 51 icons and their common SVG geometry', () => {
+  expect(Object.keys(kumikoIcons)).toHaveLength(51);
   expect(Object.keys(kumikoIcons).sort()).toEqual(
-    'projects,team-board,art-board,pi-brief,capacity,backlog,sprint-plan,iteration,dashboard,settings,search,add,filter,export,present,refresh,chevron,expand,copy-link,more,edit,close-item,check,close,arrow-right,drag,legend,dependency,dependency-external,delivery-flow,objective,risk,warning,velocity,calendar,info,lock,unlock,flag-missed,flag-aging,flag-blocked,commit-committed,commit-stretch,commit-buffer,location,clock,members,asanoha'
+    'projects,team-board,art-board,pi-brief,capacity,backlog,sprint-plan,iteration,dashboard,settings,search,add,filter,export,present,refresh,chevron,expand,copy-link,more,edit,close-item,check,close,arrow-right,drag,legend,dependency,dependency-external,delivery-flow,objective,risk,warning,velocity,calendar,info,lock,unlock,flag-missed,flag-aging,flag-blocked,status-not-started,status-in-progress,status-done,commit-committed,commit-stretch,commit-buffer,location,clock,members,asanoha'
       .split(',')
       .sort(),
   );
@@ -30,6 +30,9 @@ it('preserves all 48 icons and their common SVG geometry', () => {
     'flag-missed',
     'flag-aging',
     'flag-blocked',
+    'status-not-started',
+    'status-in-progress',
+    'status-done',
     'commit-committed',
     'commit-stretch',
     'commit-buffer',
@@ -43,7 +46,10 @@ it('preserves the semantic glyph fills and contrast strokes', () => {
     'flag-missed': ['fill="#D9443A"', 'fill="#FFFFFF"', 'stroke="#FFFFFF"'],
     'flag-aging': ['fill="#E39A1B"', 'stroke="#1A1B22"'],
     'flag-blocked': ['fill="#D9443A"', 'fill="#FFFFFF"'],
-    'commit-committed': ['fill="#3E9A5B"', 'stroke="#FFFFFF"'],
+    'status-not-started': ['stroke="#67635C"', '<circle'],
+    'status-in-progress': ['fill="#2F62C8"'],
+    'status-done': ['fill="#2E7D46"', 'stroke="#FFFFFF"'],
+    'commit-committed': ['M12 6 L17.2 9', 'fill="#3E9A5B"', 'stroke="#FFFFFF"'],
     'commit-stretch': ['fill="#F2C230"', 'fill="none"', 'stroke="#1A1B22"'],
     'commit-buffer': ['stroke="#8A8D96"', 'stroke-dasharray="2.6 2"'],
   } as const;

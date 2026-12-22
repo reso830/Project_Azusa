@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.11.0 includes F001–F008, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
+Azusa 0.12.0 includes F001–F009, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
 
 ## Entry points and boundaries
 
@@ -15,14 +15,14 @@ Azusa 0.11.0 includes F001–F008, F020 Settings Consolidation & M0 Alignment, F
 | [`src/persistence/schema/`](../src/persistence/schema/)                       | `common.ts` provides audit columns; `app-metadata.ts` is F001's only application table; `index.ts` exports the schema.                                                                                                                                                                     |
 | [`src/persistence/migrations/`](../src/persistence/migrations/)               | SQL, Drizzle journal, and generation snapshots belong together. `migrate.ts` runs migrations/seeding under caller-owned locking; it does not make the backup decision.                                                                                                                     |
 | [`scripts/db/`](../scripts/db/)                                               | npm CLI adapters for migration, backup, restore, and mock-data seeding; JSON output and nonzero failure exits. `db:seed` only creates new throwaway databases; its data is in `mock-data.ts`.                                                                                                                                                                                                    |
-| [`scripts/test/`](../scripts/test/)                                           | Browser bootstrap resets isolated storage, seeds it, and starts Next on port 3100. `acquire-playwright-lock.ts` adds test-only stale-lock retry; production acquisition remains fail-fast.                                                                                                 |
+| [`scripts/test/`](../scripts/test/)                                           | Browser bootstrap resets and seeds isolated storage. Playwright owns the Next processes on ports 3100 and 3101. `acquire-playwright-lock.ts` adds test-only stale-lock retry; production acquisition remains fail-fast.                                                                                                 |
 | [`tests/unit/`](../tests/unit/)                                               | Rules/contracts, icons, error/lock regressions, and `docs-completeness.test.ts`.                                                                                                                                                                                                           |
 | [`tests/integration/`](../tests/integration/)                                 | Real PGlite restart, upgrade, backup, lock-loss, and promotion scenarios. Reuse `tests/support/backup-fixture.ts` where appropriate.                                                                                                                                                       |
 | `tests/e2e/`, `tests/visual/`, `tests/support/`                               | Browser acceptance/accessibility, shell fidelity, and shared non-spec helpers. Never import helpers from another `.spec.ts` file.                                                                                                                                                          |
 | [`docs/`](../docs/)                                                           | Roadmap, feature briefs, handoff archives, architecture, operations. [Index](../README.md) links the current artifacts.                                                                                                                                                                    |
 | [`specs/001-application-foundations/`](../specs/001-application-foundations/) | F001 specification, plan, tasks/verification, contracts, research, quickstart.                                                                                                                                                                                                             |
 | `.specify/`, `scripts/prompts/`                                               | Constitution/templates and per-step workflow instructions.                                                                                                                                                                                                                                 |
-| [`.github/workflows/`](../.github/workflows/)                                 | `ci.yml` runs on pushes to `main` and every PR commit: lint, format, typecheck, Vitest, build, then Playwright e2e and visual sequentially (shared port 3100).                                                                                                                              |
+| [`.github/workflows/`](../.github/workflows/)                                 | `ci.yml` runs on pushes to `main` and every PR commit: lint, format, typecheck, Vitest, build, then Playwright e2e and visual sequentially (shared ports 3100 and 3101).                                                                                                                              |
 
 Request flow: `app adapter → application service → domain validation + persistence → UI/HTTP response`. Client components never open database files. Server startup and `db:migrate` share backup/recovery orchestration through `getDbContext()`; the migration runner assumes its caller owns the lock.
 
@@ -148,6 +148,18 @@ See the [F007 package](../specs/007-work-item-management/) and [ADR 0009](archit
 
 See the [F008 package](../specs/008-team-backlog/) and [ADR 0010](architecture/decisions/0010-team-backlog.md).
 
+## F009 Team PI Board and Allocation
+
+| Area | Start here |
+| --- | --- |
+| Planning rules | [Board domain](../src/domain/pi-board/) for placement, fence classification, Buffers, and load checks. [Feature roll-up](../src/domain/registry/feature-rollup.ts) for status, progress, and derived spans. |
+| Board requests | [API routes](../src/app/api/pi-board/) and [board services](../src/application/pi-board/) for reads, layout writes, and transactional drops using F008 scheduling. |
+| Board and planner | [Home route](../src/app/page.tsx), [board components](../src/ui/pi-board/), and [Capacity planner](../src/ui/capacity/) for the canvas, Plan checks, live allocations, and deduction defaults. |
+| Feature details | [Feature route](../src/app/features/%5Bid%5D/) and [Feature components](../src/ui/features/) for progress, discussion, history, and move previews. |
+| Storage | [Board schema](../src/persistence/schema/pi-board.ts), [migration 0012](../src/persistence/migrations/0012_team_pi_board_allocation.sql), and [migration 0013](../src/persistence/migrations/0013_optional_buffer_holder.sql). |
+
+See the [F009 package](../specs/009-team-pi-board-allocation/) and [ADR 0011](architecture/decisions/0011-team-pi-board-allocation.md).
+
 ## Common modification paths
 
 | Feature ownership                                                              | Focused path                                                                                                                                                      |
@@ -168,4 +180,4 @@ For persisted changes, update schema, generate/review explicit migration SQL and
 
 The browser bootstrap seeds the F004 fixture ARTs as archived. Specs that use the fixture activate both ARTs and rearchive them in cleanup. Specs that query unfiltered Organization data may see those archived fixture records.
 
-Use focused tests while editing, then the required broader gates when ready. Browser suites share port 3100/storage and run sequentially. Test-server startup allows 180 seconds for database seeding and cold compilation; the two nine-route workflows allow 90 seconds each. These test-only budgets do not change production lock timing. Keep `.next-playwright` separate from `.next`; never run a default dev server and production build against the same output directory. Vitest defaults are temporary; Playwright uses `.azusa/test-playwright/`. See [architecture](architecture/overview.md) and the [runbook](operations/database-and-recovery.md) for runtime and storage tradeoffs.
+Use focused tests while editing, then the required broader gates when ready. Browser suites run sequentially. Playwright allows 300 seconds for seeding, building and starting the app on port 3100. Only simulated startup failures use the development server on port 3101 (180 seconds, separate `.azusa/test-playwright-faults/` storage). These test-only budgets do not change production lock timing. Keep `.next-playwright` separate from `.next`; never run a default dev server and production build against the same output directory. Vitest defaults are temporary; Playwright uses `.azusa/test-playwright/`. See [architecture](architecture/overview.md) and the [runbook](operations/database-and-recovery.md) for runtime and storage tradeoffs.

@@ -1,3 +1,8 @@
+import { GlossaryTerm } from '../glossary/GlossaryTerm';
+import { KumikoIcon } from '../icons/KumikoIcon';
+import { sprintDisplayName } from '@/domain/organization/cadence';
+import { LoadPill } from './CapacitySummaryHeader';
+import type { getTeamPiCapacity } from '@/application/capacity/capacity-service';
 import Link from 'next/link';
 import type { CapacityMutation } from './CapacityPlannerWorkspace';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -19,7 +24,7 @@ export function capacityColumns(view: TeamPiCapacityView) {
     },
     ...view.iterations.map((sprint) => ({
       id: sprint.iterationId,
-      title: sprint.kind === 'ip' ? `${sprint.name} · IP` : sprint.name,
+      title: sprintDisplayName(sprint),
       dates: capacityDates(sprint.scheduledStartDate, sprint.scheduledEndDate),
       sprint,
     })),
@@ -90,6 +95,12 @@ export function TeamAllocationMatrix({
 }) {
   const columns = capacityColumns(view);
   const { allocation, overheadCategories } = view;
+  const archived =
+    (
+      allocation as Partial<
+        Awaited<ReturnType<typeof getTeamPiCapacity>>['allocation']
+      >
+    ).archivedPlannedCategories ?? [];
   const [draft, setDraft] = useState<Record<string, string>>();
   const activeCategory = useRef<string>(undefined);
   const query = { teamId: view.team.id, piId: view.pi.id };
@@ -182,7 +193,8 @@ export function TeamAllocationMatrix({
             <tbody>
               <tr className={styles.forecast}>
                 <th scope="row">
-                  Forecast SP {allocation.isValid && <small> · 100%</small>}
+                  <GlossaryTerm termId="forecast-sp">Forecast SP</GlossaryTerm>{' '}
+                  {allocation.isValid && <small> · 100%</small>}
                 </th>
                 {columns.map(({ id, title, sprint }) => (
                   <td key={id}>
@@ -273,8 +285,35 @@ export function TeamAllocationMatrix({
                     ...category.byIteration.map((item) => item.budgetSpDisplay),
                   ].map((budget, index) => (
                     <td key={columns[index]?.id}>
-                      <strong>—</strong>{' '}
+                      <strong>
+                        {(index
+                          ? category.byIteration[index - 1]?.plannedSp
+                          : category.piPlannedSp) ?? '—'}
+                      </strong>{' '}
                       <small>/ {capacityNumber(budget)}</small>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              {archived.map((row) => (
+                <tr key={row.categoryId}>
+                  <th scope="row">
+                    <span
+                      style={{
+                        borderLeft: '4px solid ' + row.color,
+                        paddingLeft: 8,
+                      }}
+                    >
+                      {row.categoryName} · Archived
+                    </span>
+                  </th>
+                  <td>{row.piPlannedSp} / —</td>
+                  {view.iterations.map((i) => (
+                    <td key={i.iterationId}>
+                      {row.byIteration.find(
+                        (x) => x.iterationId === i.iterationId,
+                      )?.plannedSp ?? 0}{' '}
+                      / —
                     </td>
                   ))}
                 </tr>
@@ -284,15 +323,19 @@ export function TeamAllocationMatrix({
               <tr>
                 <th scope="row">
                   <div className={styles.rowSplit}>
-                    Planned SP{' '}
+                    <GlossaryTerm termId="planned-sp">Planned SP</GlossaryTerm>
                     {allocation.isValid && (
-                      <span className={styles.valid}>Total 100% ✓</span>
+                      <span className={styles.valid}>
+                        <KumikoIcon name="check" size={13} /> Total 100%
+                      </span>
                     )}
                   </div>
                 </th>
                 {columns.map(({ id, sprint }) => (
                   <td key={id}>
-                    <strong>—</strong>{' '}
+                    <strong>
+                      {(sprint ? sprint.plannedSp : view.kpi.plannedSp) ?? '—'}
+                    </strong>{' '}
                     <small>
                       /{' '}
                       {capacityNumber(
@@ -300,7 +343,15 @@ export function TeamAllocationMatrix({
                           ? sprint.forecastSpDisplay
                           : view.kpi.piForecastSpDisplay,
                       )}
-                    </small>
+                    </small>{' '}
+                    <LoadPill
+                      planned={sprint ? sprint.plannedSp : view.kpi.plannedSp}
+                      forecast={
+                        sprint
+                          ? sprint.forecastSpDisplay
+                          : view.kpi.piForecastSpDisplay
+                      }
+                    />
                   </td>
                 ))}
               </tr>
@@ -310,9 +361,13 @@ export function TeamAllocationMatrix({
         {editable && draft && (
           <div className={styles.allocationEditor}>
             <p className={valid ? styles.valid : styles.warning} role="status">
-              {valid
-                ? 'Development total 100% ✓'
-                : `Development total ${total}% (100% required)`}
+              {valid ? (
+                <>
+                  Development total 100% <KumikoIcon name="check" size={13} />
+                </>
+              ) : (
+                `Development total ${total}% (100% required)`
+              )}
             </p>
             <div className={styles.allocationActions}>
               <button

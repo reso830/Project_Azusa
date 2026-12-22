@@ -614,6 +614,14 @@ export function calculateTeamPiCapacity(
     team,
     pi,
     velocity,
+    ...(velocity.piOverrideValue !== null
+      ? {
+          velocityAfterReset: resolveNormalizedVelocity({
+            ...velocityInputs,
+            piOverride: null,
+          }),
+        }
+      : {}),
     iterations,
     members,
     excludedMembers,

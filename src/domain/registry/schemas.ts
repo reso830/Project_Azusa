@@ -91,10 +91,29 @@ export const CreateFeatureSchema = z.strictObject({
   initialEstimate: HighLevelEstimateInputSchema.nullish(),
 });
 
+export const CreateFeatureCommentSchema = z.strictObject({
+  body: z.string().trim().min(1).max(4000),
+});
+
+export const FeatureImpactQuerySchema = z
+  .strictObject({ projectId: uuid.optional(), piId: uuid.optional() })
+  .refine(hasChanges, 'Provide a target Project or PI');
+
 export const UpdateFeatureSchema = z
-  .strictObject({ ...featureFields, featureKey })
+  .strictObject({
+    ...featureFields,
+    featureKey,
+    expectedImpactPreviewRevision: z.string().regex(/^[a-f0-9]{64}$/i),
+  })
   .partial()
-  .refine(hasChanges, 'Provide at least one field to update');
+  .refine(
+    (patch) =>
+      Object.entries(patch).some(
+        ([key, value]) =>
+          key !== 'expectedImpactPreviewRevision' && value !== undefined,
+      ),
+    'Provide at least one field to update',
+  );
 
 export function normalizeKeyForCompare(key: string): string {
   return key.trim().toLowerCase();

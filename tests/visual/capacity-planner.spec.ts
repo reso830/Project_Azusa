@@ -68,7 +68,7 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
     });
     expect(adjusted.ok(), await adjusted.text()).toBe(true);
     await page.clock.setFixedTime(new Date('2027-02-05T06:11:00.000Z'));
-    const summary = page.getByRole('region', { name: 'Capacity summary' });
+    const summary = page.getByRole('main');
     const table = page.getByRole('region', { name: 'Member capacity table' });
     const sprint = table.getByRole('button', { name: '2706', exact: true });
     const pi = table.getByRole('button', { name: 'PI-2027.1', exact: true });
@@ -101,20 +101,27 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
           }),
       ).toHaveAttribute('aria-current', 'page');
       await page.keyboard.press('Escape');
-      await expect(summary.getByRole('heading')).toHaveText([
-        'Planned SP',
-        'Development capacity',
-        'Normalized velocity',
-        'Forecast SP',
-        'Team FTE',
-      ]);
-      await expect(summary).toContainText('Not yet available');
+      await expect(
+        table
+          .getByRole('row', { name: /^Team dev days/ })
+          .locator('td strong')
+          .first(),
+      ).toHaveText('288');
+      await expect(
+        summary
+          .getByRole('row', { name: /^Planned SP/ })
+          .locator('td strong')
+          .first(),
+      ).toContainText('0');
+      await expect(
+        page.getByRole('group', { name: 'Deduction mode' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('row', { name: /^Planned SP/ }),
+      ).toContainText('0%');
       await expect(
         page.getByLabel('Hours per day', { exact: true }),
       ).toBeHidden();
-      await expect(summary.getByText(/^[\d.]+ days$/).first()).toHaveText(
-        '288 days',
-      );
       if (width === 1440) {
         const heading = page.getByRole('heading', { name: 'Capacity planner' });
         await expect(heading).toHaveCSS('font-family', /Zen Kaku Gothic New/);
@@ -126,12 +133,9 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
         await expect(
           page.getByRole('link', { name: 'Planning and capacity settings' }),
         ).toHaveCount(0);
-        const planLabel = summary.getByRole('heading', { name: 'Planned SP' });
-        await expect(planLabel).toHaveCSS('letter-spacing', '0.96px');
-        await expect(planLabel).toHaveCSS('color', 'rgb(216, 211, 203)');
-        const devValue = summary.getByText(/^[\d.]+ days$/).first();
-        await expect(devValue).toHaveCSS('font-family', /IBM Plex Sans/);
-        await expect(devValue).toHaveCSS('font-size', '32px');
+        await expect(
+          page.getByRole('region', { name: 'Capacity summary' }),
+        ).toHaveCount(0);
         const locationBadge = table.getByText('PH', { exact: true }).first();
         await expect(locationBadge).toHaveCSS('font-family', /IBM Plex Sans/);
         await expect(locationBadge).toHaveCSS('font-size', '10.5px');
@@ -158,11 +162,11 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
         summary.getByRole('button', { name: 'Edit PI velocity override' }),
       ).toBeVisible();
       await expect(
-        summary.getByTitle('Velocity source: Manual seed'),
-      ).toHaveText('0.92 SP / day');
-      await expect(
-        summary.getByRole('button', { name: 'Excluded members (2)' }),
-      ).toHaveText('7.5 FTE');
+        summary.locator('[aria-describedby="velocity-source"]'),
+      ).toContainText('0.92 SP / day');
+      await expect(summary.getByText('7.5 FTE', { exact: true })).toHaveCount(
+        0,
+      );
       await expect(
         page.getByRole('link', { name: /Manage Work categories/ }),
       ).toHaveText('Category');
@@ -170,10 +174,17 @@ test('capacity geometry matches the 1440px structure and adapts at smaller width
         page.getByRole('link', { name: 'Team calendar', exact: true }),
       ).toHaveCount(0);
       const cards = await Promise.all(
-        (await summary.getByRole('article').all()).map(bounds),
+        [
+          summary.getByRole('article', { name: 'Normalized velocity' }),
+          summary.getByRole('button', { name: 'Fixed hours' }),
+          summary.getByRole('button', { name: '+ Day off' }),
+        ].map(bounds),
       );
+      for (const card of cards) expect(card.height).toBe(44);
       if (width === 1440)
-        expect(new Set(cards.map((card) => card.y)).size).toBe(1);
+        expect(
+          new Set(cards.map((card) => card.y + card.height / 2)).size,
+        ).toBe(1);
       for (const [index, card] of cards.entries()) {
         expect(card.x + card.width).toBeLessThanOrEqual(width);
         for (const next of cards.slice(index + 1))

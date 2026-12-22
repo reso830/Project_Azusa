@@ -30,9 +30,10 @@ const uuidV4 =
 
 const test = base.extend<{ localOnly: void }>({
   localOnly: [
-    async ({ context, page }, use) => {
+    async ({ context, page, baseURL }, use) => {
       const external: string[] = [];
-      const isLocal = (url: string) => new URL(url).origin === origin;
+      const localOrigin = new URL(baseURL!).origin;
+      const isLocal = (url: string) => new URL(url).origin === localOrigin;
       await context.route('**/*', async (route) => {
         if (isLocal(route.request().url())) await route.continue();
         else {
@@ -41,9 +42,14 @@ const test = base.extend<{ localOnly: void }>({
         }
       });
       page.on('websocket', (socket) => {
-        if (new URL(socket.url()).origin !== origin.replace('http:', 'ws:'))
+        if (
+          new URL(socket.url()).origin !== localOrigin.replace('http:', 'ws:')
+        )
           external.push(socket.url());
       });
+      await page.addInitScript(() =>
+        sessionStorage.setItem('azusa:launch-handled', '1'),
+      );
       await freezeClock(page);
       await use();
       expect(
@@ -136,7 +142,9 @@ test('keyboard-only shell navigation reaches all ten destinations', async ({
       destination.title,
     );
     await expect(page).toHaveTitle(`${destination.title} · Azusa`);
-    if (destination.href === '/capacity') {
+    if (destination.href === '/') {
+      await expect(page.locator('[data-pi-board-viewport]')).toBeVisible();
+    } else if (destination.href === '/capacity') {
       await expect(
         page.getByRole('main').getByRole('link', {
           name: 'Team calendar',
@@ -296,51 +304,54 @@ for (const zone of ['Asia/Manila', 'UTC']) {
   });
 }
 
-test('diagnostic record persists across reload and each startup failure is surfaced', async ({
-  page,
-}) => {
-  await ready(page);
-  const response = await page.request.post('/api/health/check', { data: {} });
-  expect(response.status()).toBe(201);
-  expect(response.headers()['cache-control']).toBe('no-store');
-  const result = await response.json();
-  expect(result.ok).toBe(true);
-  expect(result.record).toMatchObject({
-    id: expect.stringMatching(uuidV4),
-    key: 'diagnostic.last_check',
-    createdBy: 'local:sm',
-    updatedBy: 'local:sm',
-    checkCount: expect.any(Number),
-  });
-  expect(result.record.checkCount).toBeGreaterThan(0);
-  expect(result.record.createdAt).toMatch(/Z$/);
-  expect(result.record.updatedAt).toMatch(/Z$/);
-  const health = HealthResponseSchema.parse(result.health);
-  expect(health.actor).toBe('local:sm');
-  await page.reload();
-  await expect(page.getByRole('timer')).toContainText('No active PI');
-  const persisted = HealthResponseSchema.parse(
-    await (await page.request.get('/api/health')).json(),
-  );
-  expect(persisted.latestDiagnostic).toEqual(result.record);
-  for (const stage of ['init', 'migration', 'backup']) {
-    const headers = { 'x-azusa-test-simulate-error': stage };
-    await page.setExtraHTTPHeaders(headers);
-    const failure = await page.request.get('/api/health', { headers });
-    expect(failure.status()).toBe(503);
-    expect(failure.headers()['cache-control']).toBe('no-store');
-    const body = HealthResponseSchema.parse(await failure.json());
-    expect(body.errors[0]?.stage).toBe(stage);
-    await page.reload();
-    const alert = page.locator('main').getByRole('alert');
-    await expect(alert).toContainText(`${stage}: ${body.errors[0]!.message}`);
-    await expect(alert).toContainText(body.errors[0]!.recoveryHint);
-  }
-  await page.setExtraHTTPHeaders({});
-  await page.reload();
-  await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
-});
+test.describe('Development fault injection', () => {
+  test.use({ baseURL: 'http://127.0.0.1:3101' });
 
+  test('diagnostic record persists across reload and each startup failure is surfaced', async ({
+    page,
+  }) => {
+    await ready(page);
+    const response = await page.request.post('/api/health/check', { data: {} });
+    expect(response.status()).toBe(201);
+    expect(response.headers()['cache-control']).toBe('no-store');
+    const result = await response.json();
+    expect(result.ok).toBe(true);
+    expect(result.record).toMatchObject({
+      id: expect.stringMatching(uuidV4),
+      key: 'diagnostic.last_check',
+      createdBy: 'local:sm',
+      updatedBy: 'local:sm',
+      checkCount: expect.any(Number),
+    });
+    expect(result.record.checkCount).toBeGreaterThan(0);
+    expect(result.record.createdAt).toMatch(/Z$/);
+    expect(result.record.updatedAt).toMatch(/Z$/);
+    const health = HealthResponseSchema.parse(result.health);
+    expect(health.actor).toBe('local:sm');
+    await page.reload();
+    await expect(page.getByRole('timer')).toContainText('No active PI');
+    const persisted = HealthResponseSchema.parse(
+      await (await page.request.get('/api/health')).json(),
+    );
+    expect(persisted.latestDiagnostic).toEqual(result.record);
+    for (const stage of ['init', 'migration', 'backup']) {
+      const headers = { 'x-azusa-test-simulate-error': stage };
+      await page.setExtraHTTPHeaders(headers);
+      const failure = await page.request.get('/api/health', { headers });
+      expect(failure.status()).toBe(503);
+      expect(failure.headers()['cache-control']).toBe('no-store');
+      const body = HealthResponseSchema.parse(await failure.json());
+      expect(body.errors[0]?.stage).toBe(stage);
+      await page.reload();
+      const alert = page.locator('main').getByRole('alert');
+      await expect(alert).toContainText(`${stage}: ${body.errors[0]!.message}`);
+      await expect(alert).toContainText(body.errors[0]!.recoveryHint);
+    }
+    await page.setExtraHTTPHeaders({});
+    await page.reload();
+    await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
+  });
+});
 async function fingerprint(root: string): Promise<Record<string, string>> {
   const result: Record<string, string> = {};
   async function visit(relative: string) {

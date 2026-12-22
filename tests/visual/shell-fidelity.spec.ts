@@ -691,6 +691,10 @@ test('all ten destinations render with their intended screen', async ({
       ).toHaveAttribute('href', '/sprint-planning');
       continue;
     }
+    if (destination.href === '/') {
+      await expect(page.locator('[data-pi-board-viewport]')).toBeVisible();
+      continue;
+    }
     if (destination.href === '/projects') {
       await expect(page.getByRole('main')).not.toContainText(
         'This feature is not yet implemented.',
@@ -724,14 +728,14 @@ test('all ten destinations render with their intended screen', async ({
   await expect(page).toHaveURL('/settings/organization/arts-and-teams');
 });
 
-test('all 48 Kumiko icons preserve wrapper geometry and size ramp', async ({
+test('all 51 Kumiko icons preserve wrapper geometry and size ramp', async ({
   page,
 }, info) => {
   const names = Object.keys(kumikoIcons) as KumikoIconName[];
   await page.setContent(
     `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:20px;background:#F4F1EC;padding:30px">${names.map((name) => `<div>${renderToStaticMarkup(createElement(KumikoIcon, { name, size: 40, label: name }))}<p>${name}</p></div>`).join('')}</div>`,
   );
-  await expect(page.locator('svg')).toHaveCount(48);
+  await expect(page.locator('svg')).toHaveCount(51);
   for (const icon of await page.locator('svg').all()) {
     await expect(icon).toHaveAttribute('viewBox', '0 0 24 24');
     await expect(icon).toHaveAttribute('fill', 'none');
@@ -756,36 +760,40 @@ test('all 48 Kumiko icons preserve wrapper geometry and size ramp', async ({
   }
 });
 
-test('structured failure stages are visible in the error scene', async ({
-  page,
-}, info) => {
-  await freezeClock(page);
-  for (const stage of ['init', 'backup', 'migration']) {
-    await page.setExtraHTTPHeaders({ 'x-azusa-test-simulate-error': stage });
-    await page.goto('/');
-    const alert = page.locator('main').getByRole('alert');
-    await expect(alert).toContainText(`${stage}: Simulated failure`);
-    await expect(alert).toHaveCSS('border-top-width', '1px');
-    await expect(alert).toContainText(
-      'docs/operations/database-and-recovery.md',
-    );
-    expect(
-      (await alert.textContent())?.match(
-        /docs\/operations\/database-and-recovery\.md/g,
-      ),
-    ).toHaveLength(1);
-    expect(
-      (
-        await page.request.get('/api/health', {
-          headers: { 'x-azusa-test-simulate-error': stage },
-        })
-      ).status(),
-    ).toBe(503);
-    await page.screenshot({
-      path: info.outputPath(`${stage}-error.png`),
-      fullPage: true,
-    });
-  }
+test.describe('Development fault injection', () => {
+  test.use({ baseURL: 'http://127.0.0.1:3101' });
+
+  test('structured failure stages are visible in the error scene', async ({
+    page,
+  }, info) => {
+    await freezeClock(page);
+    for (const stage of ['init', 'backup', 'migration']) {
+      await page.setExtraHTTPHeaders({ 'x-azusa-test-simulate-error': stage });
+      await page.goto('/');
+      const alert = page.locator('main').getByRole('alert');
+      await expect(alert).toContainText(`${stage}: Simulated failure`);
+      await expect(alert).toHaveCSS('border-top-width', '1px');
+      await expect(alert).toContainText(
+        'docs/operations/database-and-recovery.md',
+      );
+      expect(
+        (await alert.textContent())?.match(
+          /docs\/operations\/database-and-recovery\.md/g,
+        ),
+      ).toHaveLength(1);
+      expect(
+        (
+          await page.request.get('/api/health', {
+            headers: { 'x-azusa-test-simulate-error': stage },
+          })
+        ).status(),
+      ).toBe(503);
+      await page.screenshot({
+        path: info.outputPath(`${stage}-error.png`),
+        fullPage: true,
+      });
+    }
+  });
 });
 
 for (const width of [1440, 1024, 768]) {

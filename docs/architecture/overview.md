@@ -1,6 +1,6 @@
 # Architecture overview
 
-Azusa 0.11.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
+Azusa 0.12.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
 
 ## Components and flow
 
@@ -33,6 +33,12 @@ F007 and later screens can wrap a label in `<GlossaryTerm termId="planned-sp">Pl
 F007 exposes Story and Bug creation from Projects & features and `/work-items`, with one detail implementation for the modal and `/work-items/[id]`. The work-item API delegates validation and consequential actions to application services. Move, conversion, and duplication execute with their history and relationship changes in the same database transaction. [ADR 0009](decisions/0009-work-item-management.md) records the integration and compatibility decisions.
 
 F008 mounts the Team Backlog through `/backlog` and [`src/ui/backlog/`](../../src/ui/backlog/). `GET /api/backlog` returns Team/PI sections, totals, filtered rows and flags. `POST /api/backlog/move` validates versioned anchor placement and orchestrates scheduling and ranking through [`src/application/backlog/`](../../src/application/backlog/), using pure grouping and rank rules in [`src/domain/backlog/`](../../src/domain/backlog/). The Work Item detail and creation modals share the viewer timezone and refresh the Backlog on a successful save. Team-locked writes serialize rank allocation and rebalancing, and share Sprint lifecycle validation and Stretch-reset logic across Backlog and Work Item operations. See [ADR 0010](decisions/0010-team-backlog.md).
+
+## F009 Team PI board and allocation
+
+The [board workspace](../../src/ui/pi-board/) renders `/` with a bounded React Flow canvas. [Board routes](../../src/app/api/pi-board/) delegate to [transactional services](../../src/application/pi-board/) for layout, Sprint changes, and Buffer writes. The board reads capacity and scheduled work together. Both `/capacity` and the board use live Planned SP, so a confirmed move changes both views without a second set of totals.
+
+The [Feature page](../../src/ui/features/) at `/features/[id]` uses the registry for progress, discussion, history, and versioned impact previews. The browser sends the preview revision with a move and refreshes the preview on conflict. [ADR 0011](decisions/0011-team-pi-board-allocation.md) explains the separation of scheduling and layout. [Migration 0012](../../src/persistence/migrations/0012_team_pi_board_allocation.sql) adds six tables and [Migration 0013](../../src/persistence/migrations/0013_optional_buffer_holder.sql) makes Buffer holders optional.
 
 ## Exclusive ownership
 

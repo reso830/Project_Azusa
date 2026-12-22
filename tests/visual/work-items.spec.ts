@@ -69,6 +69,30 @@ test('F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths', asyn
       else expect(body!.x).toBeGreaterThan(main!.x);
       expect(await page.locator('select').count()).toBe(0);
       await shot(name, width);
+      if (name === 'full') {
+        const checklist = page.getByRole('region', { name: 'Checklists' });
+        const tab = checklist.getByRole('tab', { selected: true });
+        const icon = checklist
+          .getByRole('button', { name: 'Acceptance criteria', exact: true })
+          .locator('svg');
+        const center = async (el: Locator) =>
+          el.evaluate((node) => {
+            const r = node.getBoundingClientRect();
+            return r.y + r.height / 2;
+          });
+        expect(
+          Math.abs(
+            (await center(icon)) - (await center(tab.locator('span').first())),
+          ),
+        ).toBeLessThanOrEqual(2);
+        await checklist.getByRole('button', { name: 'Add item' }).click();
+        await expect(checklist.getByPlaceholder('Add an item')).toBeFocused();
+        await expect(
+          checklist.getByRole('button', { name: 'Add', exact: true }),
+        ).toBeDisabled();
+        await shot('checklist-add', width);
+        await page.keyboard.press('Escape');
+      }
       if (name === 'full' && width === 1440) {
         await page.getByLabel('Work item actions', { exact: true }).click();
         await shot('actions', width);

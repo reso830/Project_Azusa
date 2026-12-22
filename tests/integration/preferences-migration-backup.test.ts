@@ -22,7 +22,7 @@ import { memberPreferences } from '@/persistence/schema';
 
 const migrationsFolder = path.resolve('src/persistence/migrations');
 const baselineTag = '0006_sprint_archive';
-const latestTag = '0011_team_backlog_ranking';
+const latestTag = '0013_optional_buffer_holder';
 const memberId = '61daaf34-dacf-413c-8691-0797a3ce40ab';
 
 async function copyBaseline(target: string) {
@@ -126,7 +126,7 @@ it('upgrades a populated 0006 database and round-trips operator metadata and pre
     expect(upgraded.startupBackup.trigger).toBe('auto');
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       applied: true,
-      count: 12,
+      count: 14,
       latestTag,
     });
     expect(await readPublicRows(upgraded.client, Object.keys(before))).toEqual({

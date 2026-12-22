@@ -1,7 +1,7 @@
 import {
   deleteFeature,
   getFeatureDetail,
-  updateFeature,
+  updateFeatureWithImpact,
 } from '@/application/registry/registry-service';
 import { UpdateFeatureSchema } from '@/domain/registry/schemas';
 import {
@@ -27,7 +27,7 @@ export function PATCH(request: Request, context: OrganizationRouteContext) {
   return organizationResponse(async () => {
     const id = await readId(context);
     const data = await readBody(request, UpdateFeatureSchema);
-    return { feature: await updateFeature(await organizationDb(), id, data) };
+    return updateFeatureWithImpact(await organizationDb(), id, data);
   });
 }
 

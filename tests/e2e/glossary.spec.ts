@@ -289,11 +289,13 @@ test('capacity help handles touch, keyboard and pointer without changing KPI val
   await setCapacityFixtureActive(request, true);
   try {
     await page.goto('/capacity?teamId=' + ids.team + '&piId=' + ids.pi);
-    const kpis = page.getByRole('region', { name: 'Capacity summary' });
-    await expect(kpis).toBeVisible();
+    const kpis = page.getByRole('main');
+    await expect(
+      kpis.getByRole('button', { name: 'Forecast SP', exact: true }),
+    ).toBeVisible();
     const before = await kpis.innerText();
     const velocity = kpis.getByRole('button', {
-      name: 'Normalized velocity',
+      name: 'PI velocity',
       exact: true,
     });
     await velocity.tap();
@@ -303,18 +305,22 @@ test('capacity help handles touch, keyboard and pointer without changing KPI val
     await expect(panel).toBeHidden();
     await velocity.tap();
     await expect(panel).toBeVisible();
-    await kpis.getByRole('heading', { name: 'Team FTE' }).tap();
+    await page.getByRole('heading', { name: 'Capacity planner' }).tap();
     await expect(panel).toBeHidden();
     for (const label of [
       'Planned SP',
-      'Development capacity',
-      'Normalized velocity',
+      'Team dev days',
+      'PI velocity',
       'Forecast SP',
     ]) {
       await keyboardCard(
         page,
         kpis.getByRole('button', { name: label, exact: true }),
-        label.toLowerCase().replaceAll(' ', '-'),
+        label === 'Team dev days'
+          ? 'development-capacity'
+          : label === 'PI velocity'
+            ? 'normalized-velocity'
+            : label.toLowerCase().replaceAll(' ', '-'),
       );
     }
     await velocity.hover();

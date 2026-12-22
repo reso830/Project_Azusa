@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 11 / 22 features implemented and accepted (F001–F008 and F020–F022). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, F021 on 2026-12-11, F007 on 2026-12-16, and F006, F008, and F022 on 2026-12-19. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F006](../specs/006-project-feature-registry/tasks.md), [F007](../specs/007-work-item-management/tasks.md), [F008](../specs/008-team-backlog/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), [F021](../specs/021-preferences/tasks.md), and [F022](../specs/022-glossary-contextual-help/tasks.md) verification records. F009–F019 remain planned.
+**Progress:** 12 / 22 features implemented and accepted (F001–F009 and F020–F022). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, F021 on 2026-12-11, F007 on 2026-12-16, and F006, F008, and F022 on 2026-12-19. F009 passed operator UAT on 2026-12-22. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F006](../specs/006-project-feature-registry/tasks.md), [F007](../specs/007-work-item-management/tasks.md), [F008](../specs/008-team-backlog/tasks.md), [F009](../specs/009-team-pi-board-allocation/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), [F021](../specs/021-preferences/tasks.md), and [F022](../specs/022-glossary-contextual-help/tasks.md) verification records. F010–F019 remain planned.
 
 ---
 
@@ -96,10 +96,10 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - PO-ranked Team work list grouped into temporary Ended Sprints, Current Sprint, Upcoming Sprints, and Backlog. Shows complete sections with linked Feature details. Search is available in Work items and filtering through the API. Supports ranking, scheduling changes, and the F015 carry-over display contract. Rank is the priority for all work-item types. Sprint Planning entry belongs to F013.
   - Dependencies: F006, F007, F002.
 
-- [ ] **F009 — Team PI Board & Allocation**
-  - Freehand React Flow Team PI board with Project swimlanes and Sprint columns, Story cards, Feature context, committed and Stretch StorySlices, editable point splits, view-scoped BoardPlacement, capacity/load indicators, category views, filters, legend, zoom/fit, and board plan checks.
-  - Support PI-planned Buffer placeholders (SP, category/type, holder) and per-member OverheadReserves (hours per Sprint). Buffers count in planned load but are outside commitment; Overhead is time reserve and never SP.
-  - Dependencies: F002, F003, F004, F006, F007.
+- [x] **F009 — Team PI Board & Allocation**
+  - Implemented in 0.12.0 and accepted on 2026-12-22. The Team PI board supports freehand Story and Bug placement, derived Feature spans, resizable lanes, Stretch, Buffers, and load checks. Each item belongs to at most one Sprint.
+  - Capacity planner shows live Planned SP and PI allocations. The Feature page shows progress, discussion, and history. See the [F009 tasks](../specs/009-team-pi-board-allocation/tasks.md).
+  - Dependencies: F002, F003, F004, F006, F007, F008.
 
 - [ ] **F010 — Dependencies & Delivery Flow**
   - Internal Story dependencies with explicit predecessor → successor semantics, allowed across Features, Projects, and Teams; same-Feature links represent delivery flow. Support ExternalDependency records for prerequisites outside the ART/department, linked to internal Stories and optionally shown in a Dependencies swimlane. Render connector lines and advisory dependency/ordering checks. A Stretch Story dependency applies to the whole Story.
@@ -247,7 +247,7 @@ These are not reasons to block the roadmap. Carry each item into the first featu
 | F022 | F001, F006, F020, F021 |
 | F007 | F003, F006, F022 |
 | F008 | F006, F007, F002 |
-| F009 | F002, F003, F004, F006, F007 |
+| F009 | F002, F003, F004, F006, F007, F008 |
 | F010 | F007, F009 |
 | F011 | F009, F010 |
 | F012 | F009, F010, F011 |

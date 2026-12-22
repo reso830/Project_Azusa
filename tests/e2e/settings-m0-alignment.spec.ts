@@ -237,7 +237,7 @@ base(
       expect(external).toEqual([]);
       await page.reload();
       await expect(
-        page.getByRole('region', { name: 'Capacity summary' }),
+        page.getByRole('article', { name: 'Normalized velocity' }),
       ).toBeVisible();
       await expect(review).toHaveCount(0);
     } finally {

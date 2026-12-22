@@ -9,6 +9,8 @@ const glossaryDecision =
 const workItemDecision =
   'docs/architecture/decisions/0009-work-item-management.md';
 const backlogDecision = 'docs/architecture/decisions/0010-team-backlog.md';
+const boardDecision =
+  'docs/architecture/decisions/0011-team-pi-board-allocation.md';
 const documents = [
   'README.md',
   'docs/REPO_MAP.md',
@@ -25,6 +27,7 @@ const documents = [
   glossaryDecision,
   workItemDecision,
   backlogDecision,
+  boardDecision,
   'docs/operations/database-and-recovery.md',
 ];
 const registryDocuments = [
@@ -132,8 +135,13 @@ it('resolves local links in the Glossary decision and specification package', as
   }
 });
 
-it('resolves local links in the work-item and backlog decisions and repository map', async () => {
-  for (const file of [workItemDecision, backlogDecision, 'docs/REPO_MAP.md']) {
+it('resolves local links in the work-item, backlog and board decisions and repository map', async () => {
+  for (const file of [
+    workItemDecision,
+    backlogDecision,
+    boardDecision,
+    'docs/REPO_MAP.md',
+  ]) {
     await localLinkTargets(file, await read(file));
   }
 });
@@ -183,6 +191,7 @@ it('retains the twenty-two-feature roadmap across five milestones without accept
     'F022',
     'F007',
     'F008',
+    'F009',
   ]);
 });
 

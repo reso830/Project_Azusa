@@ -339,7 +339,7 @@ it('exposes database health and About metadata even when the active database fai
   expect(await getBackupAndDataView(options)).toMatchObject({
     database: {
       status: 'healthy',
-      schemaVersion: '0011_team_backlog_ranking',
+      schemaVersion: '0013_optional_buffer_holder',
       issue: null,
       nextSteps: null,
     },

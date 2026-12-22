@@ -206,37 +206,6 @@
 .warning {
   color: #783b08;
 }
-.kpis {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) repeat(4, minmax(0, 3fr));
-  grid-auto-rows: minmax(102px, auto);
-  gap: 12px;
-}
-.kpis article {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 4px;
-  min-width: 0;
-  border-radius: 12px;
-  padding: 14px 16px;
-  background: white;
-}
-.kpis .planned {
-  background: #1a1b22;
-  color: white;
-}
-.kpis h2 {
-  margin: 0;
-  font: 600 12px var(--font-sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #67635c;
-}
-.kpis .planned h2,
-.kpis .planned small {
-  color: #d8d3cb;
-}
 .kpiValue {
   font-size: 32px;
   font-weight: 700;
@@ -263,10 +232,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-}
-.kpis .velocityOverridden {
-  border-color: #e3ad68;
-  background: #fcefe2;
 }
 .velocityEditor {
   display: flex;
@@ -668,18 +633,6 @@
 .holiday {
   color: #9a6a00;
 }
-.excluded {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.excluded li + li {
-  margin-top: 3px;
-}
-.excluded small {
-  color: #67635c;
-  margin-inline-start: 8px;
-}
 .dialog {
   margin: auto;
   width: min(490px, calc(100% - 32px));
@@ -715,16 +668,148 @@
 .equation {
   font: 500 12px var(--font-mono);
 }
-@media (max-width: 1100px) {
-  .kpis {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (max-width: 850px) {
-  .kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .titleControls {
     justify-content: flex-start;
   }
+}
+
+.velocityField {
+  display: grid;
+  gap: 4px;
+  color: #67635c;
+  font-size: 11px;
+  justify-items: start;
+}
+.velocityField article {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 10px;
+  background: white;
+  color: #1a1b22;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.velocityField .velocityHeading {
+  order: 1;
+}
+.velocityField .kpiValue {
+  font-size: 13px;
+}
+.velocityField small {
+  font-size: 12px;
+}
+.velocityField .velocityOverridden {
+  background: #fcefe2;
+  box-shadow: inset 0 0 0 1px #e3ad68;
+  color: #924507;
+}
+.velocityField .velocityEditor input {
+  width: 74px;
+  font-size: 14px;
+  height: 32px;
+  min-height: 32px;
+}
+.velocityField .velocityEditor {
+  max-width: 230px;
+  padding: 4px 0;
+}
+.mode button {
+  min-height: 44px;
+}
+.valid {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.load {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: #eee;
+  color: #48453f;
+  font-weight: 700;
+}
+.load[data-band='red'] {
+  background: #ffede9;
+  color: #992d20;
+}
+.load[data-band='green'] {
+  background: #ebf6ed;
+  color: #216630;
+}
+.load[data-band='amber'] {
+  background: #fff1d6;
+  color: #864100;
+}
+.mode {
+  position: relative;
+  grid-template-columns: auto auto;
+  gap: 0;
+}
+.velocityActions button,
+.kpiValue {
+  position: relative;
+}
+.velocityHint,
+.modeHint {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(260px, 100%);
+  padding: 10px;
+  z-index: 10;
+  background: #1a1b22;
+  color: white;
+  border-radius: 8px;
+  line-height: 1.5;
+}
+.velocityHint {
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 220px;
+  font: 400 12px/1.5 var(--font-sans);
+  text-align: center;
+  pointer-events: none;
+}
+.kpiValue .velocityHint {
+  left: 0;
+  transform: none;
+}
+.velocityField :hover > .velocityHint,
+.velocityField:not(:has(.velocityActions button:hover, .kpiValue:hover))
+  :focus-visible
+  > .velocityHint,
+.mode:hover .modeHint,
+.mode:has(:focus-visible) .modeHint {
+  display: block;
+}
+.mode span {
+  grid-column: 1 / -1;
+  display: block;
+  margin-bottom: 4px;
+}
+.mode button {
+  padding: 12px;
+  border: 0;
+  background: white;
+  font: inherit;
+  color: #36332e;
+  cursor: pointer;
+}
+.mode button:first-of-type {
+  border-radius: 9px 0 0 9px;
+}
+.mode button:last-of-type {
+  border-radius: 0 9px 9px 0;
+}
+.mode button[aria-pressed='true'] {
+  background: #1a1b22;
+  color: white;
+  border-radius: 9px;
 }

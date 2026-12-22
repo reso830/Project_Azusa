@@ -1,3 +1,5 @@
+import { guardBufferReferences } from '../pi-board/placement-store';
+import { buffers } from '@/persistence/schema/pi-board';
 import {
   and,
   asc,
@@ -481,6 +483,8 @@ export function updateCategory(
       const referenced = references.allocation || references.deduction;
       const kind = data.kind ?? current.kind;
       const changingKind = kind !== current.kind;
+      if (changingKind && kind === 'overhead')
+        await guardBufferReferences(tx, eq(buffers.categoryId, id), 'Category');
       if (changingKind && references.deduction)
         throw new ConflictError(
           'A category with overhead deductions cannot change kind.',
@@ -686,6 +690,7 @@ export function deleteCategory(
   return writeOrganization(db, async (tx) => {
     const category = await getCategory(tx, id);
     requireActive(await getTrain(tx, category.trainId), 'ART');
+    await guardBufferReferences(tx, eq(buffers.categoryId, id), 'Category');
     await guardWorkItemReferences(tx, eq(workItems.categoryId, id), 'Category');
     const references = await readCategoryReferences(tx, id);
     if (references.deduction)

@@ -1,3 +1,5 @@
+import { guardBufferReferences } from '../pi-board/placement-store';
+import { buffers } from '@/persistence/schema/pi-board';
 import {
   and,
   asc,
@@ -150,6 +152,7 @@ export async function deleteTrain(db: PgliteDatabase, trainId: string) {
   return writeOrganization(
     db,
     async (tx) => {
+      await guardBufferReferences(tx, eq(buffers.trainId, id), 'ART');
       await guardWorkItemReferences(
         tx,
         eq(workItems.trainId, id),
@@ -342,6 +345,7 @@ export async function deleteTeam(
   return writeOrganization(
     db,
     async (tx) => {
+      await guardBufferReferences(tx, eq(buffers.teamId, id), 'Team');
       await guardWorkItemReferences(
         tx,
         eq(workItems.teamId, id),
@@ -640,6 +644,7 @@ export async function deleteMember(db: PgliteDatabase, memberId: string) {
   return writeOrganization(
     db,
     async (tx) => {
+      await guardBufferReferences(tx, eq(buffers.holderMemberId, id), 'Member');
       await guardWorkItemReferences(tx, eq(workItems.ownerId, id), 'Member');
       if (
         await tx.$count(overheadDeductions, eq(overheadDeductions.memberId, id))

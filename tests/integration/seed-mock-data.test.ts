@@ -1,3 +1,6 @@
+import { buffers, featureComments, pis, teams } from '@/persistence/schema';
+import { and, eq } from 'drizzle-orm';
+import { readTeamPiBoard } from '@/application/pi-board/pi-board-service';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
@@ -16,6 +19,29 @@ it('seeds work items in every layout and key state', async () => {
     await migrate(db, { migrationsFolder: 'src/persistence/migrations' });
     expect(await seedMockData(db, '2027-01-03')).toEqual({ workItems: 47 });
 
+    expect(await db.$count(buffers)).toBe(3);
+    expect(await db.$count(featureComments)).toBe(1);
+
+    const [kestrel] = await db
+      .select()
+      .from(teams)
+      .where(eq(teams.name, 'Kestrel'));
+    const [pi] = await db
+      .select()
+      .from(pis)
+      .where(and(eq(pis.trainId, kestrel!.trainId), eq(pis.name, 'PI 1')));
+    const board = (view: 'stories' | 'features') =>
+      readTeamPiBoard(
+        db,
+        { teamId: kestrel!.id, piId: pi!.id, view },
+        { today: '2027-01-03' },
+      );
+    const stories = await board('stories');
+    expect(stories.sprints.every(({ forecastSp }) => forecastSp !== null)).toBe(
+      true,
+    );
+    expect(stories.planChecks.some(({ kind }) => kind === 'load')).toBe(true);
+    expect((await board('features')).unscheduledFeatureCount).toBe(1);
     const { items } = await listWorkItems(db, { includeRemoved: true });
     expect(new Set(items.map(({ layout }) => layout))).toEqual(
       new Set(['full_story', 'light_story', 'bug']),

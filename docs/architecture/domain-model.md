@@ -2,7 +2,7 @@
 
 **Baseline:** Data Model v0.6 (2026-11-20), Roadmap v0.2, and Constitution Principle III. The source is `azusa-handoff/docs/azusa-data-model.md` inside the [v2 handoff](../handoffs/azusa-handoff-v2.zip), with its work-item and Sprint-planning decisions. This document carries that blueprint into the repository; it is not a finalized physical schema.
 
-**Implementation status** — F001–F005 implement the local foundation, organization and cadence, work allocation, capacity, and Team Calendar. F020 consolidates shared organization configuration in `/settings`. F021 adds personal `/preferences` for the local operator. F006 implements the Project & Feature Registry at `/projects`. F007 implements Stories and Bugs at `/work-items`. F008 implements Team Backlog at `/backlog`. F009–F019 remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
+**Implementation status** — F001–F005 implement the local foundation, organization and cadence, work allocation, capacity, and Team Calendar. F020 consolidates shared organization configuration in `/settings`. F021 adds personal `/preferences` for the local operator. F006 implements the Project & Feature Registry at `/projects`. F007 implements Stories and Bugs at `/work-items`. F008 implements Team Backlog at `/backlog`. F009 implements Team PI planning, live allocation, and Feature pages. F010–F019 remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
 
 ## Ownership and planning scope
 
@@ -45,7 +45,7 @@ The local operator is selected explicitly from active Members. Personal profile 
 | TeamPiVelocityOverride        | Explicit normalized velocity for one Team and PI. A stored zero is valid. Clearing it allows the normal fallback chain. |
 | OverheadTicket                | Proposed F013 Team/Sprint/category activity record with title, Member, hours, optional date, and notes. F013 must revise the v0.6 ticket workflow to use F020's unscaled, post-FTE overhead deductions. Capacity flags planned overhead that exceeds post-FTE availability. |
 | UnplannedDeduction / activity | Member(s)/date/duration/category/note for actual Sprint overhead; no Project or Story parent.                                                                                                                                  |
-| Buffer                        | Team/Sprint/category/title/holder/SP/PI-planned SP. Reserves unknown work, counts toward planned load, remains outside commitment. Revisit at Sprint Planning; release unused SP at closure; never velocity credit.            |
+| Buffer                        | Team/Sprint/category/title/optional holder/SP/PI-planned SP. Reserves unknown work, counts toward planned load, remains outside commitment. Revisit at Sprint Planning; release unused SP at closure; never velocity credit.   |
 | BufferDraw                    | Buffer/work item/SP. Replaces reserved SP with traceable actual work so planned load stays flat; overdraw warns.                                                                                                               |
 
 The engine calculates in minutes and derives days using the Team workday (default 8.0 hours, 1.0–24.0 in half-hour increments). PI planning presents days and Sprint Planning presents hours. FTE is the sole capacity multiplier. Normalized velocity bridges time and points. The display-only buffer rule below applies to future distributed planning.
@@ -130,6 +130,14 @@ Backlog uses selected Team and PI context. The unscheduled section includes item
 The shared Sprint-change operation serves Backlog moves, Work Item edits, and Team transfers. A changed or cleared Sprint resets Stretch to Committed and clears its reason in a single planning History entry when applicable. Same-Sprint reordering leaves designation, size, state, and ownership intact. Clearing Sprint preserves PI except for an explicit valid PI override in the Work Item edit. Assigning a Sprint derives its PI and can produce an advisory Feature/PI warning. Closed items must be reopened before a Sprint change. The started-Sprint guard is scoped to `(teamId, sprintId)` and reserves scope changes after formal start for F013 replanning. F008 treats Sprints as not formally started until F013 supplies lifecycle state.
 
 Section SP totals are current estimates. Carry-over is a read-model contract for F015, which will supply authoritative metadata to sort carried work first and render its amber treatment. F008 defaults carry-over to false and creates no carry-over records. See [ADR 0010](decisions/0010-team-backlog.md) and the [physical dictionary](data-dictionary.md#f008-team-backlog).
+
+## F009 Team PI board and allocation
+
+A Team and PI have separate Stories and Features layouts. Stories and Bugs belong to their Project lane. Within-Sprint layout edits preserve rank, including on Closed items and in Ended Sprints. A confirmed move can take unfinished work out of an Ended Sprint but cannot move work into one. Stretch belongs to the earlier of two eligible adjacent Sprints. A disallowed fence falls back to Committed in the majority Sprint if eligible.
+
+A Buffer reserves points in one Team Sprint for a category and an optional holder (`Unassigned` allowed). It has no work-item key or Project. Changing its visual lane leaves load unchanged. With no participating Projects, the board groups Buffers under **Team buffers**. Planned SP sums scheduled non-Removed Story and Bug estimates, including Stretch once, plus reserved Buffer points. Released Buffers contribute zero. Deduction mode changes leave existing overhead hours intact.
+
+Feature status is **Not started** for no children or only Waiting children, **Done** for all Done, and **In progress** for Active or mixed states. Removed children are excluded. Bars span the first through last scheduled child Sprint in the displayed PI. Features without a scheduled child are counted separately. See [ADR 0011](decisions/0011-team-pi-board-allocation.md).
 
 ## Versions, commitments, Actuals, and lifecycle dates
 

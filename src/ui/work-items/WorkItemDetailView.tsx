@@ -49,28 +49,6 @@ const severityOptions = Object.entries(BUG_SEVERITIES).map(
 );
 const noSeverity = { id: '', name: 'Not set' };
 
-function CommitmentIcon({ stretch = false }: { stretch?: boolean }) {
-  return (
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
-      <path
-        d="M12 2.5 20.2 7.25v9.5L12 21.5l-8.2-4.75v-9.5Z"
-        fill={stretch ? '#F2C230' : '#3E9A5B'}
-      />
-      <path
-        d={
-          stretch
-            ? 'M7.2 13.4C8.6 10.6 10.4 10.6 12 12s3.4 1.4 4.8-1.4'
-            : 'm8 12.2 2.8 2.8 5.4-5.4'
-        }
-        fill="none"
-        stroke={stretch ? '#1A1B22' : '#FFFFFF'}
-        strokeWidth="2.4"
-        strokeLinejoin="miter"
-      />
-    </svg>
-  );
-}
-
 function StatusStrip({
   detail,
   patch,
@@ -219,8 +197,16 @@ function StatusStrip({
           ...(detail.commitmentType === 'unplanned'
             ? [{ id: 'unplanned', name: 'Unplanned', disabled: true }]
             : []),
-          { id: 'committed', name: 'Committed', icon: <CommitmentIcon /> },
-          { id: 'stretch', name: 'Stretch', icon: <CommitmentIcon stretch /> },
+          {
+            id: 'committed',
+            name: 'Committed',
+            icon: <KumikoIcon name="commit-committed" />,
+          },
+          {
+            id: 'stretch',
+            name: 'Stretch',
+            icon: <KumikoIcon name="commit-stretch" />,
+          },
         ]}
         onChange={(id) => {
           if (id === 'committed' || id === 'stretch')

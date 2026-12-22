@@ -167,11 +167,11 @@ test('Board 10.1 capacity formula and bottom edge placement', async ({
       { trainId: ids.art, teamId: ids.team, piId: ids.pi, explicit: true },
     );
     await page.goto('/capacity');
-    const kpis = page.getByRole('region', { name: 'Capacity summary' });
+    const kpis = page.getByRole('main');
     for (const width of widths) {
       await page.setViewportSize({ width, height: 800 });
       const trigger = kpis.getByRole('button', {
-        name: 'Normalized velocity',
+        name: 'PI velocity',
         exact: true,
       });
       await checkCard(page, trigger);

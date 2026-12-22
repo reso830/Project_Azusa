@@ -1,6 +1,7 @@
 import type { DestinationId, GlossaryDestination } from './types';
 export const IMPLEMENTED_DESTINATION_ROUTES = {
   'team-backlog': '/backlog',
+  'team-pi-board': '/',
   'capacity-planner': '/capacity',
   'team-calendar': '/calendar',
   'projects-and-features': '/projects',
@@ -87,7 +88,7 @@ export const GLOSSARY_DESTINATIONS: Record<DestinationId, GlossaryDestination> =
       'settings-work-item-templates',
       'Settings › Work item templates',
     ),
-    'team-pi-board': future('team-pi-board', 'Team PI board'),
+    'team-pi-board': implemented('team-pi-board', 'Team PI board'),
     'art-program-board': future('art-program-board', 'ART program board'),
     'team-pi-brief': future('team-pi-brief', 'Team PI brief'),
     'team-backlog': implemented('team-backlog', 'Team backlog'),

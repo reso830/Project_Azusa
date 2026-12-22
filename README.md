@@ -1,10 +1,12 @@
 # Azusa
 
-Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.11.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
+Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.12.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
 
 Use **Capacity Planner** and **Team calendar** for capacity and availability, and **PI → Projects & features** for the Project and Feature registry. The profile menu opens **Preferences**, **Settings**, **Glossary**, and **About**. The [feature roadmap](docs/feature-roadmap.md) tracks implementation and operator acceptance.
 
 In **Projects & features**, use **+ Work item** to create a Story or Bug and **View work items** to open the selected Project's list. Open `/work-items` to find items by key or title and filter by Team, Project, Type, or State. Rows open the detail modal, and `/work-items/[id]` opens the shareable full-page view. Use **Settings → Work item templates** to manage Team checklist defaults and **Settings → Tags** to manage shared Tags.
+
+Open **PI → Team PI board** (`/`) to arrange Stories and Bugs by Project and Sprint. Drag across a Sprint boundary to preview a move or designate Stretch. Reserve points with **+ Buffer**, review load in **Plan checks**, or switch to **Features** to see each Feature's scheduled span. **Capacity planner** (`/capacity`) compares live planned points with category budgets and Sprint forecasts. From **Projects & features**, choose **Open as page** to review progress, discussion, estimates, and history at `/features/[id]`. See the [F009 feature brief](docs/features/009-team-pi-board-allocation.md).
 
 Open **Sprint → Team backlog** (`/backlog`) to prioritize and schedule Stories and Bugs for the selected Team and PI. Select a linked Feature to open its details. Use the Work items lookup for search and filters. Drag rows using their handles, use keyboard reordering, or select destinations and Move up / Move down from the row menu. Click a title to edit the item or use **+ Work item** to create an unscheduled item for the selected Team. Ended Sprint sections appear while they contain unfinished work and permit moves out of the Sprint. See the [F008 feature brief](docs/features/008-team-backlog.md).
 
@@ -80,7 +82,7 @@ npm run test:visual
 npm run test:e2e
 ```
 
-Vitest uses temporary database/backup defaults and reusable fixtures. Playwright starts its own server on `127.0.0.1:3100`, uses `.next-playwright` and `.azusa/test-playwright/`, and resets only that test storage. It does not reuse the development server. Run browser suites sequentially; bootstrap tolerates a previous force-killed test server's stale lock for up to 15 seconds. Visual tests check shell fidelity; E2E tests cover keyboard interaction, local time, persistence, errors, sibling restore, external-request isolation, and Axe accessibility. Documentation tests check files, README links, release metadata, and roadmap coverage without opening a database.
+Vitest uses temporary database/backup defaults and reusable fixtures. Playwright builds the app in `.next-playwright` and starts it on `127.0.0.1:3100` with freshly seeded `.azusa/test-playwright/` storage. Two startup-failure scenarios use a separate development server on `127.0.0.1:3101` with `.next-playwright-faults` output and `.azusa/test-playwright-faults/` storage. Both ports must be free. Run browser suites sequentially; bootstrap tolerates a previous force-killed test server's stale lock for up to 15 seconds. Visual tests check shell fidelity; E2E tests cover keyboard interaction, local time, persistence, errors, sibling restore, external-request isolation, and Axe accessibility. Documentation tests check files, README links, release metadata, and roadmap coverage without opening a database.
 
 For a production-mode local run, use `npm run build` followed by `npm run start` with the development server stopped.
 
