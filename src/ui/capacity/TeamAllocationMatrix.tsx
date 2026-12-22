@@ -1,3 +1,5 @@
+import { GlossaryTerm } from '../glossary/GlossaryTerm';
+import { KumikoIcon } from '../icons/KumikoIcon';
 import { sprintDisplayName } from '@/domain/organization/cadence';
 import { LoadPill } from './CapacitySummaryHeader';
 import type { getTeamPiCapacity } from '@/application/capacity/capacity-service';
@@ -191,7 +193,8 @@ export function TeamAllocationMatrix({
             <tbody>
               <tr className={styles.forecast}>
                 <th scope="row">
-                  Forecast SP {allocation.isValid && <small> · 100%</small>}
+                  <GlossaryTerm termId="forecast-sp">Forecast SP</GlossaryTerm>{' '}
+                  {allocation.isValid && <small> · 100%</small>}
                 </th>
                 {columns.map(({ id, title, sprint }) => (
                   <td key={id}>
@@ -320,9 +323,11 @@ export function TeamAllocationMatrix({
               <tr>
                 <th scope="row">
                   <div className={styles.rowSplit}>
-                    Planned SP{' '}
+                    <GlossaryTerm termId="planned-sp">Planned SP</GlossaryTerm>
                     {allocation.isValid && (
-                      <span className={styles.valid}>Total 100% ✓</span>
+                      <span className={styles.valid}>
+                        <KumikoIcon name="check" size={13} /> Total 100%
+                      </span>
                     )}
                   </div>
                 </th>
@@ -356,9 +361,13 @@ export function TeamAllocationMatrix({
         {editable && draft && (
           <div className={styles.allocationEditor}>
             <p className={valid ? styles.valid : styles.warning} role="status">
-              {valid
-                ? 'Development total 100% ✓'
-                : `Development total ${total}% (100% required)`}
+              {valid ? (
+                <>
+                  Development total 100% <KumikoIcon name="check" size={13} />
+                </>
+              ) : (
+                `Development total ${total}% (100% required)`
+              )}
             </p>
             <div className={styles.allocationActions}>
               <button

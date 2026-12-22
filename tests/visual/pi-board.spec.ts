@@ -8,7 +8,11 @@ test('PI board frame, zoom, legend and plan checks', async ({
 }, info) => {
   page.setDefaultTimeout(15000);
   test.setTimeout(180000);
-  const f = await seedBacklog(request, 'Board visual');
+  const f = await seedBacklog(
+    request,
+    'Board visual',
+    'Waiting for sandbox credentials from the payment provider before testing can resume',
+  );
   const [location] = await workItemRequest<{ id: string }[]>(
     request,
     'organization/locations',
@@ -87,6 +91,16 @@ test('PI board frame, zoom, legend and plan checks', async ({
     for (const width of [1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(card(f.story.workItemKey)).toBeVisible();
+      if (width === 1440) {
+        const reason = card(f.blocked.workItemKey).locator('aside span');
+        await expect(reason).toHaveCSS('-webkit-line-clamp', '2');
+        await expect(reason).toHaveCSS('height', '28px');
+        expect(
+          await reason.evaluate(
+            (node) => node.scrollHeight > node.clientHeight,
+          ),
+        ).toBe(true);
+      }
       expect(
         await page.evaluate(() => [
           document.documentElement.scrollWidth,

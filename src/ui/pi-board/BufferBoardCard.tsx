@@ -29,8 +29,16 @@ export function BufferBoardCard({
         {c.title}
       </button>
       <footer>
-        <i style={{ background: c.holder.avatarColor }}>{c.holder.initials}</i>
-        {c.holder.fullName}
+        {c.holder ? (
+          <>
+            <i style={{ background: c.holder.avatarColor }}>
+              {c.holder.initials}
+            </i>
+            {c.holder.fullName}
+          </>
+        ) : (
+          'Unassigned'
+        )}
       </footer>
     </article>
   );

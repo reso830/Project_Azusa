@@ -72,7 +72,7 @@ export type PiBoardBufferCard = Card & {
   teamId: string;
   iterationId: string;
   categoryShortLabel: string;
-  holder: Member;
+  holder: Member | null;
   sizeSp: number;
   note: string | null;
   status: 'reserved' | 'released';
@@ -169,7 +169,7 @@ export type UpdateBufferResult = {
     | 'note'
     | 'status'
     | 'mutationVersion'
-  > & { holderMemberId: string };
+  > & { holderMemberId: string | null };
 };
 export type CreateBufferResult = UpdateBufferResult & {
   placement: Position | null;

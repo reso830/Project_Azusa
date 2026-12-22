@@ -1,4 +1,5 @@
 import { BoardDropConfirmDialog, type Drop } from './BoardDropConfirmDialog';
+import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { useState } from 'react';
 import { MutationDialog } from '../organization/controls';
 import {
@@ -9,6 +10,11 @@ import {
 } from '@/domain/pi-board';
 import type { Write } from './TeamPiBoardWorkspace';
 import s from './pi-board.module.css';
+const dates = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
 export function BufferDialog({
   board: b,
   card: c,
@@ -27,7 +33,11 @@ export function BufferDialog({
   const cats = b.categories.filter(
     (x) => x.recordStatus === 'active' || x.id === c?.categoryId,
   );
-  const [categoryId, setCategoryId] = useState(c?.categoryId ?? cats[0]?.id);
+  const [categoryId, setCategoryId] = useState(
+    c?.categoryId ??
+      cats.find((x) => x.semanticRole === 'maintenance_bugs')?.id ??
+      cats[0]?.id,
+  );
   const category = cats.find((x) => x.id === categoryId);
   const [title, setTitle] = useState(c?.title);
   const [remove, ask] = useState(false);
@@ -35,7 +45,7 @@ export function BufferDialog({
   const [dirty, setDirty] = useState(false);
   const path = '/buffers' + (c ? '/' + c.id : '');
   const members =
-    c && !b.members.some((m) => m.id === c.holder.id)
+    c?.holder && !b.members.some((m) => m.id === c.holder?.id)
       ? [c.holder, ...b.members]
       : b.members;
   const eligible = b.sprints.filter(
@@ -88,11 +98,26 @@ export function BufferDialog({
   }
   return (
     <MutationDialog
-      title={remove ? 'Delete buffer?' : c ? 'Edit buffer' : 'Add buffer'}
+      title={
+        remove ? (
+          'Delete buffer?'
+        ) : c ? (
+          'Edit buffer'
+        ) : (
+          <>
+            Add <GlossaryTerm termId="buffer">buffer</GlossaryTerm>
+          </>
+        )
+      }
       busy={busy}
       close={close}
-      className={s.dialog}
+      className={s.dialog + ' ' + s.bufferDialog}
     >
+      {!remove && (
+        <p className={s.bufferContext}>
+          {b.team.name} · {b.pi.name}
+        </p>
+      )}
       <form
         onChange={(e) => {
           if (c && e.target.name) setDirty(true);
@@ -109,6 +134,7 @@ export function BufferDialog({
           const fields = Object.fromEntries(new FormData(e.currentTarget));
           void write(path, c ? 'PATCH' : 'POST', {
             ...fields,
+            holderMemberId: fields.holderMemberId || null,
             sizeSp: Number(fields.sizeSp),
             ...(c
               ? { expectedMutationVersion: c.mutationVersion }
@@ -120,66 +146,13 @@ export function BufferDialog({
           <p>{title} will be permanently deleted.</p>
         ) : (
           <>
-            {c ? (
-              <label>
-                Sprint
-                <select
-                  aria-label="Move buffer to Sprint"
-                  value=""
-                  disabled={
-                    busy || dirty || source?.isStarted || !eligible.length
-                  }
-                  onChange={(e) => move(e.target.value)}
-                >
-                  <option value="">{source?.name}</option>
-                  {eligible.map((s) => (
-                    <option key={s.iterationId} value={s.iterationId}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                {dirty && (
-                  <small>Save changes before moving this buffer.</small>
-                )}
-              </label>
-            ) : (
-              <label>
-                Sprint
-                <select
-                  name="iterationId"
-                  required
-                  defaultValue={eligible[0]?.iterationId}
-                >
-                  {!eligible.length && (
-                    <option value="">No eligible Sprints</option>
-                  )}
-                  {eligible.map((x) => (
-                    <option key={x.iterationId} value={x.iterationId}>
-                      {x.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label>
-              Category
-              <select
-                name="categoryId"
-                required
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-              >
-                {cats.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </select>
-            </label>
             <label>
               Title
               <input
                 name="title"
+                ref={(input) => {
+                  if (!c && input) input.autofocus = true;
+                }}
                 value={
                   title ??
                   (category ? defaultBufferTitleForCategory(category) : '')
@@ -189,39 +162,59 @@ export function BufferDialog({
                 maxLength={160}
               />
             </label>
-            <label>
-              Holder
-              <select
-                name="holderMemberId"
-                required
-                defaultValue={c?.holder.id}
-              >
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.fullName}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              SP
-              <input
-                name="sizeSp"
-                type="number"
-                required
-                min={1}
-                max={1000}
-                defaultValue={c?.sizeSp}
-              />
-            </label>
-            {!c && !b.lanes.length && <p>Visual lane · Team buffers</p>}
-            {!c && b.lanes.length > 0 && (
+            <div className={s.bufferGrid}>
               <label>
-                Visual lane
+                Sprint
+                {c ? (
+                  <select
+                    aria-label="Move buffer to Sprint"
+                    value=""
+                    disabled={
+                      busy || dirty || source?.isStarted || !eligible.length
+                    }
+                    onChange={(e) => move(e.target.value)}
+                  >
+                    <option value="">{source?.name}</option>
+                    {eligible.map((x) => (
+                      <option key={x.iterationId} value={x.iterationId}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <select
+                    name="iterationId"
+                    required
+                    defaultValue={eligible[0]?.iterationId}
+                  >
+                    {!eligible.length && (
+                      <option value="">No eligible Sprints</option>
+                    )}
+                    {eligible.map((x) => (
+                      <option key={x.iterationId} value={x.iterationId}>
+                        {x.name} ·{' '}
+                        {dates.formatRange(
+                          new Date(x.scheduledStartDate),
+                          new Date(x.scheduledEndDate),
+                        )}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {dirty && (
+                  <small>Save changes before moving this buffer.</small>
+                )}
+              </label>
+              <label>
+                Project
                 <select
                   name="visualLaneKey"
-                  defaultValue={b.lanes.at(-1)?.laneKey}
+                  disabled={!!c || !b.lanes.length}
+                  defaultValue={
+                    c?.placement.visualLaneKey ?? b.lanes.at(-1)?.laneKey
+                  }
                 >
+                  {!b.lanes.length && <option>Team buffers</option>}
                   {b.lanes.map((l) => (
                     <option key={l.laneKey} value={l.laneKey}>
                       {l.name}
@@ -229,11 +222,72 @@ export function BufferDialog({
                   ))}
                 </select>
               </label>
-            )}
+              <label>
+                Category
+                <span className={s.categoryPicker}>
+                  <i style={{ background: category?.color }} />
+                  <select
+                    name="categoryId"
+                    required
+                    value={categoryId}
+                    onChange={(e) => setCategoryId(e.target.value)}
+                  >
+                    {cats.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+              <label>
+                Story Points
+                <input
+                  name="sizeSp"
+                  type="number"
+                  min={1}
+                  max={1000}
+                  required
+                  defaultValue={c?.sizeSp}
+                />
+              </label>
+            </div>
+            <div>
+              <GlossaryTerm termId="buffer-holder">Held by</GlossaryTerm>{' '}
+              <span>· optional</span>
+              <div className={s.holderPicker}>
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21a8 8 0 0 1 16 0" />
+                </svg>
+                <select
+                  name="holderMemberId"
+                  aria-label="Held by"
+                  defaultValue={c?.holder?.id ?? ''}
+                >
+                  <option value="">Unassigned</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.fullName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <label>
-              Note
+              Note <span>· optional</span>
               <textarea
                 name="note"
+                placeholder="What this covers, e.g. bugs picked from triage"
                 maxLength={2000}
                 defaultValue={c?.note ?? ''}
               />
@@ -259,7 +313,7 @@ export function BufferDialog({
             Cancel
           </button>
           <button disabled={busy} className={remove ? s.danger : s.primary}>
-            {remove ? 'Delete buffer' : c ? 'Save' : 'Create buffer'}
+            {remove ? 'Delete buffer' : c ? 'Save' : 'Add buffer'}
           </button>
         </footer>
       </form>

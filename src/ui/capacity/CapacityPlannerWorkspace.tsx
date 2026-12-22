@@ -8,7 +8,7 @@ import type { TeamPiCapacityView } from '../../domain/capacity/types';
 import { useOrganizationContext } from '../shell/OrganizationContext';
 import type { CalendarMutation, CalendarView } from '../calendar/CalendarGrid';
 import { DayEntryModal } from '../calendar/DayEntryModal';
-import { CapacitySummaryHeader } from './CapacitySummaryHeader';
+import { PiVelocityField } from './CapacitySummaryHeader';
 import { MemberCapacityTable } from './MemberCapacityTable';
 import { TeamAllocationMatrix } from './TeamAllocationMatrix';
 import styles from './capacity.module.css';
@@ -273,21 +273,21 @@ export function CapacityPlannerWorkspace() {
     <div className={styles.workspace}>
       <div className={styles.titleRow}>
         <h1>Capacity planner</h1>
-        {view && (
-          <CapacitySummaryHeader
-            key={`kpis:${key}`}
-            view={view}
-            busy={busy}
-            mutate={mutate}
-            mutationError={mutationError}
-            editingVelocity={editingVelocity}
-            onEditorChange={(open) => {
-              setSaveError(undefined);
-              setVelocityEditorKey(open ? key : undefined);
-            }}
-          />
-        )}
         <div className={styles.titleControls}>
+          {view && (
+            <PiVelocityField
+              key={`velocity:${key}`}
+              view={view}
+              busy={busy}
+              mutate={mutate}
+              mutationError={mutationError}
+              editingVelocity={editingVelocity}
+              onEditorChange={(open) => {
+                setSaveError(undefined);
+                setVelocityEditorKey(open ? key : undefined);
+              }}
+            />
+          )}
           {view && (
             <div
               className={styles.mode}

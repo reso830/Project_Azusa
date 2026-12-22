@@ -275,12 +275,16 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     await expect(grip).toHaveAttribute('aria-valuenow', String(start + 48));
     const before = (await read()).sprints[1]!.plannedSp;
     await button('+ Buffer').click();
+    await expect(dialog.getByLabel('Title')).toBeFocused();
+    await expect(dialog.getByLabel('Title')).toHaveValue('Bugfix buffer');
+    await expect(dialog.getByLabel('Held by')).toHaveValue('');
+    await page.screenshot({ path: info.outputPath('add-buffer.png') });
     await dialog.getByLabel('Title').fill('Reserve testing');
     const category = dialog.getByLabel('Category');
     await category.selectOption({ index: 1 });
     await expect(dialog.getByLabel('Title')).toHaveValue('Reserve testing');
-    await dialog.getByLabel('SP', { exact: true }).fill('4');
-    await button('Create buffer').click();
+    await dialog.getByLabel('Story Points', { exact: true }).fill('4');
+    await button('Add buffer').click();
     await expect
       .poll(async () => (await read()).sprints[1]!.plannedSp)
       .toBe(before + 4);
@@ -395,8 +399,11 @@ test('Team buffers lane supports keyboard resize and feeds live Planned SP', asy
       .getByRole('link', { name: 'Projects & features' });
     await expect(projects).toHaveAttribute('href', '/projects');
     await page.getByRole('button', { name: '+ Buffer' }).click();
-    await page.getByRole('dialog').getByLabel('SP', { exact: true }).fill('7');
-    await page.getByRole('button', { name: 'Create buffer' }).click();
+    await page
+      .getByRole('dialog')
+      .getByLabel('Story Points', { exact: true })
+      .fill('7');
+    await page.getByRole('button', { name: 'Add buffer' }).click();
     const grip = page.getByRole('separator', { name: 'Resize Team buffers' });
     await expect(grip).toBeVisible();
     await expect(projects).toBeVisible();
@@ -409,6 +416,7 @@ test('Team buffers lane supports keyboard resize and feeds live Planned SP', asy
     // Simulate the source Sprint ending with just one eligible destination.
     const board = await read();
     const buffer = board.buffers[0]!;
+    expect(buffer.holder).toBeNull();
     await page.route(
       '**/api/pi-board?*',
       (route) =>
@@ -449,8 +457,9 @@ test('Team buffers lane supports keyboard resize and feeds live Planned SP', asy
     await page.goto('/capacity?' + query);
     await expect(
       page
-        .getByRole('region', { name: 'Capacity summary' })
-        .getByRole('button', { name: 'Planned SP', exact: true }),
+        .getByRole('row', { name: /^Planned SP/ })
+        .locator('td strong')
+        .first(),
     ).toContainText('7');
     await workItemRequest(request, 'work-items/' + f.defect.id, 'PATCH', {
       piId,
@@ -463,8 +472,9 @@ test('Team buffers lane supports keyboard resize and feeds live Planned SP', asy
     // 15 ended + 18 current + 5 upcoming Story points and 8 Bug points.
     await expect(
       page
-        .getByRole('region', { name: 'Capacity summary' })
-        .getByRole('button', { name: 'Planned SP', exact: true }),
+        .getByRole('row', { name: /^Planned SP/ })
+        .locator('td strong')
+        .first(),
     ).toContainText('46');
   } finally {
     for (const c of (await read()).buffers)

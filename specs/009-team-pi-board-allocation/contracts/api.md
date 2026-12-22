@@ -265,12 +265,12 @@ Creates a PI-planned Buffer and optional initial presentation-only `BoardPlaceme
   "visualLaneKey": "<projectId>"
 }
 ```
-- **Validation**: Active ART/Team/PI/Sprint; `iterationId` belongs to `piId` and is **not Ended** (`409`) and **not started** (`409`); `categoryId` is active `development` category in ART (`400`/`409` if overhead or archived); `holderMemberId` is an active Member assigned to `teamId`; `sizeSp` integer `1..1000`; `title` trimmed nonblank (max 160); `note` optional (max 2000); `visualLaneKey` optional — when supplied, MUST match one of the Team's active board swimlanes (or `'__team_buffers__'` when the Team has 0 Project lanes; `409 CONFLICT` if another Team's Project ID is supplied), stored only in `board_placements`, never on `buffers`.
+- **Validation**: Active ART/Team/PI/Sprint; `iterationId` belongs to `piId` and is **not Ended** (`409`) and **not started** (`409`); `categoryId` is active `development` category in ART (`400`/`409` if overhead or archived); Optional `holderMemberId` accepts null for Unassigned. A non-null holder is an active Member assigned to `teamId`; `sizeSp` integer `1..1000`; `title` trimmed nonblank (max 160); `note` optional (max 2000); `visualLaneKey` optional — when supplied, MUST match one of the Team's active board swimlanes (or `'__team_buffers__'` when the Team has 0 Project lanes; `409 CONFLICT` if another Team's Project ID is supplied), stored only in `board_placements`, never on `buffers`.
 - **Response `201 Created`**: `{ "buffer": { ... }, "placement": { ... } | null }`
 
 ### 2.2 `PATCH /api/pi-board/buffers/[id]`
 
-Edits non-Sprint Buffer metadata (`categoryId`, `holderMemberId`, `sizeSp`, `title`, `note`) with **required** `expectedMutationVersion` optimistic lock (`409` on mismatch). Strictly rejects `iterationId` (`400 VALIDATION_ERROR`: all Buffer Sprint changes MUST go through the confirmed atomic `POST /api/pi-board/buffers/[id]/move` endpoint per `A5` / Codex Major #2). Increments `buffers.mutation_version` on every successful update.
+Edits non-Sprint Buffer metadata (`categoryId`, `holderMemberId`, `sizeSp`, `title`, `note`) with **required** `expectedMutationVersion` optimistic lock (`409` on mismatch). Strictly rejects `iterationId` (`400 VALIDATION_ERROR`: all Buffer Sprint changes MUST go through the confirmed atomic `POST /api/pi-board/buffers/[id]/move` endpoint per `A5` / Codex Major #2). Omit holderMemberId to preserve the holder or send null to clear it. Increments `buffers.mutation_version` on every successful update.
 - **Response `200 OK`**: `{ "buffer": { ... } }`
 
 ### 2.3 `POST /api/pi-board/buffers/[id]/move`

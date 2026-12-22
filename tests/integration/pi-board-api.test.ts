@@ -178,7 +178,7 @@ it('enforces lane membership and Buffer mutation versions', async () => {
     ...scope,
     categoryId: c.categoryId,
     iterationId: c.iterationId,
-    holderMemberId: c.holder.id,
+    holderMemberId: c.holder!.id,
     title: 'Test',
     sizeSp: 2,
     visualLaneKey: b.lanes[0]!.laneKey,
@@ -194,10 +194,17 @@ it('enforces lane membership and Buffer mutation versions', async () => {
   );
   await check(
     PATCH(
-      req('PATCH', { title: 'Edited', expectedMutationVersion: 1 }),
+      req('PATCH', {
+        title: 'Edited',
+        holderMemberId: null,
+        expectedMutationVersion: 1,
+      }),
       context,
     ),
   );
+  expect(
+    (await board()).buffers.find((row) => row.title === 'Edited')?.holder,
+  ).toBeNull();
   const change = {
     ...scope,
     expectedMutationVersion: 2,

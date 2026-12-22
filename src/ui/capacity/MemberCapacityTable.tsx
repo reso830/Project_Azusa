@@ -1,3 +1,5 @@
+import { GlossaryTerm } from '../glossary/GlossaryTerm';
+import { KumikoIcon } from '../icons/KumikoIcon';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { snapToQuarterHour } from '../../domain/capacity/engine';
@@ -301,7 +303,14 @@ export function MemberCapacityTable({
                           className={styles.columnChevron}
                           aria-hidden="true"
                         >
-                          {id === expanded ? '◂' : '▸'}
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              rotate: id === expanded ? '90deg' : '-90deg',
+                            }}
+                          >
+                            <KumikoIcon name="chevron" size={13} />
+                          </span>
                         </span>
                       </button>
                       {sprint?.isCurrent && (
@@ -612,7 +621,11 @@ export function MemberCapacityTable({
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row">Team dev days</th>
+              <th scope="row">
+                <GlossaryTerm termId="development-capacity">
+                  Team dev days
+                </GlossaryTerm>
+              </th>
               {columns.map(({ id, sprint }) => {
                 const dev = capacityNumber(
                   sprint?.teamDevDaysDisplay ?? view.kpi.piDevDaysDisplay,

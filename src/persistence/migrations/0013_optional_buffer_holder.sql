@@ -1,0 +1,1 @@
+ALTER TABLE "buffers" ALTER COLUMN "holder_member_id" DROP NOT NULL;

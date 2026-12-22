@@ -30,7 +30,7 @@ import {
 import { copyMigrationsThrough } from '../support/backup-fixture';
 
 const baselineTag = '0008_project_feature_registry';
-const latestTag = '0012_team_pi_board_allocation';
+const latestTag = '0013_optional_buffer_holder';
 const actor = 'local:f007-test';
 
 const workItemTables = [
@@ -232,7 +232,7 @@ it('upgrades a populated 0008 database and round-trips the complete F007 data th
     expect(upgraded.startupBackup.trigger).toBe('auto');
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       applied: true,
-      count: 13,
+      count: 14,
       latestTag,
     });
     expect(await readPublicRows(upgraded.client, Object.keys(before))).toEqual(

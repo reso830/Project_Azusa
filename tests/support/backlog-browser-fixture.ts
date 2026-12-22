@@ -2,7 +2,11 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import type { WorkItemDetail } from '@/domain/work-items/read-models';
 import { seedWorkItems, workItemRequest } from './work-items-browser-fixture';
 
-export async function seedBacklog(request: APIRequestContext, suite: string) {
+export async function seedBacklog(
+  request: APIRequestContext,
+  suite: string,
+  blockedReason = 'Waiting for provider',
+) {
   const f = await seedWorkItems(request, suite);
   const post = <T = { id: string }>(path: string, data: object) =>
     workItemRequest<T>(request, path, 'POST', data);
@@ -68,7 +72,7 @@ export async function seedBacklog(request: APIRequestContext, suite: string) {
     piId: f.pi.id,
     sprintId: f.sprint.id,
     isBlocked: true,
-    blockedReason: 'Waiting for provider',
+    blockedReason,
     targetDate: f.day(-1),
     sizeSp: 8,
   });

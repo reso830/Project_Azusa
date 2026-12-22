@@ -256,6 +256,7 @@ export type CategoryBudgetRow = ResolvedCategoryAllocation & {
   })[];
 };
 export type TeamPiCapacityView = {
+  velocityAfterReset?: ResolvedVelocity;
   needsGeneralWorkReview?: boolean;
   overheadDefaults?: {
     categoryId: string;

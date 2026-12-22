@@ -56,7 +56,7 @@ export const DropBoardWorkItemSchema = z.strictObject({
 
 const metadata = {
   categoryId: uuid,
-  holderMemberId: uuid,
+  holderMemberId: uuid.nullish(),
   sizeSp: z.int().min(1).max(1000),
   title: z.string().trim().min(1).max(160),
   note: z

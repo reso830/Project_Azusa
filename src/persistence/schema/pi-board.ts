@@ -120,9 +120,9 @@ export const buffers = pgTable(
     categoryId: text('category_id')
       .notNull()
       .references(() => categories.id, { onDelete: 'restrict' }),
-    holderMemberId: text('holder_member_id')
-      .notNull()
-      .references(() => members.id, { onDelete: 'restrict' }),
+    holderMemberId: text('holder_member_id').references(() => members.id, {
+      onDelete: 'restrict',
+    }),
     sizeSp: integer('size_sp').notNull(),
     title: text('title').notNull(),
     note: text('note'),

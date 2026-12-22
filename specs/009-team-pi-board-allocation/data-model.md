@@ -81,7 +81,7 @@ PI-planned Story Point placeholder for unknown work, completely distinct from `w
 | `team_id` | `text NOT NULL` | `REFERENCES teams(id) ON DELETE RESTRICT` |
 | `iteration_id` | `text NOT NULL` | `REFERENCES iterations(id) ON DELETE RESTRICT` |
 | `category_id` | `text NOT NULL` | `REFERENCES categories(id) ON DELETE RESTRICT` (application enforces same ART and `kind = 'development'`, never `overhead`) |
-| `holder_member_id` | `text NOT NULL` | `REFERENCES members(id) ON DELETE RESTRICT` (application enforces active Team Member on create/reassignment) |
+| `holder_member_id` | `text NULL (0013)` | `REFERENCES members(id) ON DELETE RESTRICT` (application enforces active Team Member on create/reassignment) |
 | `size_sp` | `integer NOT NULL` | `CHECK (size_sp > 0 AND size_sp <= 1000)` — Reserved Story Points |
 | `title` | `text NOT NULL` | `CHECK (length(trim(title)) > 0 AND length(title) <= 160)` — Defaulted from category role/name, operator-editable |
 | `note` | `text` | Optional explanation (`CHECK (note IS NULL OR length(note) <= 2000)`) |

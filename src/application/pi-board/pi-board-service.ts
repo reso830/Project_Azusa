@@ -260,7 +260,7 @@ export async function readBoardInTx(
           })
           .from(buffers)
           .innerJoin(categories, eq(categories.id, buffers.categoryId))
-          .innerJoin(members, eq(members.id, buffers.holderMemberId))
+          .leftJoin(members, eq(members.id, buffers.holderMemberId))
           .where(
             and(
               eq(buffers.teamId, teamId),

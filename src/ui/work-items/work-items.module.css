@@ -627,14 +627,17 @@
   font-size: 12px;
 }
 .checkTabs .tabs > button {
+  align-items: center;
   min-height: 31px;
 }
-.checkTabs .definition {
+.checkTabs button.definition[data-surface] {
   display: inline-flex;
   border: 0;
   text-decoration: none;
   align-items: center;
-  margin-bottom: 4px;
+  padding: 0;
+  line-height: 1;
+  margin-bottom: 5px;
 }
 .checkRow {
   min-height: 30px;

@@ -46,7 +46,7 @@
 
 ### B. Capacity Planner (`/capacity`, Board 3 Alignment — `A2`)
 1. Open `/capacity` for the same Team and PI.
-2. Verify the compact title-row summary shows live `Planned / Forecast SP`, load % pill, dev days, inline-overridable Normalized Velocity (`↺` reset + source tooltip), and Team FTE (with excluded-members popover).
+2. Hover and keyboard-focus the PI velocity value and its edit, save, cancel and reset actions. Verify white-on-ink tooltips, including the current source and reset value. Confirm FTE appears on member rows and the team FTE indicator is absent above Member capacity.
 3. Toggle the title-row **Deduction mode** switch (`Fixed hours | % of available`): verify tooltip clarifies Team default deduction mode, existing PI `overhead_deductions` remain unchanged, and stored fixed-hour values are not reinterpreted.
 4. Verify **Team allocation** displays live `Planned / Budget SP` per category (including Stories, Bugs, and Buffers) and Sprint load % pills in the `Planned SP` footer row; edit percentages, confirm non-100% rejection, save a valid 100% split, modify Team defaults in Settings, and verify existing PI snapshot stays independent until clicking **Reset to Team defaults**.
 

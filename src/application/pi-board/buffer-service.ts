@@ -100,7 +100,7 @@ async function context(
 async function validateReferences(
   tx: Tx,
   scope: Awaited<ReturnType<typeof context>>,
-  data: { categoryId?: string; holderMemberId?: string },
+  data: { categoryId?: string; holderMemberId?: string | null },
   previous?: typeof buffers.$inferSelect,
 ) {
   if (data.categoryId && data.categoryId !== previous?.categoryId) {

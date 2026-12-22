@@ -312,7 +312,7 @@ it('guards Buffer lanes, categories, versions, and Sprint changes', async () => 
   const data = {
     ...scope,
     categoryId: existing.categoryId,
-    holderMemberId: existing.holder.id,
+    holderMemberId: existing.holder!.id,
     iterationId: existing.iterationId,
     sizeSp: 5,
     title: 'Reserve',
@@ -454,7 +454,7 @@ it('protects Buffer references while allowing category archival', async () => {
     {
       ...scope,
       categoryId: category.id,
-      holderMemberId: c.holder.id,
+      holderMemberId: c.holder!.id,
       iterationId: c.iterationId,
       title: 'Guard',
       sizeSp: 1,
@@ -464,7 +464,7 @@ it('protects Buffer references while allowing category archival', async () => {
   for (const op of [
     () => deleteTrain(db, saved.trainId),
     () => deleteTeam(db, scope.teamId),
-    () => deleteMember(db, c.holder.id),
+    () => deleteMember(db, c.holder!.id),
     () => deleteIteration(db, c.iterationId),
     () => deleteCategory(db, category.id),
     () => updateCategory(db, category.id, { kind: 'overhead' }),
@@ -493,7 +493,7 @@ it('falls back after the last Project disappears, recovers and cleans up orphan 
     .values({
       trainId,
       teamId,
-      holderMemberId: c.holder.id,
+      holderMemberId: c.holder!.id,
       iterationId: c.iterationId,
       categoryId: c.categoryId,
       title: 'Existing',
@@ -541,7 +541,7 @@ it('falls back after the last Project disappears, recovers and cleans up orphan 
     .values({
       trainId,
       teamId,
-      holderMemberId: c.holder.id,
+      holderMemberId: c.holder!.id,
       iterationId: c.iterationId,
       categoryId: c.categoryId,
       title: 'Other',

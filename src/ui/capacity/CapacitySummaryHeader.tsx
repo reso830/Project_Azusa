@@ -3,11 +3,7 @@ import { useEffect, useRef } from 'react';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import type { TeamPiCapacityView } from '../../domain/capacity/types';
 import type { CapacityMutation } from './CapacityPlannerWorkspace';
-import {
-  BreakdownPopover,
-  capacityNumber,
-  velocityLabel,
-} from './BreakdownPopover';
+import { capacityNumber, velocityLabel } from './BreakdownPopover';
 import styles from './capacity.module.css';
 
 import { calculateLoad } from '@/domain/capacity/load';
@@ -26,18 +22,7 @@ export function LoadPill({
     </span>
   );
 }
-function Term({ name, children }: { name: string; children: React.ReactNode }) {
-  return (
-    <>
-      <GlossaryTerm termId={name.toLowerCase().replaceAll(' ', '-')}>
-        <span className={styles.hiddenLabel}>{name}</span>
-        <span aria-hidden>{children}</span>
-      </GlossaryTerm>
-      <span className={styles.hiddenLabel}>{children}</span>
-    </>
-  );
-}
-export function CapacitySummaryHeader({
+export function PiVelocityField({
   view,
   busy,
   mutate,
@@ -52,44 +37,31 @@ export function CapacitySummaryHeader({
   editingVelocity: boolean;
   onEditorChange: (open: boolean) => void;
 }) {
-  const { kpi, velocity, team, pi } = view;
+  const { velocity, team, pi } = view;
   const pair = { teamId: team.id, piId: pi.id };
   const source = velocityLabel(velocity);
-  const developmentDays = capacityNumber(kpi.piDevDaysDisplay);
+  const restoreFocus = useRef(false);
   const velocityField = useRef<HTMLInputElement>(null);
   const velocityEdit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (editingVelocity) velocityField.current?.focus();
+    else if (restoreFocus.current) {
+      velocityEdit.current?.focus();
+      restoreFocus.current = false;
+    }
   }, [editingVelocity]);
   function finishEditing() {
+    restoreFocus.current = true;
     onEditorChange(false);
-    velocityEdit.current?.focus();
   }
-  const excludedTitle = `Excluded members (${view.excludedMembers.length})`;
-  const fteValue = kpi.eligibleFte.toLocaleString('en-US', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 2,
-  });
-  const fte = (
-    <>
-      {fteValue} <small>FTE</small>
-    </>
-  );
+  const reset = view.velocityAfterReset;
+  const fallback = reset
+    ? velocityLabel(reset) +
+      (reset.value === null ? '' : ' (' + capacityNumber(reset.value) + ')')
+    : '';
   return (
-    <section className={styles.summary} aria-label="Capacity summary">
-      <article>
-        <Term name="Planned SP">{kpi.plannedSp ?? '—'}</Term> of{' '}
-        <Term name="Forecast SP">
-          {capacityNumber(kpi.piForecastSpDisplay)} SP
-        </Term>{' '}
-        planned{' '}
-        <LoadPill planned={kpi.plannedSp} forecast={kpi.piForecastSpDisplay} />
-      </article>
-      <span aria-hidden="true">·</span>
-      <article>
-        <Term name="Development capacity">{developmentDays} dev days</Term>
-      </article>
-      <span aria-hidden="true">·</span>
+    <div className={styles.velocityField}>
+      <GlossaryTerm termId="normalized-velocity">PI velocity</GlossaryTerm>
       <article
         className={
           velocity.piOverrideValue !== null
@@ -99,13 +71,13 @@ export function CapacitySummaryHeader({
         aria-label="Normalized velocity"
       >
         <div className={styles.velocityHeading}>
-          {!view.readOnly && (
+          {!view.readOnly && !editingVelocity && (
             <div className={styles.velocityActions}>
               {velocity.piOverrideValue !== null && !editingVelocity && (
                 <button
                   type="button"
                   aria-label="Reset PI velocity override"
-                  title="Reset PI velocity override"
+                  aria-describedby="velocity-reset"
                   disabled={busy}
                   onClick={async () => {
                     if (
@@ -118,13 +90,20 @@ export function CapacitySummaryHeader({
                   }}
                 >
                   <KumikoIcon name="refresh" size={16} />
+                  <span
+                    role="tooltip"
+                    id="velocity-reset"
+                    className={styles.velocityHint}
+                  >
+                    Reset to {fallback}
+                  </span>
                 </button>
               )}
               <button
                 ref={velocityEdit}
                 type="button"
                 aria-label="Edit PI velocity override"
-                title="Edit PI velocity override"
+                aria-describedby="velocity-edit"
                 aria-expanded={editingVelocity}
                 aria-disabled={busy || undefined}
                 onClick={() => {
@@ -132,6 +111,13 @@ export function CapacitySummaryHeader({
                 }}
               >
                 <KumikoIcon name="edit" size={16} />
+                <span
+                  role="tooltip"
+                  id="velocity-edit"
+                  className={styles.velocityHint}
+                >
+                  Override for this PI
+                </span>
               </button>
             </div>
           )}
@@ -175,19 +161,33 @@ export function CapacitySummaryHeader({
               <button
                 type="submit"
                 aria-label="Save PI override"
-                title="Save PI override"
+                aria-describedby="velocity-save"
                 aria-disabled={busy || undefined}
               >
                 <KumikoIcon name="check" size={16} />
+                <span
+                  role="tooltip"
+                  id="velocity-save"
+                  className={styles.velocityHint}
+                >
+                  Save PI override
+                </span>
               </button>
               <button
                 type="button"
                 aria-label="Cancel velocity edit"
-                title="Cancel"
+                aria-describedby="velocity-cancel"
                 disabled={busy}
                 onClick={finishEditing}
               >
                 <KumikoIcon name="close" size={16} />
+                <span
+                  role="tooltip"
+                  id="velocity-cancel"
+                  className={styles.velocityHint}
+                >
+                  Cancel
+                </span>
               </button>
             </div>
             {mutationError && (
@@ -197,53 +197,23 @@ export function CapacitySummaryHeader({
             )}
           </form>
         ) : (
-          <div className={styles.kpiValue} title={'Velocity source: ' + source}>
-            <Term name="Normalized velocity">
-              {capacityNumber(velocity.value)} SP / day
-            </Term>
+          <div
+            className={styles.kpiValue}
+            tabIndex={0}
+            aria-describedby="velocity-source"
+          >
+            {capacityNumber(velocity.value)} <small>SP / day</small>
+            <span
+              role="tooltip"
+              id="velocity-source"
+              className={styles.velocityHint}
+            >
+              Velocity source: {source}
+              {reset ? ' · ' + fallback : ''}
+            </span>
           </div>
         )}
       </article>
-      <span aria-hidden="true">·</span>
-      <article>
-        <div className={styles.kpiValue}>
-          {view.excludedMembers.length ? (
-            <BreakdownPopover
-              label={`${fteValue} FTE · ${excludedTitle}`}
-              title={excludedTitle}
-              trigger={fte}
-            >
-              <ul className={styles.excluded}>
-                {view.excludedMembers.map((member) => (
-                  <li key={member.memberId}>
-                    {member.fullName} ·{' '}
-                    {member.exclusionReason === 'archived'
-                      ? 'Archived'
-                      : member.role}{' '}
-                    · {member.locationCode}
-                    {member.excludedIterationIds.length > 0 &&
-                      member.excludedIterationIds.length <
-                        view.iterations.length && (
-                        <small>
-                          {view.iterations
-                            .filter((sprint) =>
-                              member.excludedIterationIds.includes(
-                                sprint.iterationId,
-                              ),
-                            )
-                            .map((sprint) => sprint.name)
-                            .join(', ')}
-                        </small>
-                      )}
-                  </li>
-                ))}
-              </ul>
-            </BreakdownPopover>
-          ) : (
-            fte
-          )}
-        </div>
-      </article>
-    </section>
+    </div>
   );
 }
