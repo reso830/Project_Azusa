@@ -156,7 +156,7 @@ See the [F008 package](../specs/008-team-backlog/) and [ADR 0010](architecture/d
 | Board requests | [API routes](../src/app/api/pi-board/) and [board services](../src/application/pi-board/) for reads, layout writes, and transactional drops using F008 scheduling. |
 | Board and planner | [Home route](../src/app/page.tsx), [board components](../src/ui/pi-board/), and [Capacity planner](../src/ui/capacity/) for the canvas, Plan checks, live allocations, and deduction defaults. |
 | Feature details | [Feature route](../src/app/features/%5Bid%5D/) and [Feature components](../src/ui/features/) for progress, discussion, history, and move previews. |
-| Storage | [Board schema](../src/persistence/schema/pi-board.ts) and [migration 0012](../src/persistence/migrations/0012_team_pi_board_allocation.sql). |
+| Storage | [Board schema](../src/persistence/schema/pi-board.ts), [migration 0012](../src/persistence/migrations/0012_team_pi_board_allocation.sql), and [migration 0013](../src/persistence/migrations/0013_optional_buffer_holder.sql). |
 
 See the [F009 package](../specs/009-team-pi-board-allocation/) and [ADR 0011](architecture/decisions/0011-team-pi-board-allocation.md).
 

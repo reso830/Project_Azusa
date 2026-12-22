@@ -160,7 +160,7 @@ Sprint assignment continues to use `sprint_id` and `pi_id`. A changed Sprint res
 | `board_instances` | Unique by `view_type`, `team_id`, and `pi_id`. Both `team_pi_stories` and `team_pi_features` require a Team. |
 | `board_placements` | One row per board instance, subject type and subject ID. Subjects are `work_item`, `buffer`, or `feature`. Stores `visual_lane_key`, Sprint-relative `x_px` (−232 to 1000) and nonnegative lane-relative `y_px`. The service validates board bounds and computes Feature spans. |
 | `board_lane_layouts` | Unique by board instance and `lane_key`. Saved `height_px` ranges from 120 to 10000. Content may require a taller lane. |
-| `buffers` | Internal ID, train, Team, iteration, category, holder member, title, optional note, `size_sp` (1–1000), status (`reserved` or `released`), and `mutation_version`. No work-item key or `project_id`. The placement alone identifies a presentation lane, including fallback `__team_buffers__`. |
+| `buffers` | Internal ID, train, Team, iteration, category, optional holder member (`Unassigned` when null), title, optional note, `size_sp` (1–1000), status (`reserved` or `released`), and `mutation_version`. No work-item key or `project_id`. The placement alone identifies a presentation lane, including fallback `__team_buffers__`. |
 | `feature_comments` | Feature ID, nonblank body up to 4000 characters, and creation/update audit fields. |
 | `feature_history_events` | Feature ID, event type, summary, `payload_json`, `recorded_at`, and `recorded_by`. Events cover creation and changes to target date, Project, PI, Team, or details. |
 
@@ -181,6 +181,7 @@ Feature comments and history cascade on Feature deletion. Planned SP, Feature st
 - `src/persistence/migrations/0010_allow_unassigned_sprint_work_items.sql` and `meta/0010_snapshot.json`: Keeps the Sprint-to-PI constraint and allows a scheduled work item without an Owner.
 - `src/persistence/migrations/0011_team_backlog_ranking.sql` and `meta/0011_snapshot.json`: Adds and deterministically backfills Team-scoped ranks, sets `NOT NULL`, and creates the Team/rank uniqueness and active-read indexes. Existing work-item IDs, fields, versions, and audit history are preserved.
 - [Migration 0012](../../src/persistence/migrations/0012_team_pi_board_allocation.sql) and `meta/0012_snapshot.json` add the six F009 tables without rewriting existing items.
+- [Migration 0013](../../src/persistence/migrations/0013_optional_buffer_holder.sql) and `meta/0013_snapshot.json` make `buffers.holder_member_id` nullable so Buffers can be unassigned while keeping the `ON DELETE RESTRICT` foreign key when a holder is assigned.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.

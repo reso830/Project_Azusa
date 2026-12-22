@@ -428,6 +428,24 @@
 
 ## Verification Record
 
+### F009 Final Phase 06 Verification — PASS — 2026-12-22
+
+Verified source `063aa96bd20e8d291eda016e719537f63c4cc872` on `009-team-pi-board-allocation`. Tracked working tree contained five documentation-only updates (`CHANGELOG.md`, `docs/REPO_MAP.md`, `docs/architecture/data-dictionary.md`, `docs/architecture/domain-model.md`, `docs/architecture/overview.md`) synchronizing migration `0013_optional_buffer_holder.sql` and optional Buffer holders (plus unrelated untracked `debug.log`). No source, migration, config, or test files were modified during verification.
+
+| Check | Result | Evidence / Notes |
+| --- | --- | --- |
+| `npm run lint` | PASS | `eslint .` exited `0` |
+| `npm run format:check` | PASS | `prettier --check .` exited `0` |
+| `npm run typecheck` | PASS | `tsc --noEmit` exited `0` |
+| `npm run build` | PASS | `next build --webpack` exited `0` |
+| `npm run test:run` | PASS | `64/64` files, `423/423` tests (`63/64` / `420/423` sandboxed + `tests/integration/lock-alias.test.ts` `3/3` unsandboxed due to Windows sandbox symlink `EPERM`), covering PGlite migration `0011 → 0012 → 0013`, `db:backup`/`db:restore`, F004 capacity golden fixtures (`4/4`), and `docs-completeness.test.ts` (`33/33`) |
+| `npm run test:visual` | PASS | `41/41` passed across `1440px`, `1024px`, `768px`, and `2160px` wide viewport |
+| `npm run test:e2e` | PASS | `46/46` passed including `@axe-core/playwright` zero-violation checks at `1440px`, `1024px`, and `768px` |
+| Browser walkthrough (`T040`) | PASS | Real Chromium walkthrough against `next start` (`0.12.0`) with fresh isolated `npm run db:seed` database (`47` work items, Kestrel load bands amber/red/green): `0` console errors, `0` 4xx/5xx responses; visually inspected `/` Fit, v6.0 Filters `View` popover, `Features` view (`1 unscheduled Features`), `Plan checks` modal, v6.0 `Add buffer` dialog with optional `Unassigned` holder (create + delete), `/capacity` v6.0 `PiVelocityField` + live matrix, and `/features/[id]` with resolved actor names |
+
+- **Operator UAT (`T042`)**: Accepted by operator on `2026-12-22`; `docs/feature-roadmap.md` reflects `12 / 22` with F009 checked.
+- **Known failures / skipped checks**: None. Note that host Chrome `DevToolsActivePort` was unavailable, so the real-browser walkthrough was executed via Playwright Chromium against the `next start` production build.
+
 ### PR #18 review follow-up — 2026-12-21
 
 Focused checks passed on the changes committed as `738b45af16548257532ccd4dac5bf0fda3e3ddc0` on `009-team-pi-board-allocation`. The tracked tree was clean after the source commit. The checks below supplement the original Phase 06 record. Operator UAT remains pending.

@@ -38,7 +38,7 @@ F008 mounts the Team Backlog through `/backlog` and [`src/ui/backlog/`](../../sr
 
 The [board workspace](../../src/ui/pi-board/) renders `/` with a bounded React Flow canvas. [Board routes](../../src/app/api/pi-board/) delegate to [transactional services](../../src/application/pi-board/) for layout, Sprint changes, and Buffer writes. The board reads capacity and scheduled work together. Both `/capacity` and the board use live Planned SP, so a confirmed move changes both views without a second set of totals.
 
-The [Feature page](../../src/ui/features/) at `/features/[id]` uses the registry for progress, discussion, history, and versioned impact previews. The browser sends the preview revision with a move and refreshes the preview on conflict. [ADR 0011](decisions/0011-team-pi-board-allocation.md) explains the separation of scheduling and layout. [Migration 0012](../../src/persistence/migrations/0012_team_pi_board_allocation.sql) adds six tables.
+The [Feature page](../../src/ui/features/) at `/features/[id]` uses the registry for progress, discussion, history, and versioned impact previews. The browser sends the preview revision with a move and refreshes the preview on conflict. [ADR 0011](decisions/0011-team-pi-board-allocation.md) explains the separation of scheduling and layout. [Migration 0012](../../src/persistence/migrations/0012_team_pi_board_allocation.sql) adds six tables and [Migration 0013](../../src/persistence/migrations/0013_optional_buffer_holder.sql) makes Buffer holders optional.
 
 ## Exclusive ownership
 

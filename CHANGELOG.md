@@ -7,9 +7,9 @@ Application release history is independent of Azusa's internal PI Plan Versionin
 ### Added
 
 - **Team PI board** (`/`) uses a bounded `@xyflow/react` canvas with freehand Stories and Bugs, a Features view derived from scheduled children, and resizable Project lanes. Each view saves its own card positions and lane heights. Plan checks identify Sprints with high or low load.
-- **Buffers** reserve Sprint points for a Team member and category. They count toward planned load and stay outside formal commitments.
+- **Buffers** reserve Sprint points for a development category with an optional Team member holder (`Unassigned` allowed). They count toward planned load and stay outside formal commitments.
 - **Feature pages** (`/features/[id]`) show status and progress from child work items, discussion, estimate revisions, and history. Project moves preview affected items and placement resets. PI changes warn about mismatches and leave child Sprints intact.
-- Migration `0012_team_pi_board_allocation.sql` adds board instances, placements, lane layouts, Buffers, Feature comments, and Feature history.
+- Migrations `0012_team_pi_board_allocation.sql` and `0013_optional_buffer_holder.sql` add board instances, placements, lane layouts, Buffers (with optional `holder_member_id`), Feature comments, and Feature history.
 
 ### Changed
 
