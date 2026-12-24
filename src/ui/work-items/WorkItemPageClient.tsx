@@ -237,6 +237,13 @@ export function WorkItemRecord({
         busy={busy}
         patch={patch}
         transition={transition}
+        refresh={() => {
+          onMutated?.();
+          // No write lock here: the dialog already saved, and locking would drop focus.
+          api<WorkItemDetail>(path + clockQuery).then(setDetail, () =>
+            setStale(true),
+          );
+        }}
         onAction={(next) => {
           setError('');
           setAction(next);

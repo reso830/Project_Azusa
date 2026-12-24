@@ -1,4 +1,16 @@
 export const TEAM_BUFFERS_LANE = '__team_buffers__';
+export const EXTERNAL_DEPENDENCIES_LANE = '__external_dependencies__';
+
+export function isBufferEligibleLane(lane: {
+  laneKey: string;
+  isExternalDependenciesLane?: boolean;
+}) {
+  return (
+    !lane.isExternalDependenciesLane &&
+    lane.laneKey !== EXTERNAL_DEPENDENCIES_LANE
+  );
+}
+
 const titles = new Map([
   ['SW maintenance', 'Bugfix'],
   ['SW maintenance (bugs)', 'Bugfix'],

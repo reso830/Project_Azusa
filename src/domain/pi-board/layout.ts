@@ -22,10 +22,11 @@ const height = (card: { isBlocked?: boolean }) =>
   CARD_HEIGHT + (card.isBlocked ? BLOCKED_EXTRA_HEIGHT : 0);
 export function computeLaneMinHeightPx(
   cards: readonly { yPx: number; isBlocked?: boolean }[],
+  defaultMinHeightPx = 120,
 ) {
   return cards.reduce(
     (min, card) => Math.max(min, card.yPx + height(card) + padding),
-    120,
+    defaultMinHeightPx,
   );
 }
 export function computeEffectiveLaneHeightPx(

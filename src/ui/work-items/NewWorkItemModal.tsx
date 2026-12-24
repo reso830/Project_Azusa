@@ -126,6 +126,7 @@ function draftDetail(
   return {
     id: '',
     workItemKey: '',
+    dependencies: { predecessors: [], successors: [], external: [] },
     itemType,
     layout,
     title: fields.title,

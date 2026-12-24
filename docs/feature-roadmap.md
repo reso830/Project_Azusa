@@ -21,7 +21,7 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
 - [ ] **M3 — Metrics & Reporting** (F016–F018)
 - [ ] **M4 — ART-Level Planning** (F019)
 
-**Progress:** 12 / 22 features implemented and accepted (F001–F009 and F020–F022). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, F021 on 2026-12-11, F007 on 2026-12-16, and F006, F008, and F022 on 2026-12-19. F009 passed operator UAT on 2026-12-22. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F006](../specs/006-project-feature-registry/tasks.md), [F007](../specs/007-work-item-management/tasks.md), [F008](../specs/008-team-backlog/tasks.md), [F009](../specs/009-team-pi-board-allocation/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), [F021](../specs/021-preferences/tasks.md), and [F022](../specs/022-glossary-contextual-help/tasks.md) verification records. F010–F019 remain planned.
+**Progress:** 13 / 22 features implemented and accepted (F001–F010 and F020–F022). M0 — Foundations is complete. Operator UAT acceptance was confirmed for F001 on 2026-11-23, F002 on 2026-11-24, F003 on 2026-11-25, F004 on 2026-11-27, F005 on 2026-12-01, F020 on 2026-12-07, F021 on 2026-12-11, F007 on 2026-12-16, and F006, F008, and F022 on 2026-12-19. F009 passed operator UAT on 2026-12-22. F010 passed operator UAT on 2026-12-24. See the [F001](../specs/001-application-foundations/tasks.md), [F002](../specs/002-organization-cadence/tasks.md), [F003](../specs/003-work-categories-allocation/tasks.md), [F004](../specs/004-capacity-engine-planner/tasks.md), [F005](../specs/005-team-calendar-availability/tasks.md), [F006](../specs/006-project-feature-registry/tasks.md), [F007](../specs/007-work-item-management/tasks.md), [F008](../specs/008-team-backlog/tasks.md), [F009](../specs/009-team-pi-board-allocation/tasks.md), [F010](../specs/010-dependencies-delivery-flow/tasks.md), [F020](../specs/020-settings-m0-alignment/tasks.md), [F021](../specs/021-preferences/tasks.md), and [F022](../specs/022-glossary-contextual-help/tasks.md) verification records. F011–F019 remain planned.
 
 ---
 
@@ -101,9 +101,9 @@ The roadmap contains **5 milestones and 22 features**. Feature checkboxes should
   - Capacity planner shows live Planned SP and PI allocations. The Feature page shows progress, discussion, and history. See the [F009 tasks](../specs/009-team-pi-board-allocation/tasks.md).
   - Dependencies: F002, F003, F004, F006, F007, F008.
 
-- [ ] **F010 — Dependencies & Delivery Flow**
-  - Internal Story dependencies with explicit predecessor → successor semantics, allowed across Features, Projects, and Teams; same-Feature links represent delivery flow. Support ExternalDependency records for prerequisites outside the ART/department, linked to internal Stories and optionally shown in a Dependencies swimlane. Render connector lines and advisory dependency/ordering checks. A Stretch Story dependency applies to the whole Story.
-  - Extend the `npm run db:seed` mock data with internal and external dependencies.
+- [x] **F010 — Dependencies & Delivery Flow**
+  - Implemented in 0.13.0 and accepted on 2026-12-24. Stories and Bugs link as predecessor and successor across Features, Projects, Teams, and ARTs, with cycle prevention. ART-scoped external dependencies track outside deliverables. A Stretch item's dependency applies to the whole item.
+  - The Team PI board draws dependency lines, shows an External dependencies lane, and adds `Order` and `Cross-team` plan checks. Work Item and Feature pages list dependencies, and `npm run db:seed` includes samples. See the [F010 tasks](../specs/010-dependencies-delivery-flow/tasks.md).
   - Dependencies: F007, F009.
 
 - [ ] **F011 — Team PI Brief**

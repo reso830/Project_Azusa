@@ -1,5 +1,6 @@
 import { calculateLoad, DEFAULT_LOAD_THRESHOLDS } from '../capacity/load';
-import type { BoardPlanCheckIssue, PiBoardSprintColumn } from './read-models';
+import type { PiBoardSprintColumn } from './read-models';
+import type { LoadPlanCheckIssue } from '../dependencies';
 
 type Sprint = Pick<
   PiBoardSprintColumn,
@@ -7,8 +8,8 @@ type Sprint = Pick<
 >;
 export function evaluateBoardPlanChecks(
   sprints: readonly Sprint[],
-): BoardPlanCheckIssue[] {
-  const issues: BoardPlanCheckIssue[] = [];
+): LoadPlanCheckIssue[] {
+  const issues: LoadPlanCheckIssue[] = [];
   sprints.forEach(
     (
       { iterationId: sprintId, name: sprintName, plannedSp, forecastSp },

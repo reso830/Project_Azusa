@@ -8,3 +8,4 @@ export * from './registry';
 export * from './workflows';
 export * from './work-items';
 export * from './pi-board';
+export * from './dependencies';

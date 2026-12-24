@@ -2,15 +2,19 @@ import type { TeamPiBoardView } from '@/domain/pi-board';
 import { MutationDialog } from '../organization/controls';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import s from './pi-board.module.css';
+const labels = { order: 'Order', cross_team: 'Cross-team', load: 'Load' };
 export function PlanChecksModal({
   board,
   close,
   locate,
+  locateCard,
 }: {
   board: TeamPiBoardView;
   close: () => void;
   locate: (i: number) => void;
+  locateCard: (workItemId: string) => void;
 }) {
+  const checks = board.planChecks;
   return (
     <MutationDialog
       title={
@@ -25,19 +29,30 @@ export function PlanChecksModal({
       close={close}
       className={s.checks}
     >
-      {board.planChecks.length ? (
-        board.planChecks.map((c) => (
-          <div className={s.issue} key={c.sprintId}>
+      {checks.length ? (
+        checks.map((c) => (
+          <div
+            className={s.issue}
+            key={
+              c.kind === 'load'
+                ? c.sprintId
+                : `${c.kind}:${c.dependencyId}:${c.targetWorkItemId}`
+            }
+          >
             <KumikoIcon name="warning" />
             <span>
-              <b>Load</b>
+              <b>{labels[c.kind]}</b>
               {c.message}
             </span>
             <button
-              aria-label={'Locate ' + c.sprintName}
+              aria-label={
+                'Locate ' +
+                (c.kind === 'load' ? c.sprintName : c.targetWorkItemKey)
+              }
               onClick={() => {
                 close();
-                locate(c.sprintIndex);
+                if (c.kind === 'load') locate(c.sprintIndex);
+                else locateCard(c.targetWorkItemId);
               }}
             >
               <svg
@@ -64,9 +79,18 @@ export function PlanChecksModal({
           </div>
         ))
       ) : (
-        <p>All clear. No load issues.</p>
+        <p>All clear. No plan issues.</p>
       )}
       <dl aria-label="What each check looks for">
+        <dt>Order</dt>
+        <dd>
+          A card is planned in an earlier Sprint than a card it depends on.
+        </dd>
+        <dt>Cross-team</dt>
+        <dd>
+          Another team’s delivery lands after the Sprint where your card needs
+          it.
+        </dd>
         <dt>Load</dt>
         <dd>
           A Sprint’s planned work is under 85% or over 115% of its capacity.

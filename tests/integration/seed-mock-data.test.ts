@@ -37,6 +37,23 @@ it('seeds work items in every layout and key state', async () => {
         { today: '2027-01-03' },
       );
     const stories = await board('stories');
+    expect(stories.planChecks.map((c) => c.kind)).toEqual(
+      expect.arrayContaining(['order', 'cross_team']),
+    );
+    expect(stories.externalTrackers[0]?.consumingWorkItems).toHaveLength(2);
+    expect(
+      stories.crossTeamMirrors.some(
+        (m) => m.sourceTrainId !== kestrel!.trainId,
+      ),
+    ).toBe(true);
+    expect(
+      stories.dependencyLines.filter((l) => l.style === 'same_feature'),
+    ).toHaveLength(2);
+    expect(
+      stories.dependencyLines
+        .filter((l) => l.fromNodeType === 'cross_team_mirror')
+        .map((l) => l.timingStatus),
+    ).toEqual(expect.arrayContaining(['on_time', 'same_sprint', 'late']));
     expect(stories.sprints.every(({ forecastSp }) => forecastSp !== null)).toBe(
       true,
     );

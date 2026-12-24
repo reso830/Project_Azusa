@@ -14,7 +14,7 @@ export function normalizeCommittedColumnX(xPx: number) {
   return Math.max(0, Math.min(SPRINT_COL_WIDTH - CARD_WIDTH, xPx));
 }
 
-type Subject = 'work_item' | 'buffer';
+type Subject = 'work_item' | 'buffer' | 'external_dependency';
 type Sprint = { isEnded: boolean };
 
 function measure(x: number, sprintCount: number) {
@@ -50,6 +50,22 @@ export function classifyBoardGeometryX(
   return { sprintIndex: isStretch ? m.left : m.majority, isStretch };
 }
 
+function measureDrop(boardX: number, sprintCount: number) {
+  if (!Number.isFinite(boardX)) return null;
+  const maxX = sprintCount * SPRINT_COL_WIDTH - CARD_WIDTH;
+  return measure(Math.max(0, Math.min(Math.round(boardX), maxX)), sprintCount);
+}
+
+export function classifyTrackerDrop(boardX: number, sprintCount: number) {
+  const m = measureDrop(boardX, sprintCount);
+  if (!m) return null;
+  return {
+    sprintIndex: m.majority,
+    isStretch: false,
+    xPx: normalizeCommittedColumnX(toColumnRelativeX(m.x, m.majority)),
+  };
+}
+
 // Classify the exact integer pixel that will be submitted, even at fractional zoom.
 export function classifyBoardDrop(
   boardX: number,
@@ -57,10 +73,9 @@ export function classifyBoardDrop(
   subjectType: Subject,
   sourceSprint?: Sprint | null,
 ) {
-  if (!Number.isFinite(boardX)) return null;
-  const maxX = sprints.length * SPRINT_COL_WIDTH - CARD_WIDTH;
-  const x = Math.max(0, Math.min(Math.round(boardX), maxX));
-  const m = measure(x, sprints.length);
+  if (subjectType === 'external_dependency')
+    return classifyTrackerDrop(boardX, sprints.length);
+  const m = measureDrop(boardX, sprints.length);
   if (!m || sprints[m.majority]?.isEnded) return null;
   const candidate = subjectType === 'work_item' && m.acrossFence;
   const isStretch =

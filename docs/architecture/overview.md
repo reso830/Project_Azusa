@@ -1,6 +1,6 @@
 # Architecture overview
 
-Azusa 0.12.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
+Azusa 0.13.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
 
 ## Components and flow
 
@@ -39,6 +39,12 @@ F008 mounts the Team Backlog through `/backlog` and [`src/ui/backlog/`](../../sr
 The [board workspace](../../src/ui/pi-board/) renders `/` with a bounded React Flow canvas. [Board routes](../../src/app/api/pi-board/) delegate to [transactional services](../../src/application/pi-board/) for layout, Sprint changes, and Buffer writes. The board reads capacity and scheduled work together. Both `/capacity` and the board use live Planned SP, so a confirmed move changes both views without a second set of totals.
 
 The [Feature page](../../src/ui/features/) at `/features/[id]` uses the registry for progress, discussion, history, and versioned impact previews. The browser sends the preview revision with a move and refreshes the preview on conflict. [ADR 0011](decisions/0011-team-pi-board-allocation.md) explains the separation of scheduling and layout. [Migration 0012](../../src/persistence/migrations/0012_team_pi_board_allocation.sql) adds six tables and [Migration 0013](../../src/persistence/migrations/0013_optional_buffer_holder.sql) makes Buffer holders optional.
+
+## F010 Dependencies and delivery flow
+
+Pure rules in [`src/domain/dependencies/`](../../src/domain/dependencies/) cover graph, timing, classification, and plan checks without React, React Flow, or database imports. [Dependency services](../../src/application/dependencies/) validate and write links in transactions. Each internal link insert first takes the transaction-scoped advisory lock `pg_advisory_xact_lock(hashtext('azusa:dependencies:graph'))`, so two concurrent inserts cannot each pass the cycle check and together commit a cycle. [Dependency routes](../../src/app/api/dependencies/) and [external dependency routes](../../src/app/api/external-dependencies/) expose them. The Team PI board read model adds lines, mirrors, trackers, and plan issues.
+
+The board draws dependency lines as an SVG layer in the canvas, not as React Flow edges. The lines follow live card positions and stay below the cards. [Dependency components](../../src/ui/dependencies/) share the add, edit, and delete dialogs across Work Item pages, Feature pages, and the board. [ADR 0012](decisions/0012-dependencies-delivery-flow.md) records the decisions. [Migration 0014](../../src/persistence/migrations/0014_dependencies_delivery_flow.sql) adds three tables.
 
 ## Exclusive ownership
 

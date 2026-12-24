@@ -17,7 +17,7 @@ import { closeDbContext, getDbContext } from '@/persistence/client';
 
 const migrations = path.resolve('src/persistence/migrations');
 const baselineTag = '0007_preferences';
-const latestTag = '0013_optional_buffer_holder';
+const latestTag = '0014_dependencies_delivery_flow';
 const registryTables = [
   'feature_estimate_revisions',
   'feature_key_sequences',
@@ -146,7 +146,7 @@ it('upgrades a populated 0007 cluster and round-trips all registry rows through 
     expect(upgraded.startupBackup.trigger).toBe('auto');
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       applied: true,
-      count: 14,
+      count: 15,
       latestTag,
     });
     expect(

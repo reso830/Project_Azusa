@@ -1,6 +1,6 @@
 # Physical data dictionary
 
-F001–F009 and F020–F021 / application 0.12.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
+F001–F010 and F020–F021 / application 0.13.0. This describes implemented persistence. The [domain model](domain-model.md) also covers future concepts. Drizzle manages migration bookkeeping separately. Paths below use the default configuration unless overridden. Source entry points are in the [repository map](../REPO_MAP.md).
 
 ## `app_metadata` and `auditColumns()`
 
@@ -20,7 +20,7 @@ Timestamps represent UTC instants and serialize as ISO strings (`Z`) in generate
 
 | Key                     | `value` payload                                                                                                           | Write semantics                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.12.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
+| `foundation.init`       | `schemaVersion` (`0000_foundation_init`), `appVersion` (`0.13.0` for new rows), `initializedAt` ISO datetime | Insert only if absent after migration. Upgrades preserve the whole original row. The seed label remains constant across migrations. |
 | `local_operator_member_id` | `memberId` (Member ID) | Written after explicit selection of an active Member and removed on unlink. The JSON value has no foreign key. The service detects missing or archived Members on read. |
 | `diagnostic.last_check` | `note` nonempty string up to 280 characters, `checkCount` nonnegative integer, `checkedAt` ISO datetime                   | Strict request trims note, defaults to `Manual diagnostic check`; blank/unknown fields rejected. First count 1; SQL-side increment on subsequent writes preserves ID/creation audit. |
 
@@ -166,6 +166,16 @@ Sprint assignment continues to use `sprint_id` and `pi_id`. A changed Sprint res
 
 Feature comments and history cascade on Feature deletion. Planned SP, Feature status, and horizontal spans are derived. See [ADR 0011](decisions/0011-team-pi-board-allocation.md).
 
+## F010 Dependencies and delivery flow
+
+| Table | Identity and persisted values |
+| --- | --- |
+| `work_item_dependencies` | Internal ID, `from_work_item_id` (predecessor) and `to_work_item_id` (successor), optional `name` (up to 160 characters), and optional `note` (up to 2000). The pair is unique, and a self-link is rejected. Both foreign keys cascade on work-item deletion. |
+| `external_dependencies` | Internal ID, `train_id` (ART scope, `ON DELETE RESTRICT`), `title` (up to 160), `provider` (up to 120), optional `contact`, optional `expected_date` (`YYYY-MM-DD`), optional `landing_sprint_id` (`ON DELETE RESTRICT`), `status` (`upcoming` or `arrived`), optional `note`, and `mutation_version`. No work-item key, points, Project, Feature, or rank. |
+| `work_item_external_dependencies` | Composite key of external dependency and consuming work item. Both foreign keys cascade on deletion. |
+
+`board_placements.subject_type` also accepts `external_dependency` (a tracker) and `cross_team_mirror` (another Team's predecessor, keyed by the source work item ID). Both use lane key `__external_dependencies__`. Mirror rows are written only by board materialization. Timing, classification, line routes, and plan checks are derived. Links to Removed items are kept and still count in cycle checks. See [ADR 0012](decisions/0012-dependencies-delivery-flow.md).
+
 ## Migration structures
 
 - `src/persistence/migrations/0000_foundation_init.sql`: initial table and constraints.
@@ -182,6 +192,7 @@ Feature comments and history cascade on Feature deletion. Planned SP, Feature st
 - `src/persistence/migrations/0011_team_backlog_ranking.sql` and `meta/0011_snapshot.json`: Adds and deterministically backfills Team-scoped ranks, sets `NOT NULL`, and creates the Team/rank uniqueness and active-read indexes. Existing work-item IDs, fields, versions, and audit history are preserved.
 - [Migration 0012](../../src/persistence/migrations/0012_team_pi_board_allocation.sql) and `meta/0012_snapshot.json` add the six F009 tables without rewriting existing items.
 - [Migration 0013](../../src/persistence/migrations/0013_optional_buffer_holder.sql) and `meta/0013_snapshot.json` make `buffers.holder_member_id` nullable so Buffers can be unassigned while keeping the `ON DELETE RESTRICT` foreign key when a holder is assigned.
+- [Migration 0014](../../src/persistence/migrations/0014_dependencies_delivery_flow.sql) and `meta/0014_snapshot.json` add the three F010 tables and widen the `board_placements` subject check without rewriting existing rows.
 - `meta/_journal.json`: Drizzle migration tags and `when` timestamps; keep ordering metadata intact.
 - `meta/0000_snapshot.json`: generation baseline, required for future schema diffs.
 - `drizzle.__drizzle_migrations`: Drizzle-managed application history. Health reads applied rows/count and maps the latest `created_at` timestamp to the journal tag. Do not infer current migration state from the initial foundation record.

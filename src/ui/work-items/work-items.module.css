@@ -840,9 +840,10 @@
   color: #67635c;
 }
 .modal {
-  width: min(1180px, calc(100% - 32px));
+  width: 88vw;
   max-width: none;
-  max-height: min(860px, calc(100dvh - 32px));
+  height: 86dvh;
+  max-height: none;
   overflow: auto;
   padding: 0;
   border: 0;
@@ -854,7 +855,7 @@
 .card[data-mode='modal'] {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
-  max-height: min(860px, calc(100dvh - 32px));
+  height: 100%;
   padding: 0;
 }
 .card[data-mode='modal'] > .header {

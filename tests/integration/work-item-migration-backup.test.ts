@@ -30,7 +30,7 @@ import {
 import { copyMigrationsThrough } from '../support/backup-fixture';
 
 const baselineTag = '0008_project_feature_registry';
-const latestTag = '0013_optional_buffer_holder';
+const latestTag = '0014_dependencies_delivery_flow';
 const actor = 'local:f007-test';
 
 const workItemTables = [
@@ -232,7 +232,7 @@ it('upgrades a populated 0008 database and round-trips the complete F007 data th
     expect(upgraded.startupBackup.trigger).toBe('auto');
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       applied: true,
-      count: 14,
+      count: 15,
       latestTag,
     });
     expect(await readPublicRows(upgraded.client, Object.keys(before))).toEqual(
@@ -283,15 +283,20 @@ it('upgrades a populated 0008 database and round-trips the complete F007 data th
       Object.keys(saved)
         .filter((table) => !Object.hasOwn(before, table))
         .sort(),
-    ).toEqual([
-      'board_instances',
-      'board_lane_layouts',
-      'board_placements',
-      'buffers',
-      'feature_comments',
-      'feature_history_events',
-      ...workItemTables,
-    ]);
+    ).toEqual(
+      [
+        'board_instances',
+        'board_lane_layouts',
+        'board_placements',
+        'buffers',
+        'external_dependencies',
+        'feature_comments',
+        'feature_history_events',
+        ...workItemTables,
+        'work_item_dependencies',
+        'work_item_external_dependencies',
+      ].sort(),
+    );
     for (const table of workItemTables)
       expect(saved[table]?.length, table).toBeGreaterThan(0);
     await closeDbContext();

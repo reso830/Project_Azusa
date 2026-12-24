@@ -2,7 +2,7 @@
 
 **Baseline:** Data Model v0.6 (2026-11-20), Roadmap v0.2, and Constitution Principle III. The source is `azusa-handoff/docs/azusa-data-model.md` inside the [v2 handoff](../handoffs/azusa-handoff-v2.zip), with its work-item and Sprint-planning decisions. This document carries that blueprint into the repository; it is not a finalized physical schema.
 
-**Implementation status** — F001–F005 implement the local foundation, organization and cadence, work allocation, capacity, and Team Calendar. F020 consolidates shared organization configuration in `/settings`. F021 adds personal `/preferences` for the local operator. F006 implements the Project & Feature Registry at `/projects`. F007 implements Stories and Bugs at `/work-items`. F008 implements Team Backlog at `/backlog`. F009 implements Team PI planning, live allocation, and Feature pages. F010–F019 remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
+**Implementation status** — F001–F005 implement the local foundation, organization and cadence, work allocation, capacity, and Team Calendar. F020 consolidates shared organization configuration in `/settings`. F021 adds personal `/preferences` for the local operator. F006 implements the Project & Feature Registry at `/projects`. F007 implements Stories and Bugs at `/work-items`. F008 implements Team Backlog at `/backlog`. F009 implements Team PI planning, live allocation, and Feature pages. F010 implements dependencies and delivery flow. F011–F019 remain conceptual. See the [physical dictionary](data-dictionary.md), [roadmap](../feature-roadmap.md), and [constitution](../../.specify/memory/constitution.md).
 
 ## Ownership and planning scope
 
@@ -138,6 +138,14 @@ A Team and PI have separate Stories and Features layouts. Stories and Bugs belon
 A Buffer reserves points in one Team Sprint for a category and an optional holder (`Unassigned` allowed). It has no work-item key or Project. Changing its visual lane leaves load unchanged. With no participating Projects, the board groups Buffers under **Team buffers**. Planned SP sums scheduled non-Removed Story and Bug estimates, including Stretch once, plus reserved Buffer points. Released Buffers contribute zero. Deduction mode changes leave existing overhead hours intact.
 
 Feature status is **Not started** for no children or only Waiting children, **Done** for all Done, and **In progress** for Active or mixed states. Removed children are excluded. Bars span the first through last scheduled child Sprint in the displayed PI. Features without a scheduled child are counted separately. See [ADR 0011](decisions/0011-team-pi-board-allocation.md).
+
+## F010 Dependencies and delivery flow
+
+An internal dependency links a predecessor Story or Bug to a successor across Features, Projects, Teams, or ARTs. Same-Feature links form the delivery flow. A link is rejected if it duplicates an existing link, targets itself, or closes a cycle. Cycle checks include links to Removed items, which active views hide and detail views show muted, so restoring an item cannot create a cycle. A Stretch item depends as a whole on its one assigned Sprint (A1). Within one ART, timing compares canonical Sprint start dates. Across ARTs, it compares each Team's offset Sprint dates and is `Not evaluable` when either side is unscheduled.
+
+An external dependency is a deliverable from outside Azusa, owned by one ART (A2). Only items in that ART can create or add links. Existing links survive a cross-ART move (OD2), where timing uses the landing Sprint's canonical dates. Expected date drives the Upcoming or Late pill. Landing Sprint drives board placement and Sprint timing, and neither field updates the other (A5). An Arrived record clears lateness everywhere. Unlinking keeps the record, while Delete removes it, its links, and its tracker placement in one confirmed transaction.
+
+A Team PI board shows a tracker when the external dependency belongs to the board's ART, an active item of that Team links to it, and its Landing Sprint is in the board's PI (OD1). Trackers show no status icon (OD3). A predecessor owned by another Team appears as a locked mirror. Buffers never use the External dependencies lane (A4). `Order` flags a same-Team predecessor scheduled after its successor. `Cross-team` does the same for a predecessor on another Team or ART and for a late Upcoming external dependency, even when no mirror or tracker is on the board. Arrived externals raise no warning. See [ADR 0012](decisions/0012-dependencies-delivery-flow.md).
 
 ## Versions, commitments, Actuals, and lifecycle dates
 

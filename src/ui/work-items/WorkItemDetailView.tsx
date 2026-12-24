@@ -336,10 +336,12 @@ export function WorkItemDetailView({
   close,
   onAction,
   draft,
+  refresh,
 }: {
   detail: WorkItemDetail;
   patch: (value: WorkItemPatch) => Promise<boolean>;
   write: WorkItemWrite;
+  refresh?: () => void;
   transition: (
     action: 'close' | 'reopen' | 'restore',
     stateId?: string,
@@ -388,6 +390,7 @@ export function WorkItemDetailView({
         patch={patch}
         busy={fieldsDisabled}
         draft={draft}
+        refresh={refresh}
       />
     </div>
   );

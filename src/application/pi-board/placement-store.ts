@@ -1,4 +1,5 @@
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { externalDependencies } from '@/persistence/schema/dependencies';
 import {
   boardInstances,
   boardLaneLayouts,
@@ -120,31 +121,40 @@ export async function upsertLaneLayout(tx: Tx, lane: Lane, actor: string) {
 
 async function invalidate(
   tx: Tx,
-  subjectType: Placement['subjectType'],
+  subjectTypes: Placement['subjectType'][],
   ids: readonly string[],
+  excludeBoardInstanceId?: string,
 ) {
   if (!ids.length) return;
   await tx
     .delete(boardPlacements)
     .where(
       and(
-        eq(boardPlacements.subjectType, subjectType),
+        inArray(boardPlacements.subjectType, subjectTypes),
         inArray(boardPlacements.subjectId, [...ids]),
+        excludeBoardInstanceId === undefined
+          ? undefined
+          : ne(boardPlacements.boardInstanceId, excludeBoardInstanceId),
       ),
     );
 }
 export const invalidateWorkItemBoardPlacementsInTx = (
   tx: Tx,
   ids: readonly string[],
-) => invalidate(tx, 'work_item', ids);
+) => invalidate(tx, ['work_item', 'cross_team_mirror'], ids);
+export const invalidateExternalDependencyBoardPlacementsInTx = (
+  tx: Tx,
+  ids: readonly string[],
+  excludeBoardInstanceId?: string,
+) => invalidate(tx, ['external_dependency'], ids, excludeBoardInstanceId);
 export const invalidateFeatureBoardPlacementsInTx = (
   tx: Tx,
   ids: readonly string[],
-) => invalidate(tx, 'feature', ids);
+) => invalidate(tx, ['feature'], ids);
 export const invalidateBufferBoardPlacementsInTx = (
   tx: Tx,
   ids: readonly string[],
-) => invalidate(tx, 'buffer', ids);
+) => invalidate(tx, ['buffer'], ids);
 
 export async function cleanupProjectBoardLayoutsInTx(
   tx: Tx,
@@ -156,6 +166,18 @@ export async function cleanupProjectBoardLayoutsInTx(
   await tx
     .delete(boardLaneLayouts)
     .where(eq(boardLaneLayouts.laneKey, projectId));
+}
+
+export async function guardExternalDependencyReferences(
+  tx: Tx,
+  scope: SQL,
+  entity: 'ART' | 'Sprint',
+) {
+  const count = await tx.$count(externalDependencies, scope);
+  if (count)
+    throw new ConflictError(
+      `This ${entity} is referenced by ${count} external dependenc${count === 1 ? 'y' : 'ies'}.`,
+    );
 }
 
 export async function guardBufferReferences(

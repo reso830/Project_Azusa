@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { BacklogTimezoneSchema } from '../backlog/schemas';
-import { TEAM_BUFFERS_LANE } from './buffers';
-import { CARD_WIDTH } from './fence';
+import { TEAM_BUFFERS_LANE, EXTERNAL_DEPENDENCIES_LANE } from './buffers';
+import { CARD_WIDTH, SPRINT_COL_WIDTH } from './fence';
 
 const uuid = z.uuidv4();
 const scope = { teamId: uuid, piId: uuid };
@@ -20,6 +20,24 @@ export const GetPiBoardQuerySchema = z.strictObject({
 });
 const subject = { ...scope, subjectId: uuid, ...coordinates };
 export const SaveBoardPlacementSchema = z.discriminatedUnion('subjectType', [
+  z.strictObject({
+    ...subject,
+    view: z.literal('stories'),
+    subjectType: z.literal('external_dependency'),
+    visualLaneKey: z.literal(EXTERNAL_DEPENDENCIES_LANE),
+    iterationId: uuid,
+    xPx: z
+      .int()
+      .min(0)
+      .max(SPRINT_COL_WIDTH - CARD_WIDTH),
+  }),
+  z.strictObject({
+    ...subject,
+    view: z.literal('stories'),
+    subjectType: z.literal('cross_team_mirror'),
+    visualLaneKey: z.literal(EXTERNAL_DEPENDENCIES_LANE),
+    iterationId: uuid.optional(),
+  }),
   z.strictObject({
     ...subject,
     view: z.literal('stories'),
@@ -42,7 +60,15 @@ export const SaveBoardPlacementSchema = z.discriminatedUnion('subjectType', [
 ]);
 const laneHeight = { ...scope, heightPx: z.int().min(120).max(10000) };
 export const SaveLaneHeightSchema = z.discriminatedUnion('view', [
-  z.strictObject({ ...laneHeight, view: z.literal('stories'), laneKey: lane }),
+  z
+    .strictObject({
+      ...laneHeight,
+      view: z.literal('stories'),
+      laneKey: lane.or(z.literal(EXTERNAL_DEPENDENCIES_LANE)),
+    })
+    .refine(
+      (v) => v.laneKey !== EXTERNAL_DEPENDENCIES_LANE || v.heightPx >= 200,
+    ),
   z.strictObject({ ...laneHeight, view: z.literal('features'), laneKey: uuid }),
 ]);
 export const DropBoardWorkItemSchema = z.strictObject({

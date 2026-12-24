@@ -13,6 +13,9 @@ import { BoardZoomBar } from './BoardZoomBar';
 import { PlanChecksModal } from './PlanChecksModal';
 import { PiBoardCanvas } from './PiBoardCanvas';
 import { BufferDialog } from './BufferDialog';
+import { BoardLinesDropdown, type LinesMode } from './BoardLinesDropdown';
+import { AddDependencyDialog } from '../dependencies/AddDependencyDialog';
+import { EditExternalDependencyModal } from '../dependencies/EditExternalDependencyModal';
 import s from './pi-board.module.css';
 export type Write = (
   path: string,
@@ -62,9 +65,12 @@ function Board({
   const [filters, toggle] = useState(false);
   const [highlight, set] = useState<string[]>([]);
   const [modal, show] = useState<
-    'create' | 'checks' | 'buffer' | PiBoardBufferCard
+    'create' | 'checks' | 'buffer' | 'external' | PiBoardBufferCard
   >();
   const [item, open] = useState<string>();
+  const [tracker, edit] = useState<string>();
+  const [lines, setLines] = useState<LinesMode>('all');
+  const [located, locate] = useState<string>();
   const [level, scale] = useState<number | null>(1);
   const [width, measure] = useState(0);
   const zoom =
@@ -118,7 +124,7 @@ function Board({
     fail('');
     try {
       await api(
-        '/api/pi-board' +
+        (path.startsWith('/api/') ? '' : '/api/pi-board') +
           path +
           (path.includes('?') ? '&' : '?') +
           new URLSearchParams({ tz }),
@@ -141,6 +147,19 @@ function Board({
     mark(undefined);
     scale(null);
     viewport.current?.scrollTo(0, 0);
+  }
+  function locateCard(id: string) {
+    mark(undefined);
+    scale(1);
+    locate(id);
+    // Wait for the 100% zoom to render before scrolling the card into view.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        viewport.current
+          ?.querySelector(`.react-flow__node[data-id="${id}"]`)
+          ?.scrollIntoView({ block: 'center', inline: 'center' }),
+      ),
+    );
   }
   function center(i: number) {
     scale(1);
@@ -175,6 +194,9 @@ function Board({
           <KumikoIcon name={count ? 'warning' : 'check'} color="#2e7d46" />
           {count || ''}
         </button>
+        {board.view === 'stories' && (
+          <BoardLinesDropdown value={lines} change={setLines} />
+        )}
         <button aria-expanded={filters} onClick={() => toggle(!filters)}>
           <KumikoIcon name="filter" size={16} /> Filters
         </button>
@@ -186,9 +208,38 @@ function Board({
         <button disabled={!board.sprints.length} onClick={() => show('buffer')}>
           + Buffer
         </button>
-        <button className={s.primary} onClick={() => show('create')}>
+        <button
+          className={s.primary + ' ' + s.addButton}
+          popoverTarget="add-menu"
+          aria-haspopup="menu"
+        >
           + Work item
         </button>
+        <div
+          id="add-menu"
+          popover="auto"
+          role="menu"
+          aria-label="Add"
+          className={s.pop + ' ' + s.menu + ' ' + s.addMenu}
+        >
+          <button
+            role="menuitem"
+            popoverTarget="add-menu"
+            popoverTargetAction="hide"
+            onClick={() => show('create')}
+          >
+            Work item
+          </button>
+          <button
+            role="menuitem"
+            popoverTarget="add-menu"
+            popoverTargetAction="hide"
+            disabled={board.view !== 'stories' || !board.workItems.length}
+            onClick={() => show('external')}
+          >
+            External dependency
+          </button>
+        </div>
       </div>
       {filters && (
         <BoardFiltersBar
@@ -208,14 +259,12 @@ function Board({
           {error} <button onClick={() => fail('')}>Dismiss</button>
         </div>
       )}
-      {board.sprints.length > 0 &&
-        (!board.lanes.length ||
-          board.lanes.some((l) => l.isFallbackBufferLane)) && (
-          <p className={s.notice}>
-            No participating Projects.{' '}
-            <Link href="/projects">Projects &amp; features</Link>
-          </p>
-        )}
+      {board.sprints.length > 0 && !board.lanes.some((l) => l.projectId) && (
+        <p className={s.notice}>
+          No participating Projects.{' '}
+          <Link href="/projects">Projects &amp; features</Link>
+        </p>
+      )}
       <div className={s.scroll} ref={viewport} aria-busy={busy}>
         {board.sprints.length ? (
           <PiBoardCanvas
@@ -228,6 +277,10 @@ function Board({
             write={write}
             open={open}
             edit={show}
+            openExternal={edit}
+            lines={lines}
+            located={located}
+            clearLocated={() => locate(undefined)}
             focused={focused}
             focus={(i) => {
               if (focused === i) return fit();
@@ -260,8 +313,10 @@ function Board({
           close={close}
           locate={(i) => {
             mark(undefined);
+            locate(undefined);
             center(i);
           }}
+          locateCard={locateCard}
         />
       )}
       {buffer && (
@@ -279,6 +334,38 @@ function Board({
           workItemId={item}
           onClose={() => open(undefined)}
           onMutated={reload}
+        />
+      )}
+      {modal === 'external' && (
+        <AddDependencyDialog
+          mode="board_external"
+          trainId={board.team.trainId}
+          piId={piId}
+          boardTeamId={teamId}
+          consumers={board.workItems}
+          sprints={board.sprints.map((c) => ({
+            id: c.iterationId,
+            name: c.name,
+          }))}
+          timeZone={tz}
+          close={close}
+          saved={() => {
+            close();
+            reload();
+          }}
+        />
+      )}
+      {tracker && (
+        <EditExternalDependencyModal
+          externalDependencyId={tracker}
+          trainId={board.team.trainId}
+          sprints={board.sprints.map((c) => ({
+            id: c.iterationId,
+            name: c.name,
+          }))}
+          timeZone={tz}
+          close={() => edit(undefined)}
+          saved={reload}
         />
       )}
       {modal === 'create' && (

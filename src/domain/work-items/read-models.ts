@@ -72,6 +72,11 @@ export interface WorkItemAdvisoryWarning {
 }
 
 type HistoryEventType =
+  | 'dependency_added'
+  | 'dependency_updated'
+  | 'dependency_removed'
+  | 'external_dependency_linked'
+  | 'external_dependency_unlinked'
   | 'created'
   | 'state_changed'
   | 'closed'
@@ -151,6 +156,7 @@ interface WorkItemPickerOptions {
 }
 
 export interface WorkItemDetail extends WorkItemSummary {
+  dependencies: import('../dependencies').WorkItemDependenciesView;
   mutationVersion: number;
   createdByDuplicate: boolean;
   closeActionLabel: string;

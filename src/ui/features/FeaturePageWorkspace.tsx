@@ -24,6 +24,7 @@ import {
 } from '../registry/WorkItemPickers';
 import { EstimateRevisionModal } from '../registry/EstimateRevisionModal';
 import { WorkItemModal } from '../work-items/WorkItemModal';
+import { FeatureDependenciesSection } from '../dependencies/FeatureDependenciesSection';
 import { NewWorkItemModal } from '../work-items/NewWorkItemModal';
 import { FeatureProgressSection } from './FeatureProgressSection';
 import { FeatureStoriesTable } from './FeatureStoriesTable';
@@ -303,6 +304,13 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
             />
           </div>
           <aside>
+            <FeatureDependenciesSection
+              dependencies={data.dependencies}
+              trainId={f.trainId}
+              piId={f.piId}
+              open={open}
+              reload={reload}
+            />
             <section>
               <h2>
                 <GlossaryTerm termId="estimate-history">

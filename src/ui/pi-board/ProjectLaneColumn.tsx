@@ -14,6 +14,7 @@ export function ProjectLaneColumn({
           key={l.laneKey}
           style={{ height: l.effectiveHeightPx * zoom }}
           title={l.name}
+          data-external={l.isExternalDependenciesLane}
         >
           <b>{l.name}</b>
         </div>

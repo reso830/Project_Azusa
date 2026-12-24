@@ -50,7 +50,13 @@ export const boardPlacements = pgTable(
       .notNull()
       .references(() => boardInstances.id, { onDelete: 'cascade' }),
     subjectType: text('subject_type', {
-      enum: ['work_item', 'buffer', 'feature'],
+      enum: [
+        'work_item',
+        'buffer',
+        'feature',
+        'external_dependency',
+        'cross_team_mirror',
+      ],
     }).notNull(),
     subjectId: text('subject_id').notNull(),
     visualLaneKey: text('visual_lane_key').notNull(),
@@ -60,7 +66,7 @@ export const boardPlacements = pgTable(
   (t) => [
     check(
       'board_placements_subject_valid',
-      sql`${t.subjectType} in ('work_item','buffer','feature')`,
+      sql`${t.subjectType} in ('work_item','buffer','feature','external_dependency','cross_team_mirror')`,
     ),
     check(
       'board_placements_lane_nonempty',

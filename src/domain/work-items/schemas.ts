@@ -178,6 +178,7 @@ export const MoveTeamSchema = z.strictObject({
 });
 
 export const DuplicateWorkItemSchema = z.strictObject({
+  copyDependencies: z.boolean().default(false),
   title: nonblank,
   copyDescription: z.boolean().optional(),
   copyAc: z.boolean().optional(),
