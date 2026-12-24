@@ -1,6 +1,6 @@
 # Repository map
 
-Azusa 0.12.0 includes F001–F009, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
+Azusa 0.13.0 includes F001–F010, F020 Settings Consolidation & M0 Alignment, F021 Preferences, and F022 Glossary & Contextual Help. Start here, then read the current feature's task slice. The [roadmap](feature-roadmap.md) tracks ownership and acceptance.
 
 ## Entry points and boundaries
 
@@ -159,6 +159,17 @@ See the [F008 package](../specs/008-team-backlog/) and [ADR 0010](architecture/d
 | Storage | [Board schema](../src/persistence/schema/pi-board.ts), [migration 0012](../src/persistence/migrations/0012_team_pi_board_allocation.sql), and [migration 0013](../src/persistence/migrations/0013_optional_buffer_holder.sql). |
 
 See the [F009 package](../specs/009-team-pi-board-allocation/) and [ADR 0011](architecture/decisions/0011-team-pi-board-allocation.md).
+
+## F010 Dependencies and Delivery Flow
+
+| Area | Start here |
+| --- | --- |
+| Dependency rules | [Dependency domain](../src/domain/dependencies/) for graph and cycle checks, timing, classification, and `Order`/`Cross-team` plan checks. Tracker drops and Buffer-lane eligibility live in the [board domain](../src/domain/pi-board/). |
+| Requests | [Dependency routes](../src/app/api/dependencies/), [external dependency routes](../src/app/api/external-dependencies/), and [dependency services](../src/application/dependencies/) for transactional writes and read models. |
+| Screens | [Dependency components](../src/ui/dependencies/) for Work Item and Feature sections and dialogs. [Board components](../src/ui/pi-board/) for lines, anchors, mirrors, trackers, and Plan checks. |
+| Storage | [Dependency schema](../src/persistence/schema/dependencies.ts) and [migration 0014](../src/persistence/migrations/0014_dependencies_delivery_flow.sql). |
+
+See the [F010 package](../specs/010-dependencies-delivery-flow/) and [ADR 0012](architecture/decisions/0012-dependencies-delivery-flow.md).
 
 ## Common modification paths
 

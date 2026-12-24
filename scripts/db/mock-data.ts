@@ -1,4 +1,6 @@
 import { createBuffer } from '../../src/application/pi-board/buffer-service';
+import { createInternalDependency } from '@/application/dependencies/dependency-service';
+import { createExternalDependency } from '@/application/dependencies/external-dependency-service';
 import { addFeatureComment } from '../../src/application/registry/registry-service';
 import { eq, sql } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
@@ -444,19 +446,23 @@ export async function seedMockData(
   await setState(stretch, 'quality_check');
 
   // Shows both planning warnings: Feature in another PI, target after milestone.
-  await work('Show wallet buttons on the payment step', feature, {
-    ...planned(sprint3, noor, wallets),
-    sizeSp: 5,
-    targetDate: day(23),
-    milestoneId: freeze.id,
-    userStory: {
-      asA: 'mobile customer',
-      iWant: 'pay with my wallet',
-      soThat: 'checkout takes one tap',
+  const walletButtons = await work(
+    'Show wallet buttons on the payment step',
+    feature,
+    {
+      ...planned(sprint3, noor, wallets),
+      sizeSp: 5,
+      targetDate: day(23),
+      milestoneId: freeze.id,
+      userStory: {
+        asA: 'mobile customer',
+        iWant: 'pay with my wallet',
+        soThat: 'checkout takes one tap',
+      },
+      acceptanceCriteria: ['Buttons appear only on supported devices'],
+      tagNames: ['wallets', 'mobile'],
     },
-    acceptanceCriteria: ['Buttons appear only on supported devices'],
-    tagNames: ['wallets', 'mobile'],
-  });
+  );
 
   const readyToClose = await work(
     'Issue a refund for part of an order',
@@ -800,7 +806,7 @@ export async function seedMockData(
     await item(title, category, fields);
 
   const heronWork = { teamId: heron.id };
-  await item(
+  const postcodes = await item(
     'Validate postcodes for saved addresses',
     feature,
     { ...heronWork, ...planned(sprint2, eli, addressBook), sizeSp: 3 },
@@ -811,7 +817,7 @@ export async function seedMockData(
     ...planned(sprint2, rosa, addressBook),
     sizeSp: 5,
   });
-  await item('Set a default delivery address', feature, {
+  const address = await item('Set a default delivery address', feature, {
     ...heronWork,
     ...planned(sprint3, kim, addressBook),
     sizeSp: 3,
@@ -832,7 +838,7 @@ export async function seedMockData(
     ...fields,
   });
   const platformFeature = categoryId('Feature development', otherCategories);
-  await item(
+  const passkey = await item(
     'Register a passkey from account settings',
     platformFeature,
     ospreyWork({ ...planned(platform2, ash, passkeys), sizeSp: 5 }),
@@ -896,5 +902,32 @@ export async function seedMockData(
   await addFeatureComment(db, savedCards.id, {
     body: 'Confirm the saved card flow with the payment provider.',
   });
+  for (const [from, to] of [
+    [blocked, defaultCard],
+    [defaultCard, stretch],
+    [walletButtons, blocked],
+    [postcodes, defaultCard],
+    [postcodes, walletButtons],
+    [address, blocked],
+    [passkey, walletButtons],
+  ] as const) {
+    await createInternalDependency(db, {
+      fromWorkItemId: from.id,
+      toWorkItemId: to.id,
+    });
+  }
+  await createExternalDependency(
+    db,
+    {
+      trainId: art.id,
+      piId: pi.id,
+      title: '3DS sandbox access',
+      provider: 'Acquirer',
+      expectedDate: day(18),
+      landingSprintId: sprint3.id,
+      workItemIds: [blocked.id, walletButtons.id, postcodes.id],
+    },
+    { today },
+  );
   return { workItems: items.length };
 }

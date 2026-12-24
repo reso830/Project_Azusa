@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { getTransitiveChain } from '@/domain/dependencies/graph';
 import { ReactFlow, type Node } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
@@ -7,7 +8,19 @@ import {
   clampLaneRelativeY,
   type TeamPiBoardView,
   type PiBoardBufferCard,
+  type PiBoardWorkItemCard,
 } from '@/domain/pi-board';
+import {
+  findNearestAnchor,
+  routeDependencyConnectors,
+} from './dependency-routing';
+import { CrossTeamMirrorCard } from './CrossTeamMirrorCard';
+import { ExternalTrackerCard } from './ExternalTrackerCard';
+import {
+  BoardAddDependencyConfirmDialog,
+  type Party,
+} from './BoardAddDependencyConfirmDialog';
+import type { LinesMode } from './BoardLinesDropdown';
 import { WorkItemBoardCard } from './WorkItemBoardCard';
 import { BufferBoardCard } from './BufferBoardCard';
 import { FeatureSpanBar } from './FeatureSpanBar';
@@ -25,7 +38,37 @@ type Preview = {
   blockedLane?: { top: number; height: number };
   drop?: Drop;
   placement?: object;
+  move?: { path: string; body: object };
 };
+type Rect = Point & { width: number; height: number };
+const ANCHORS = [
+  [0.25, 0],
+  [0.5, 0],
+  [0.75, 0],
+  [0.25, 1],
+  [0.5, 1],
+  [0.75, 1],
+  [0, 0.5],
+  [1, 0.5],
+] as const;
+const STROKES = {
+  late: ['#D9443A', 2.25, undefined],
+  cross_scope: ['#3F3C37', 1.75, '5 4'],
+  same_feature: [undefined, 2, undefined],
+} as const;
+const inside = (p: Point, r?: Rect) =>
+  !!r &&
+  p.x >= r.x &&
+  p.x <= r.x + r.width &&
+  p.y >= r.y &&
+  p.y <= r.y + r.height;
+const card = (c: PiBoardWorkItemCard): Party => ({
+  id: c.id,
+  type: 'work_item',
+  key: c.workItemKey,
+  title: c.title,
+  sprintIndex: c.sprintIndex,
+});
 export function PiBoardCanvas({
   board: b,
   zoom,
@@ -35,6 +78,10 @@ export function PiBoardCanvas({
   highlight,
   open,
   edit,
+  openExternal,
+  lines,
+  located,
+  clearLocated,
   write,
   busy,
 }: {
@@ -46,10 +93,22 @@ export function PiBoardCanvas({
   highlight: string[];
   open: (id: string) => void;
   edit: (c: PiBoardBufferCard) => void;
+  openExternal: (id: string) => void;
+  lines: LinesMode;
+  located?: string;
+  clearLocated: () => void;
   write: Write;
   busy: boolean;
 }) {
   const [drag, set] = useState<Preview>();
+  const [selected, select] = useState<string>();
+  const [link, draw] = useState<{
+    start: Point;
+    end: Point;
+    target?: string;
+  }>();
+  const [confirm, ask] = useState<{ from: Party; to: Party }>();
+  const dragEnded = useRef(-1e9);
   // A dropped card can overlap another card. Keep its drag handle reachable.
   const [front, bringForward] = useState<string>();
   const startPosition = useRef<Point | null>(null);
@@ -89,6 +148,17 @@ export function PiBoardCanvas({
   const displayX = (x: number) => mapX(x, 530, columnWidth);
   const lane = (key: string) => lanes.find((l) => l.laneKey === key)!;
   const nodes: Node[] = [];
+  const rects = new Map<string, Rect>();
+  const stories = b.view === 'stories';
+  const edges = b.dependencyLines.map((l) => ({
+    id: l.id,
+    fromWorkItemId: l.fromNodeId,
+    toWorkItemId: l.toWorkItemId,
+  }));
+  const chain =
+    stories && lines === 'card' && selected
+      ? getTransitiveChain(selected, edges)
+      : null;
   function add(
     id: string,
     origin: Point,
@@ -96,20 +166,54 @@ export function PiBoardCanvas({
     w: number,
     h: number,
     feature?: string | null,
+    party?: Party,
+    draggable = true,
   ) {
     const active = drag?.id === id;
+    const position = active ? drag.position : origin;
+    rects.set(id, { ...position, width: w, height: h });
+    const ring =
+      (chain && id === selected) || id === located || id === link?.target;
     nodes.push({
       id,
-      position: active ? drag.position : origin,
-      data: { label },
+      position,
+      data: {
+        label: party ? (
+          <>
+            {label}
+            {ANCHORS.map(([fx, fy]) => (
+              <span
+                key={fx + '-' + fy}
+                aria-hidden="true"
+                className={s.anchor + ' nodrag'}
+                style={{ left: fx * 100 + '%', top: fy * 100 + '%' }}
+                onPointerDown={(e) =>
+                  begin(e, party, {
+                    x: position.x + fx * w,
+                    y: position.y + fy * h,
+                  })
+                }
+              />
+            ))}
+          </>
+        ) : (
+          label
+        ),
+      },
       type: 'default',
       measured: { width: w, height: h },
-      className: s.node,
+      className: s.node + (id === link?.target ? ' ' + s.target : ''),
+      draggable,
       style: {
         width: w,
         height: h,
         opacity:
-          highlight.length && !highlight.includes(feature ?? '') ? 0.35 : 1,
+          (highlight.length && !highlight.includes(feature ?? '')) ||
+          (chain && !chain.nodeIds.has(id))
+            ? 0.35
+            : 1,
+        outline: ring ? '2px solid #E07F24' : undefined,
+        outlineOffset: 2,
         boxShadow: active ? '0 8px 25px #0003' : undefined,
         cursor: active && drag.blocked ? 'not-allowed' : undefined,
       },
@@ -117,6 +221,45 @@ export function PiBoardCanvas({
       connectable: false,
       selectable: false,
     });
+  }
+  function begin(e: React.PointerEvent, from: Party, start: Point) {
+    if (busy) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const box = e.currentTarget
+      .closest('.' + s.canvas)!
+      .getBoundingClientRect();
+    let target: PiBoardWorkItemCard | undefined;
+    const move = (ev: PointerEvent) => {
+      const p = {
+        x: (ev.clientX - box.left) / zoom,
+        y: (ev.clientY - box.top) / zoom,
+      };
+      // Mirrors and trackers are only ever predecessors.
+      target = b.workItems.find(
+        (c) => c.id !== from.id && inside(p, rects.get(c.id)),
+      );
+      draw({
+        start,
+        end: target ? findNearestAnchor(p, rects.get(target.id)!) : p,
+        target: target?.id,
+      });
+    };
+    const stop = (commit: boolean) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('keydown', key);
+      draw(undefined);
+      if (commit && target) ask({ from, to: card(target) });
+    };
+    const up = () => stop(true);
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') stop(false);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('keydown', key);
+    draw({ start, end: start });
   }
   if (b.view === 'features') {
     for (const f of b.features)
@@ -136,7 +279,48 @@ export function PiBoardCanvas({
           58,
           f.id,
         );
-  } else
+  } else {
+    for (const m of b.crossTeamMirrors)
+      add(
+        m.id,
+        {
+          x: displayX(m.placement.boardXPx),
+          y: lane(m.placement.visualLaneKey).top + m.placement.yPx,
+        },
+        <CrossTeamMirrorCard card={m} open={() => open(m.sourceWorkItemId)} />,
+        232,
+        92,
+        null,
+        {
+          id: m.sourceWorkItemId,
+          type: 'cross_team_mirror',
+          key: m.workItemKey,
+          title: m.title,
+          sprintIndex: m.sprintIndex,
+        },
+        false,
+      );
+    for (const x of b.externalTrackers)
+      add(
+        x.id,
+        {
+          x: displayX(x.placement.boardXPx),
+          y: lane(x.placement.visualLaneKey).top + x.placement.yPx,
+        },
+        <ExternalTrackerCard card={x} open={() => openExternal(x.id)} />,
+        232,
+        92,
+        null,
+        {
+          id: x.id,
+          type: 'external_dependency',
+          key: x.provider,
+          title: x.title,
+          sprintIndex: x.sprintIndex,
+          consumers: x.consumingWorkItems.map((i) => i.id),
+          arrived: x.status === 'arrived',
+        },
+      );
     for (const c of [...b.workItems, ...b.buffers]) {
       const p = c.placement;
       const work = 'workItemKey' in c;
@@ -158,13 +342,29 @@ export function PiBoardCanvas({
         232,
         work && c.isBlocked ? 162 : 126,
         work ? c.featureId : null,
+        work ? card(c) : undefined,
       );
     }
+  }
+  const shown =
+    !stories || lines === 'none' || (lines === 'card' && !chain)
+      ? []
+      : b.dependencyLines.filter((l) => !chain || chain.edgeIds.has(l.id));
+  // Late lines are drawn last so they sit on top.
+  const routes = routeDependencyConnectors(
+    rects,
+    [...shown].sort((x, y) => +(x.style === 'late') - +(y.style === 'late')),
+  );
+  const height_ = (c: object) =>
+    'landingSprintId' in c ? 92 : 'isBlocked' in c && c.isBlocked ? 162 : 126;
   function preview({ id, position }: Node): Preview {
     const f = b.features.find((x) => x.id === id);
+    const tracker = b.externalTrackers.find((x) => x.id === id);
     const c = [...b.workItems, ...b.buffers].find((x) => x.id === id);
-    const h = f ? 58 : c && 'isBlocked' in c && c.isBlocked ? 162 : 126;
-    const source = lane(f?.projectId ?? c!.placement.visualLaneKey);
+    const h = f ? 58 : height_(tracker ?? c!);
+    const source = lane(
+      f?.projectId ?? (tracker ?? c)!.placement.visualLaneKey,
+    );
     const hover =
       lanes.find(
         (l) =>
@@ -192,7 +392,56 @@ export function PiBoardCanvas({
         position: { x: f.startSprintIndex! * columnWidth + 16, y },
         placement: { ...base, subjectType: 'feature', xPx: 0 },
       };
+    const x = Math.round(mapX(position.x, columnWidth, 530));
+    const locked = {
+      top: hover.top * zoom,
+      height: hover.effectiveHeightPx * zoom,
+    };
+    if (tracker) {
+      if (hover !== source)
+        return {
+          id,
+          position,
+          blocked: 'External dependencies stay in their lane.',
+          blockedLane: locked,
+        };
+      const r = classifyBoardDrop(x, b.sprints, 'external_dependency')!;
+      const dest = b.sprints[r.sprintIndex]!;
+      const point = { x: displayX(r.sprintIndex * 530 + r.xPx), y };
+      return r.sprintIndex === tracker.sprintIndex
+        ? {
+            id,
+            position: point,
+            placement: {
+              ...base,
+              subjectType: 'external_dependency',
+              iterationId: dest.iterationId,
+              xPx: r.xPx,
+            },
+          }
+        : {
+            id,
+            position: point,
+            move: {
+              path: `/api/external-dependencies/${id}/move-sprint`,
+              body: {
+                ...scope,
+                targetIterationId: dest.iterationId,
+                xPx: r.xPx,
+                yPx,
+                expectedMutationVersion: tracker.mutationVersion,
+              },
+            },
+          };
+    }
     if (!c) throw new Error('Missing board subject');
+    if (!work && hover.isExternalDependenciesLane)
+      return {
+        id,
+        position,
+        blocked: 'Only external dependencies go in this lane.',
+        blockedLane: locked,
+      };
     if (work && hover !== source)
       return {
         id,
@@ -205,7 +454,6 @@ export function PiBoardCanvas({
       };
     const subjectType = work ? 'work_item' : 'buffer';
     const from = c.sprintIndex;
-    const x = Math.round(mapX(position.x, columnWidth, 530));
     const raw = classifyBoardGeometryX(x, b.sprints.length, subjectType);
     const stretch = work && c.commitmentType === 'stretch';
     const same =
@@ -281,6 +529,7 @@ export function PiBoardCanvas({
     }
     set(undefined);
     if (p.placement) void write('/placement', 'PUT', p.placement);
+    if (p.move) void write(p.move.path, 'POST', p.move.body);
   }
   function save(laneKey: string, heightPx: number) {
     size(undefined);
@@ -302,8 +551,21 @@ export function PiBoardCanvas({
         <ProjectLaneColumn lanes={lanes} zoom={zoom} />
         <div
           className={s.canvas}
+          data-anchors={stories && zoom >= 0.75 && !busy}
           style={{ width: width * zoom, minHeight: height * zoom }}
         >
+          {lanes
+            .filter((l) => l.isExternalDependenciesLane)
+            .map((l) => (
+              <div
+                key={l.laneKey}
+                className={s.externalBand}
+                style={{
+                  top: l.top * zoom,
+                  height: l.effectiveHeightPx * zoom,
+                }}
+              />
+            ))}
           {b.sprints.map((col, i) => (
             <div
               className={s.fence}
@@ -318,9 +580,11 @@ export function PiBoardCanvas({
           {drag &&
             b.view === 'stories' &&
             (() => {
-              const c = [...b.workItems, ...b.buffers].find(
-                (c) => c.id === drag.id,
-              );
+              const c = [
+                ...b.workItems,
+                ...b.buffers,
+                ...b.externalTrackers,
+              ].find((c) => c.id === drag.id);
               if (!c) return null;
               return (
                 <div
@@ -331,12 +595,58 @@ export function PiBoardCanvas({
                       (lane(c.placement.visualLaneKey).top + c.placement.yPx) *
                       zoom,
                     width: 232 * zoom,
-                    height:
-                      ('isBlocked' in c && c.isBlocked ? 162 : 126) * zoom,
+                    height: height_(c) * zoom,
                   }}
                 />
               );
             })()}
+          {(routes.length > 0 || link) && (
+            <svg
+              className={s.lines}
+              viewBox={`0 0 ${width} ${height}`}
+              width={width * zoom}
+              height={height * zoom}
+              aria-hidden="true"
+            >
+              {routes.map((r) => {
+                const [color, w, dash] = STROKES[r.style];
+                const stroke = color ?? r.featureSwatchColor ?? '#3F3C37';
+                const faded =
+                  highlight.length > 0 &&
+                  !highlight.includes(r.featureId ?? '');
+                return (
+                  <g key={r.id} data-line={r.style} opacity={faded ? 0.25 : 1}>
+                    <path
+                      d={r.d}
+                      fill="none"
+                      stroke={stroke}
+                      strokeWidth={w}
+                      strokeDasharray={dash}
+                    />
+                    <path d={r.head} fill={stroke} />
+                  </g>
+                );
+              })}
+              {link && (
+                <path
+                  data-line="preview"
+                  d={`M${link.start.x} ${link.start.y} C${(link.start.x + link.end.x) / 2} ${link.start.y} ${(link.start.x + link.end.x) / 2} ${link.end.y} ${link.end.x} ${link.end.y}`}
+                  fill="none"
+                  stroke="#E07F24"
+                  strokeWidth={2}
+                />
+              )}
+              {link?.target && (
+                <rect
+                  x={link.end.x - 5}
+                  y={link.end.y - 5}
+                  width={10}
+                  height={10}
+                  fill="#E07F24"
+                />
+              )}
+            </svg>
+          )}
           {height > 0 && width > 0 && (
             <ReactFlow
               nodes={nodes}
@@ -356,11 +666,24 @@ export function PiBoardCanvas({
               onNodeDragStart={(_, n) => {
                 startPosition.current = n.position;
               }}
+              onNodeClick={(e, n) => {
+                if (e.timeStamp - dragEnded.current < 300) return;
+                if ((e.target as Element).closest('button, a')) return;
+                if (!stories || lines !== 'card') return;
+                if (b.buffers.some((x) => x.id === n.id)) return;
+                select(selected === n.id ? undefined : n.id);
+              }}
+              onPaneClick={() => {
+                select(undefined);
+                clearLocated();
+              }}
               onNodeDrag={(_, n) => {
                 if (moved(n.position)) set({ ...preview(n), drop: undefined });
               }}
-              onNodeDragStop={(_, n) => {
-                if (moved(n.position)) finish(preview(n));
+              onNodeDragStop={(e, n) => {
+                if (!moved(n.position)) return;
+                dragEnded.current = e.timeStamp;
+                finish(preview(n));
               }}
             />
           )}
@@ -423,6 +746,16 @@ export function PiBoardCanvas({
           )}
         </div>
       </div>
+      {confirm && (
+        <BoardAddDependencyConfirmDialog
+          board={b}
+          from={confirm.from}
+          to={confirm.to}
+          busy={busy}
+          write={write}
+          close={() => ask(undefined)}
+        />
+      )}
       {drag?.drop && (
         <BoardDropConfirmDialog
           board={b}

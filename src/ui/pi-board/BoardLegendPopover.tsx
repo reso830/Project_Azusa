@@ -17,6 +17,29 @@ export function BoardLegendPopover({ board }: { board: TeamPiBoardView }) {
             </div>
           ))}
       </div>
+      {board.view === 'stories' && (
+        <>
+          <strong>Lines</strong>
+          <div>
+            <div>
+              <span className={s.lineKey} aria-hidden="true" /> Delivery flow
+              (feature colour)
+            </div>
+            <div>
+              <span
+                className={s.lineKey}
+                data-kind="cross"
+                aria-hidden="true"
+              />{' '}
+              Across features or projects
+            </div>
+            <div>
+              <span className={s.lineKey} data-kind="late" aria-hidden="true" />{' '}
+              Late dependency
+            </div>
+          </div>
+        </>
+      )}
       <strong>Cards</strong>
       <div>
         <div>

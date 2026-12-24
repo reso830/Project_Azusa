@@ -1,4 +1,11 @@
 import type { LoadResult } from '../capacity/types';
+import type {
+  OrderPlanCheckIssue,
+  CrossTeamPlanCheckIssue,
+  PiBoardCrossTeamMirrorCard,
+  PiBoardExternalTrackerCard,
+  PiBoardDependencyLine,
+} from '../dependencies';
 import type { FeatureColorToken } from '../registry/feature-palette';
 import type { FeatureStatus } from '../registry/feature-rollup';
 import type { WorkItemType } from '../work-items/constants';
@@ -20,6 +27,7 @@ export type PiBoardSprintColumn = ReturnType<
   load: LoadResult | null;
 };
 export type PiBoardLane = {
+  isExternalDependenciesLane: boolean;
   laneKey: string;
   projectId: string | null;
   isFallbackBufferLane: boolean;
@@ -49,6 +57,12 @@ type Card = {
   placement: Position & { boardXPx: number; isAutoPlaced: boolean };
 };
 export type PiBoardWorkItemCard = Card & {
+  planIssueTooltips: string[];
+  crossTeamBadge: {
+    kind: 'cross_team' | 'external';
+    label: string;
+    count: number;
+  } | null;
   workItemKey: string;
   itemType: WorkItemType;
   projectId: string;
@@ -94,16 +108,22 @@ export type PiBoardFeatureBar = {
   isScheduledInPi: boolean;
   placementY: number | null;
 };
-export type BoardPlanCheckIssue = {
-  kind: 'load';
-  sprintId: string;
-  sprintIndex: number;
-  sprintName: string;
-  severity: 'underutilized' | 'overloaded';
-  loadPct: number | null;
-  message: string;
-};
+export type BoardPlanCheckIssue =
+  | OrderPlanCheckIssue
+  | CrossTeamPlanCheckIssue
+  | {
+      kind: 'load';
+      sprintId: string;
+      sprintIndex: number;
+      sprintName: string;
+      severity: 'underutilized' | 'overloaded';
+      loadPct: number | null;
+      message: string;
+    };
 export type TeamPiBoardView = {
+  crossTeamMirrors: PiBoardCrossTeamMirrorCard[];
+  externalTrackers: PiBoardExternalTrackerCard[];
+  dependencyLines: PiBoardDependencyLine[];
   today: string;
   timeZone: string;
   view: 'stories' | 'features';
@@ -142,7 +162,7 @@ export type TeamPiBoardView = {
 export type SaveBoardPlacementResult = {
   placement: Position & {
     boardInstanceId: string;
-    subjectType: 'work_item' | 'feature' | 'buffer';
+    subjectType: 'work_item' | 'feature' | 'buffer' | 'external_dependency';
     subjectId: string;
   };
 };

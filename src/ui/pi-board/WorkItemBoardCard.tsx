@@ -50,8 +50,37 @@ export function WorkItemBoardCard({
       <div>
         <Status state={c.stateType} label={c.stateName} />
         {c.workItemKey}
+        {c.crossTeamBadge && (
+          <span className={s.cue}>
+            <KumikoIcon
+              name={
+                c.crossTeamBadge.kind === 'external'
+                  ? 'dependency-external'
+                  : 'dependency'
+              }
+              size={14}
+              label={
+                c.crossTeamBadge.kind === 'external'
+                  ? 'Depends on outside Azusa'
+                  : 'Depends on another team'
+              }
+            />
+            {c.crossTeamBadge.label}
+            {c.crossTeamBadge.count > 1 && ` +${c.crossTeamBadge.count - 1}`}
+          </span>
+        )}
         {stretch && (
           <KumikoIcon name="commit-stretch" label="Stretch" size={18} />
+        )}
+        {c.planIssueTooltips.length > 0 && (
+          <span className={s.planIssue} title={c.planIssueTooltips.join('\n')}>
+            <KumikoIcon
+              name="warning"
+              size={15}
+              color="#C2650E"
+              label={c.planIssueTooltips.join(' ')}
+            />
+          </span>
         )}
       </div>
       <button

@@ -27,7 +27,7 @@
 
 **Purpose**: Establish Azusa's pure, React-Flow-free dependency domain engine (`src/domain/dependencies/`), add backward-compatible tracker-drop and Buffer-eligible-lane helpers to `src/domain/pi-board/`, implement the pure 8-anchor SVG routing helper, and prove all graph, timing, classification, and Plan Check invariants via deterministic TDD unit tests without breaking any existing Phase 03/04 consumers (`SR-001`, `Constitution Principles III & V`).
 
-- [ ] **T001** `[P]` `[US1, US2, US3, US5]` Implement pure dependency graph, timing, classification, tracker-drop, and Buffer-lane helpers
+- [x] **T001** `[P]` `[US1, US2, US3, US5]` Implement pure dependency graph, timing, classification, tracker-drop, and Buffer-lane helpers
   - **Target files/components**: `src/domain/dependencies/graph.ts`, `src/domain/dependencies/timing.ts`, `src/domain/dependencies/classification.ts`, `src/domain/pi-board/fence.ts`, `src/domain/pi-board/layout.ts`, `src/domain/pi-board/buffers.ts`
   - **Expected behavior**:
     - `graph.ts`: Export canonical direction normalizer (`normalizeDirectedDependency(currentId, targetId, direction)`), self-link & duplicate validation, `detectDependencyCycle(edges, candidateEdge)` (validating against **all persisted edges including links touching `Removed` work items** per `A3`, returning the cycle path for clear error messages), `getTransitiveChain(selectedNodeId, edges)` (reverse + forward BFS returning `{ nodeIds, edgeIds }` for `Selected card` mode), and minimal deterministic `computeDeliveryFlowOrder(activeNodes, activeEdges)` (Kahn topological waves supporting multiple predecessors/successors, branching, converging, and independent chains without artificial linear edges).
@@ -38,7 +38,7 @@
   - **Validation/test location**: `tests/unit/dependencies-domain.test.ts` & `tests/unit/pi-board-domain.test.ts` (`T004`).
   - **Out-of-scope files/components**: Database queries, HTTP routes, or widening existing consumer read-model interfaces (`Phases 02–03`).
 
-- [ ] **T002** `[P]` `[US1–US5]` Implement standalone dependency Plan Checks, Zod schemas, and dependency read-model contracts
+- [x] **T002** `[P]` `[US1–US5]` Implement standalone dependency Plan Checks, Zod schemas, and dependency read-model contracts
   - **Target files/components**: `src/domain/dependencies/plan-checks.ts`, `src/domain/dependencies/schemas.ts`, `src/domain/dependencies/read-models.ts`, `src/domain/dependencies/index.ts`
   - **Expected behavior**:
     - `plan-checks.ts`: Implement `evaluateDependencyPlanChecks(boardItems, internalDeps, externalLinks)` generating live advisory `order` (same-Team late predecessors) and `cross_team` (cross-Team/cross-ART late predecessors — **including later-PI predecessors whose mirrors are omitted from the board** per `A3` — and non-`Arrived` late external dependencies whether or not a tracker is rendered, including retained foreign-ART links per `OD1`/`OD2`) issues with exact v7.0 plain-language messages (`data-model.md §3.5`), plus `mergeBoardPlanChecks(dependencyIssues, loadIssues)` sorting `order` → `cross_team` → `load`.
@@ -48,7 +48,7 @@
   - **Validation/test location**: `tests/unit/dependencies-domain.test.ts` (`T004`).
   - **Out-of-scope files/components**: Updating `src/domain/pi-board/read-models.ts` or `src/domain/work-items/read-models.ts` (`T013`/`T014`).
 
-- [ ] **T003** `[P]` `[US3, US4]` Implement pure 8-anchor SVG connector routing and nearest-anchor snapping helper
+- [x] **T003** `[P]` `[US3, US4]` Implement pure 8-anchor SVG connector routing and nearest-anchor snapping helper
   - **Target files/components**: `src/ui/pi-board/dependency-routing.ts`
   - **Expected behavior**: Export pure geometric helpers matching `docs/handoffs/azusa-handoff-v7.0.zip → prototype/Main.dc.html#L885-L943` and `prototype/PIBoardDependency.dc.html`:
     - `getCardAnchors(rect)` returning the 8 anchor points (`top: 25%, 50%, 75%`; `bottom: 25%, 50%, 75%`; `left: 50%`; `right: 50%`) with outward normal vectors `(nx, ny)`.
@@ -58,7 +58,7 @@
   - **Validation/test location**: `tests/unit/dependency-routing.test.ts` (`T004`).
   - **Out-of-scope files/components**: SVG rendering component (`T023`).
 
-- [ ] **T004** `[US1–US5]` Write comprehensive pure domain, tracker-drop, and 8-anchor routing unit tests — *depends on `T001, T002, T003`*
+- [x] **T004** `[US1–US5]` Write comprehensive pure domain, tracker-drop, and 8-anchor routing unit tests — *depends on `T001, T002, T003`*
   - **Target files/components**: `tests/unit/dependencies-domain.test.ts`, `tests/unit/dependency-routing.test.ts`, `tests/unit/pi-board-domain.test.ts`
   - **Expected behavior**:
     - `dependencies-domain.test.ts`: Test directionality (`Needs`/`Needed by`), self-link & duplicate rejection, direct & transitive cycle detection (including cycles passing through `Removed` items `A3`), upstream/downstream transitive chains (linear, branching, converging, diamond, disconnected), minimal deterministic topological delivery flow without artificial edges, default vs. custom display naming, same-ART timing (identical `iterationId` → `same_sprint`; canonical `startDate` → `on_time`/`late`; unscheduled → `not_evaluable`), single-Sprint Stretch timing (`A1`: Stretch predecessor in `S_k` with successor in `S_{k+1}` is `on_time`), cross-ART Team-offset calendar boundaries (`A1`: `P.endDate < S.startDate`, `P.endDate === S.startDate`, `P.endDate === S.endDate`, `P.endDate > S.endDate`), **cross-ART external timing with nonzero consumer Team offset (`OD2`: canonical landing Sprint bounds with zero offset vs. consumer Team `sprintOffsetWorkdays = -1` flipping a boundary case from `same_sprint` to `late`)**, external `deriveInitialLandingSprintId` (in-PI vs. out-of-PI `A5`), external Sprint timing vs. `expectedDate` calendar pill vs. `Arrived` clearance (`A2`/`A5`/`OD3`), Feature classification (`internal`/`incoming`/`outgoing`/`external` — one row per active child association, excluding `Removed`), `resolveMirrorSprintIndex` (same-ART, cross-ART single & multi-Sprint overlap, out-of-PI, unscheduled), unified `Order` / `Cross-team` (including off-board later-PI & retained foreign-ART external links `A3`/`OD1`/`OD2`) / `Load` Plan Checks, and Zod schema validation/rejections (including `boardTeamId` requiring `workItemIds.length >= 1`, `DeleteExternalDependencySchema` requiring `expectedLinkedWorkItemIds` & `confirmed: true`, and `MoveExternalDependencySprintSchema` using `SPRINT_COL_WIDTH - CARD_WIDTH`).
@@ -68,11 +68,11 @@
   - **Validation/test location**: `npx vitest run tests/unit/dependencies-domain.test.ts tests/unit/dependency-routing.test.ts tests/unit/pi-board-domain.test.ts`.
   - **Out-of-scope files/components**: PGlite integration tests (`Phases 02–03`).
 
-- [ ] **T005** Phase Verification — Pure Domain Engine & Routing Unit Tests — *depends on `T001–T004`*
+- [x] **T005** Phase Verification — Pure Domain Engine & Routing Unit Tests — *depends on `T001–T004`*
   - **Validation/test location**: `npx vitest run tests/unit/dependencies-domain.test.ts tests/unit/dependency-routing.test.ts tests/unit/pi-board-domain.test.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run `npx vitest run tests/unit/dependencies-domain.test.ts tests/unit/dependency-routing.test.ts tests/unit/pi-board-domain.test.ts`, `npm run typecheck`, and `npm run lint`.
+- [x] Run `npx vitest run tests/unit/dependencies-domain.test.ts tests/unit/dependency-routing.test.ts tests/unit/pi-board-domain.test.ts`, `npm run typecheck`, and `npm run lint`.
 - **Expected result**: All pure dependency domain, routing, and PI board unit tests pass; `typecheck` and `lint` exit `0` with zero broken consumers.
 - **Deferred verification**: Full repository regression suite reserved for Phase 06.
 
@@ -84,7 +84,7 @@
 
 **Purpose**: Introduce canonical `work_item_dependencies`, `external_dependencies`, and `work_item_external_dependencies` tables and extend `board_placements_subject_valid` via additive migration `0014_dependencies_delivery_flow.sql`, extend board placement invalidation and reference guards, and prove clean `0013 → 0014` upgrade and `db:backup`/`db:restore` round-trip integrity on real PGlite (`Constitution Principle IV`).
 
-- [ ] **T006** `[US1, US2, US6]` Define Drizzle schemas for internal and external dependencies and extend `board_placements`
+- [x] **T006** `[US1, US2, US6]` Define Drizzle schemas for internal and external dependencies and extend `board_placements`
   - **Target files/components**: `src/persistence/schema/dependencies.ts`, `src/persistence/schema/pi-board.ts`, `src/persistence/schema/index.ts`
   - **Expected behavior**:
     - `dependencies.ts`: Define `workItemDependencies` (`from_work_item_id`, `to_work_item_id` with `ON DELETE CASCADE`, `CHECK (from_work_item_id <> to_work_item_id)`, `UNIQUE (from_work_item_id, to_work_item_id)`, optional `name`/`note` length checks, bidirectional indexes), `externalDependencies` (`train_id` `ON DELETE RESTRICT`, required `title`/`provider`, optional `contact`/`expected_date`/`landing_sprint_id` (`ON DELETE RESTRICT`)/`note`, `status` in `('upcoming','arrived')`, `mutation_version`, indexes), and `workItemExternalDependencies` (composite PK `(external_dependency_id, work_item_id)` with `ON DELETE CASCADE`, `created_at`, `created_by`, work-item index) matching `data-model.md §§2.1–2.3`.
@@ -94,14 +94,14 @@
   - **Validation/test location**: `npm run typecheck` and `tests/integration/dependencies-migration-backup.test.ts` (`T009`).
   - **Out-of-scope files/components**: Application services (`Phase 03`).
 
-- [ ] **T007** `[US6]` Author additive migration `0014_dependencies_delivery_flow.sql` and update Drizzle journal/snapshot — *depends on `T006`*
+- [x] **T007** `[US6]` Author additive migration `0014_dependencies_delivery_flow.sql` and update Drizzle journal/snapshot — *depends on `T006`*
   - **Target files/components**: `src/persistence/migrations/0014_dependencies_delivery_flow.sql`, `src/persistence/migrations/meta/_journal.json`, `src/persistence/migrations/meta/0014_snapshot.json`
   - **Expected behavior**: Write additive SQL creating `work_item_dependencies`, `external_dependencies`, and `work_item_external_dependencies` with all CHECK/UNIQUE/FK/index constraints and updating `board_placements_subject_valid` via `DROP CONSTRAINT` + `ADD CONSTRAINT` without modifying existing placement rows; append entry `14` (`0014_dependencies_delivery_flow`) to `meta/_journal.json`; generate `meta/0014_snapshot.json`.
   - **Constraints**: Never alter prior migrations `0000–0013`; zero data loss upgrading from `0013_optional_buffer_holder.sql`.
   - **Validation/test location**: `tests/integration/dependencies-migration-backup.test.ts` (`T009`).
   - **Out-of-scope files/components**: Seed data (`T015`).
 
-- [ ] **T008** `[P]` `[US2, US3]` Extend `placement-store.ts` for cross-Team mirror invalidation, external tracker invalidation, and external dependency reference guards — *depends on `T006`*
+- [x] **T008** `[P]` `[US2, US3]` Extend `placement-store.ts` for cross-Team mirror invalidation, external tracker invalidation, and external dependency reference guards — *depends on `T006`*
   - **Target files/components**: `src/application/pi-board/placement-store.ts`
   - **Expected behavior**:
     - Update `invalidateWorkItemBoardPlacementsInTx(tx, ids)` to delete `board_placements` rows matching `subject_type IN ('work_item', 'cross_team_mirror')` and `subject_id IN ids` so cross-Team mirrors auto-reposition cleanly whenever a providing Team replans, moves, removes, restores, or deletes a work item.
@@ -111,7 +111,7 @@
   - **Validation/test location**: `tests/integration/dependencies-service.test.ts` (`Phase 03`).
   - **Out-of-scope files/components**: Route handlers (`Phase 03`).
 
-- [ ] **T009** `[US6]` Add `0013 → 0014` migration & backup/restore tests and update pinned migration assertions — *depends on `T007`*
+- [x] **T009** `[US6]` Add `0013 → 0014` migration & backup/restore tests and update pinned migration assertions — *depends on `T007`*
   - **Target files/components**: `tests/integration/dependencies-migration-backup.test.ts`, `tests/integration/pi-board-migration-backup.test.ts`, `tests/integration/backlog-migration-backup.test.ts`, `tests/integration/work-item-migration-backup.test.ts`, `tests/integration/registry-migration-backup.test.ts`, `tests/integration/preferences-migration-backup.test.ts`, `tests/integration/settings-persistence.test.ts`
   - **Expected behavior**:
     - `dependencies-migration-backup.test.ts`: Upgrade a genuine pre-`0014` (`0013`) populated PGlite database to `0014`; verify 100% preservation of all existing F001–F009 tables and placements; insert rows into `work_item_dependencies`, `external_dependencies`, `work_item_external_dependencies`, and `board_placements` (`external_dependency` + `cross_team_mirror`); verify SQL CHECK/UNIQUE/FK constraints (self-link rejected, duplicate pair rejected, invalid status/date rejected, hard-delete work-item cascade); run `db:backup` → `db:restore` and verify full round-trip fidelity.
@@ -120,11 +120,11 @@
   - **Validation/test location**: `npx vitest run tests/integration/dependencies-migration-backup.test.ts tests/integration/pi-board-migration-backup.test.ts tests/integration/backlog-migration-backup.test.ts tests/integration/work-item-migration-backup.test.ts tests/integration/registry-migration-backup.test.ts tests/integration/preferences-migration-backup.test.ts tests/integration/settings-persistence.test.ts`.
   - **Out-of-scope files/components**: Seed data (`T015`) and browser tests (`Phase 04`).
 
-- [ ] **T010** Phase Verification — Migration `0014`, Constraints & Backup/Restore — *depends on `T006–T009`*
+- [x] **T010** Phase Verification — Migration `0014`, Constraints & Backup/Restore — *depends on `T006–T009`*
   - **Validation/test location**: `npx vitest run tests/integration/dependencies-migration-backup.test.ts tests/integration/pi-board-migration-backup.test.ts tests/integration/backlog-migration-backup.test.ts tests/integration/work-item-migration-backup.test.ts tests/integration/registry-migration-backup.test.ts tests/integration/preferences-migration-backup.test.ts tests/integration/settings-persistence.test.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run the seven migration/backup/settings integration suites above, plus `npm run typecheck` and `npm run lint`.
+- [x] Run the seven migration/backup/settings integration suites above, plus `npm run typecheck` and `npm run lint`.
 - **Expected result**: Upgrade `0013 → 0014`, SQL constraints, backup/restore round-trip, and all pinned migration tests pass cleanly.
 - **Deferred verification**: Full repository regression suite reserved for Phase 06.
 
@@ -136,7 +136,7 @@
 
 **Purpose**: Implement transactional internal and external dependency services (with advisory-lock cycle safety, same-ART link validation, and atomic confirmed Delete), wire authoritative dependency read models into Work Items, Feature pages, and Team PI Board `Stories` view (preserving Buffer lane isolation, persistent External lane resizing, and claimed-Sprint placement checks), expose all HTTP API endpoints (`contracts/api.md`), extend canonical seed data (including cross-ART), and verify with real-PGlite integration and API tests (`Constitution Principles III, IV & V`).
 
-- [ ] **T011** `[US1, US2, US5]` Implement transactional internal and external dependency write services
+- [x] **T011** `[US1, US2, US5]` Implement transactional internal and external dependency write services
   - **Target files/components**: `src/application/dependencies/dependency-service.ts`, `src/application/dependencies/external-dependency-service.ts`
   - **Expected behavior**:
     - `dependency-service.ts`:
@@ -155,7 +155,7 @@
   - **Validation/test location**: `tests/integration/dependencies-service.test.ts` (`T016`).
   - **Out-of-scope files/components**: HTTP route handlers (`T015`).
 
-- [ ] **T012** `[P]` `[US1, US3, US5]` Implement authoritative dependency read-model service for Work Item, Feature, and Team PI Board views — *depends on `T001, T002, T006`*
+- [x] **T012** `[P]` `[US1, US3, US5]` Implement authoritative dependency read-model service for Work Item, Feature, and Team PI Board views — *depends on `T001, T002, T006`*
   - **Target files/components**: `src/application/dependencies/dependency-read-service.ts`
   - **Expected behavior**:
     - `readWorkItemDependenciesInTx(tx, workItemId, today)`: Loads predecessors, successors, and linked `ExternalDependency` rows (including foreign-ART external links retained after `moveWorkItemTeam` `OD2`) with canonical `startDate` and Team-offset Sprint schedules (`computeTeamIterationSchedule`), computing scope, Sprint timing, and calendar pill status via `src/domain/dependencies/` (retaining muted `Removed` counterparts on Work Item views `A3`).
@@ -170,7 +170,7 @@
   - **Validation/test location**: `tests/integration/dependencies-service.test.ts` (`T016`).
   - **Out-of-scope files/components**: UI rendering (`Phase 04`).
 
-- [ ] **T013** `[US1, US2, US5]` Integrate dependency reads, Duplicate copying, hard-delete counterpart history, Feature Page links, and ART/Sprint delete guards — *depends on `T008, T011, T012`*
+- [x] **T013** `[US1, US2, US5]` Integrate dependency reads, Duplicate copying, hard-delete counterpart history, Feature Page links, and ART/Sprint delete guards — *depends on `T008, T011, T012`*
   - **Target files/components**: `src/domain/work-items/read-models.ts`, `src/domain/work-items/schemas.ts`, `src/application/work-items/work-item-read-service.ts`, `src/application/work-items/work-item-lifecycle-service.ts`, `src/application/registry/registry-service.ts`, `src/application/organization/organization-service.ts`, `src/application/organization/cadence-service.ts`
   - **Expected behavior**:
     - `src/domain/work-items/*`: Add `dependencies: WorkItemDependenciesView` to `WorkItemDetail`, add dependency `HistoryEventType` values, and add `copyDependencies: z.boolean().default(false)` to `DuplicateWorkItemSchema` (`A4`).
@@ -185,7 +185,7 @@
   - **Validation/test location**: `tests/integration/dependencies-service.test.ts`, `tests/integration/work-item-service.test.ts`, `tests/integration/feature-page-service.test.ts` (`T016`, `T018`).
   - **Out-of-scope files/components**: Team PI Board service (`T014`) and UI (`Phase 04`).
 
-- [ ] **T014** `[US2, US3, US4, US5]` Integrate Team PI Board service, Buffer lane isolation, External lane resizing, claimed-Sprint placement checks, and unified Plan Checks — *depends on `T008, T011, T012`*
+- [x] **T014** `[US2, US3, US4, US5]` Integrate Team PI Board service, Buffer lane isolation, External lane resizing, claimed-Sprint placement checks, and unified Plan Checks — *depends on `T008, T011, T012`*
   - **Target files/components**: `src/domain/pi-board/read-models.ts`, `src/domain/pi-board/schemas.ts`, `src/domain/pi-board/plan-checks.ts`, `src/domain/pi-board/index.ts`, `src/application/pi-board/buffer-service.ts`, `src/application/pi-board/pi-board-service.ts`, `src/ui/pi-board/PlanChecksModal.tsx` *(minimal type-narrowing only so `typecheck` stays green; full UI in `T021`)*
   - **Expected behavior**:
     - `src/domain/pi-board/*`: Extend `PiBoardLane` (`isExternalDependenciesLane: boolean`), `PiBoardWorkItemCard` (`planIssueTooltips: string[]`, `crossTeamBadge`), `TeamPiBoardView` (`crossTeamMirrors`, `externalTrackers`, `dependencyLines`), and `BoardPlanCheckIssue` (`OrderPlanCheckIssue | CrossTeamPlanCheckIssue | LoadPlanCheckIssue`). Extend `SaveLaneHeightSchema` in `view: 'stories'` to accept `EXTERNAL_DEPENDENCIES_LANE` (keeping `view: 'features'` strictly `uuid` only). Extend `SaveBoardPlacementSchema` to accept `subjectType: 'external_dependency'` (**requiring `iterationId: uuid`**, `visualLaneKey: z.literal(EXTERNAL_DEPENDENCIES_LANE)`) and `subjectType: 'cross_team_mirror'` (accepted by schema solely so `saveBoardPlacement` rejects it with explicit `409 CONFLICT`, or rejected directly in `saveBoardPlacement`).
@@ -199,7 +199,7 @@
   - **Validation/test location**: `tests/integration/dependencies-service.test.ts`, `tests/integration/pi-board-service.test.ts`, `tests/integration/pi-board-api.test.ts` (`T016`, `T018`).
   - **Out-of-scope files/components**: Full Phase 04 UI (`T019–T024`).
 
-- [ ] **T015** `[US1–US6]` Add F010 HTTP API route handlers and extend canonical seed dataset (including cross-ART) — *depends on `T011, T013, T014`*
+- [x] **T015** `[US1–US6]` Add F010 HTTP API route handlers and extend canonical seed dataset (including cross-ART) — *depends on `T011, T013, T014`*
   - **Target files/components**: `src/app/api/dependencies/route.ts`, `src/app/api/dependencies/[id]/route.ts`, `src/app/api/dependencies/candidates/route.ts`, `src/app/api/external-dependencies/route.ts`, `src/app/api/external-dependencies/[id]/route.ts`, `src/app/api/external-dependencies/[id]/links/route.ts`, `src/app/api/external-dependencies/[id]/links/[workItemId]/route.ts`, `src/app/api/external-dependencies/[id]/move-sprint/route.ts`, `scripts/db/mock-data.ts`, `tests/integration/seed-mock-data.test.ts`
   - **Expected behavior**:
     - Create all 8 thin Next.js route handlers matching `contracts/api.md` (`Cache-Control: no-store`, Zod validation, `tz`/`X-Azusa-Time-Zone` forwarding, structured `400`/`404`/`409`/`503` mapping).
@@ -208,7 +208,7 @@
   - **Validation/test location**: `tests/integration/dependencies-api.test.ts` (`T017`), `tests/integration/seed-mock-data.test.ts`.
   - **Out-of-scope files/components**: UI components (`Phase 04`).
 
-- [ ] **T016** `[P]` `[US1–US6]` Add real-PGlite integration test suite for dependency services — *depends on `T011, T012, T013, T014`*
+- [x] **T016** `[P]` `[US1–US6]` Add real-PGlite integration test suite for dependency services — *depends on `T011, T012, T013, T014`*
   - **Target files/components**: `tests/integration/dependencies-service.test.ts`
   - **Expected behavior**: Test on real PGlite:
     - Internal CRUD from both endpoints & bidirectional visibility; custom name/note update & default fallback; self-link/duplicate/direct-cycle/transitive-cycle rejection; serialized advisory-lock execution rejecting conflicting 4-cycle insertion without deadlock.
@@ -227,18 +227,18 @@
   - **Validation/test location**: `npx vitest run tests/integration/dependencies-service.test.ts`.
   - **Out-of-scope files/components**: Browser E2E (`Phase 04`).
 
-- [ ] **T017** `[P]` `[US1–US6]` Add HTTP API contract test suite for all F010 endpoints — *depends on `T015`*
+- [x] **T017** `[P]` `[US1–US6]` Add HTTP API contract test suite for all F010 endpoints — *depends on `T015`*
   - **Target files/components**: `tests/integration/dependencies-api.test.ts`
   - **Expected behavior**: Invoke all new and extended route handlers (`/api/dependencies*`, `/api/external-dependencies*`, `/api/pi-board`, `/api/pi-board/placement`, `/api/pi-board/lanes`, `/api/work-items/[id]`, `/api/work-items/[id]/duplicate`, `/api/registry/features/[id]/page`) asserting `200`/`201`, `400 VALIDATION_ERROR` (wrong-ART `piId`/`landingSprintId`, empty `workItemIds` with `boardTeamId`, `Features`-view External lane resize, `< 200px` External lane height), `404 NOT_FOUND`, `409 CONFLICT` (duplicate, cycle, cross-ART link creation, `Removed` link target, stale `expectedMutationVersion`, stale `expectedLinkedWorkItemIds` on delete, `move-sprint` from a Team with 0 active consumers or wrong PI, claimed-Sprint placement mismatch, mirror placement write), `503 DB_UNAVAILABLE`, `Cache-Control: no-store`, and viewer-timezone midnight parity for `expected_date` overdue status.
   - **Constraints**: Direct Next.js route handler calls against real PGlite.
   - **Validation/test location**: `npx vitest run tests/integration/dependencies-api.test.ts`.
   - **Out-of-scope files/components**: Browser E2E (`Phase 04`).
 
-- [ ] **T018** Phase Verification — Dependency Services, Cross-Feature & Board Integrations, APIs & Seed — *depends on `T015, T016, T017`*
+- [x] **T018** Phase Verification — Dependency Services, Cross-Feature & Board Integrations, APIs & Seed — *depends on `T015, T016, T017`*
   - **Validation/test location**: `npx vitest run tests/integration/dependencies-service.test.ts tests/integration/dependencies-api.test.ts tests/integration/pi-board-service.test.ts tests/integration/pi-board-api.test.ts tests/integration/feature-page-service.test.ts tests/integration/work-item-service.test.ts tests/integration/backlog-service.test.ts tests/integration/capacity-persistence.test.ts tests/integration/seed-mock-data.test.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run the nine integration/API/seed suites above, plus `npm run typecheck` and `npm run lint`.
+- [x] Run the nine integration/API/seed suites above, plus `npm run typecheck` and `npm run lint`.
 - **Expected result**: All F010 services, API contracts, seed scenarios (including cross-ART), and F004/F007/F008/F009 regression suites pass with zero errors and clean `typecheck`.
 - **Deferred verification**: Full repository regression suite reserved for Phase 06.
 
@@ -250,7 +250,7 @@
 
 **Purpose**: Deliver all F010 user interfaces matching Azusa Handoff v7.0 (`Visual-fidelity` at `1440px`; collision-free responsive adaptation at `1024px` and `768px`) across Work Item pages/modals, Feature pages, and Team PI Board `Stories` view, split into focused reviewable UI slices and verified by Playwright visual, E2E, and `@axe-core/playwright` suites (`Constitution Principles II, V & VII`).
 
-- [ ] **T019** `[P]` `[US1, US2]` Implement shared Dependency dialogs and activate Work Item Dependencies section & Duplicate checkbox
+- [x] **T019** `[P]` `[US1, US2]` Implement shared Dependency dialogs and activate Work Item Dependencies section & Duplicate checkbox
   - **Target files/components**: `src/ui/dependencies/AddDependencyDialog.tsx`, `src/ui/dependencies/EditExternalDependencyModal.tsx`, `src/ui/dependencies/DeleteExternalDependencyDialog.tsx`, `src/ui/dependencies/EditInternalDependencyPopover.tsx`, `src/ui/dependencies/WorkItemDependenciesSection.tsx`, `src/ui/dependencies/dependencies.module.css`, `src/ui/work-items/WorkItemPlanning.tsx`, `src/ui/work-items/WorkItemDetailView.tsx`, `src/ui/work-items/WorkItemModal.tsx`, `src/ui/work-items/DuplicateWorkItemDialog.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v7.0.zip → prototype/WorkItem.dc.html#L224-L227, prototype/WorkItemDialogs.dc.html#L19` (`Add dependency`, `Duplicate work item`), `screenshots/05w-work-item-page.png`, `05w.1-work-item-dialogs.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -261,9 +261,10 @@
     - Wire internal row clicks to open/navigate to the related work item, external row clicks to open `EditExternalDependencyModal`, per-row remove/unlink actions, and `onMutated` board/detail refresh.
     - Support `mode: 'work_item' | 'board_external'` on `AddDependencyDialog` so Team PI Board `+ Work item → External dependency` reuses the exact same dialog with a required Team consumer picker (`OD1`, no separate dialog component).
     - Add unchecked-by-default `Dependencies` checkbox (`copyDependencies`) to `DuplicateWorkItemDialog.tsx` (`A4`).
+  - **Implementation note**: `WorkItemModal.tsx` needed no change; the `refresh` callback is wired in `src/ui/work-items/WorkItemPageClient.tsx`, which both the page and the modal render through.
   - **Done when**: Tier 1 geometry checks (`T025`) pass at `1440`, `1024`, `768` and Tier 2 screenshots are reviewed against `05w-work-item-page.png` and `05w.1-work-item-dialogs.png`.
 
-- [ ] **T020** `[P]` `[US5]` Activate derived flat-list **Linked → Dependencies** section on the Feature Page (`/features/[id]`)
+- [x] **T020** `[P]` `[US5]` Activate derived flat-list **Linked → Dependencies** section on the Feature Page (`/features/[id]`)
   - **Target files/components**: `src/ui/dependencies/FeatureDependenciesSection.tsx`, `src/ui/features/FeaturePageWorkspace.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v7.0.zip → prototype/WorkItemFeature.dc.html#L126-L130`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -272,7 +273,7 @@
   - **Expected behavior**: Render **Linked → Dependencies** (with `GlossaryTerm termId="dependency"`) in the right column of `FeaturePageWorkspace.tsx` above Estimate History, strictly derived from `data.dependencies` returned by `getFeaturePage` (active child work items only).
   - **Done when**: Tier 1 geometry checks (`T025`) pass at `1440`, `1024`, `768` and Tier 2 screenshots are reviewed against `WorkItemFeature.dc.html`.
 
-- [ ] **T021** `[US2, US3, US5]` Upgrade Team PI Board title row (`Lines` dropdown, `+ Work item` menu), `BufferDialog` eligible-lane filter, Legend `Lines` row, and full `PlanChecksModal` — *depends on `T019`*
+- [x] **T021** `[US2, US3, US5]` Upgrade Team PI Board title row (`Lines` dropdown, `+ Work item` menu), `BufferDialog` eligible-lane filter, Legend `Lines` row, and full `PlanChecksModal` — *depends on `T019`*
   - **Target files/components**: `src/ui/pi-board/BoardLinesDropdown.tsx`, `src/ui/pi-board/TeamPiBoardWorkspace.tsx`, `src/ui/pi-board/BufferDialog.tsx`, `src/ui/pi-board/BoardLegendPopover.tsx`, `src/ui/pi-board/PlanChecksModal.tsx`, `src/ui/pi-board/pi-board.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v7.0.zip → prototype/Main.dc.html#L80-L105, L987-L1045`, `screenshots/01-team-pi-board.png`, `01c-team-pi-board-plan-checks.png`, `01d-team-pi-board-legend.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -285,7 +286,7 @@
     - Upgrade `PlanChecksModal` to render `Order`, `Cross-team`, and `Load` issues with dark pills, explanatory sentences, `#F4F1EC` footer key explaining all three checks, and crosshair locate: for `Order`/`Cross-team`, close modal, zoom to `100%`, scroll both axes to center the consuming card, and apply the `2px` Persimmon ring (`locatedCardId`, cleared on empty canvas click); for `Load`, preserve F009 Sprint center behavior.
   - **Done when**: Tier 1 geometry checks (`T025`) pass at `1440`, `1024`, `768` and Tier 2 screenshots are reviewed against `01-team-pi-board.png`, `01c`, and `01d`.
 
-- [ ] **T022** `[US2, US3]` Build External dependencies swimlane cards (`CrossTeamMirrorCard`, `ExternalTrackerCard`), persistent lane resizing, and lane locks in `PiBoardCanvas` — *depends on `T019, T021`*
+- [x] **T022** `[US2, US3]` Build External dependencies swimlane cards (`CrossTeamMirrorCard`, `ExternalTrackerCard`), persistent lane resizing, and lane locks in `PiBoardCanvas` — *depends on `T019, T021`*
   - **Target files/components**: `src/ui/pi-board/CrossTeamMirrorCard.tsx`, `src/ui/pi-board/ExternalTrackerCard.tsx`, `src/ui/pi-board/ProjectLaneColumn.tsx`, `src/ui/pi-board/PiBoardCanvas.tsx`, `src/ui/pi-board/pi-board.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v7.0.zip → prototype/Main.dc.html#L165-L210, L865-L884`, `screenshots/01a-team-pi-board-100.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -293,15 +294,16 @@
   - **Provenance**: lifted from prototype CSS (adapted into CSS Modules; deviations `D1`, `D4` applied; `OD3` matches prototype with no tracker status icon)
   - **Done when**: Tier 1 geometry checks (`T025`) pass at `1440`, `1024`, `768` and Tier 2 screenshots are reviewed against `01a-team-pi-board-100.png`.
 
-- [ ] **T023** `[US3, US5]` Implement `WorkItemBoardCard` dependency/warning cues, SVG `BoardDependencyLines`, and `Selected card` transitive chain selection — *depends on `T003, T022`*
+- [x] **T023** `[US3, US5]` Implement `WorkItemBoardCard` dependency/warning cues, SVG `BoardDependencyLines`, and `Selected card` transitive chain selection — *depends on `T003, T022`*
   - **Target files/components**: `src/ui/pi-board/BoardDependencyLines.tsx`, `src/ui/pi-board/WorkItemBoardCard.tsx`, `src/ui/pi-board/PiBoardCanvas.tsx`, `src/ui/pi-board/pi-board.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v7.0.zip → prototype/Main.dc.html#L183-L185, L885-L945`, `screenshots/01-team-pi-board.png`, `01f-team-pi-board-selected-card.png`
   - **Breakpoints**: `1440`, `1024`, `768`
   - **States**: `Lines = All` (same-Feature solid Feature swatch / cross-scope dashed ink / late solid red, Feature Highlight `25%` line dimming, smooth live drag updates), `Selected card` (`< 4px` body click on card, mirror, or tracker applies `2px` Persimmon ring, reveals transitive upstream/downstream chain, fades non-chain cards/mirrors/trackers to `35%`, empty selection hides lines, click again or empty canvas clears), `None` (no lines; body clicks do nothing), title/open clicks always opening modal in every mode, card key-row amber plan-issue triangle with accessible plain tooltip & cross-Team/external indicator
   - **Provenance**: lifted from prototype CSS (synchronized SVG overlay driven by `routeDependencyConnectors` per `research.md §1`)
+  - **Implementation note**: the SVG lines layer is rendered inline in `PiBoardCanvas.tsx` (it shares the canvas viewport and node geometry), so no separate `BoardDependencyLines.tsx` file exists.
   - **Done when**: Tier 1 geometry checks (`T025`) pass at `1440`, `1024`, `768` and Tier 2 screenshots are reviewed against `01-team-pi-board.png` and `01f-team-pi-board-selected-card.png`.
 
-- [ ] **T024** `[US4]` Implement 8-anchor hover handles (`≥ 75%` zoom), pointer connector drawing/snapping, and `BoardAddDependencyConfirmDialog` — *depends on `T023`*
+- [x] **T024** `[US4]` Implement 8-anchor hover handles (`≥ 75%` zoom), pointer connector drawing/snapping, and `BoardAddDependencyConfirmDialog` — *depends on `T023`*
   - **Target files/components**: `src/ui/pi-board/BoardAddDependencyConfirmDialog.tsx`, `src/ui/pi-board/WorkItemBoardCard.tsx`, `src/ui/pi-board/CrossTeamMirrorCard.tsx`, `src/ui/pi-board/ExternalTrackerCard.tsx`, `src/ui/pi-board/PiBoardCanvas.tsx`, `src/ui/pi-board/pi-board.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v7.0.zip → prototype/PIBoardDependency.dc.html#L18-L180, prototype/Main.dc.html#L820-L830`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -309,7 +311,7 @@
   - **Provenance**: lifted from prototype CSS (`PIBoardDependency.dc.html`)
   - **Done when**: Tier 1 geometry checks (`T025`) pass at `1440`, `1024`, `768` and Tier 2 screenshots are reviewed against `PIBoardDependency.dc.html`.
 
-- [ ] **T025** `[P]` `[US1–US5]` Add/update Playwright visual geometry & Tier 2 screenshot suites (`1440px`, `1024px`, `768px`) — *depends on `T019–T024`*
+- [x] **T025** `[P]` `[US1–US5]` Add/update Playwright visual geometry & Tier 2 screenshot suites (`1440px`, `1024px`, `768px`) — *depends on `T019–T024`*
   - **Target files/components**: `tests/visual/dependencies.spec.ts`, `tests/visual/pi-board.spec.ts`, `tests/visual/feature-page.spec.ts`, `tests/visual/work-items.spec.ts`
   - **Expected behavior**:
     - `dependencies.spec.ts`: Verify at `1440px`, `1024px`, and `768px` (zero horizontal page overflow, non-scrolling `/` outer viewport at `1440×900`): Team PI Board `Stories` view with resizable External dependencies lane (`≥ 200px`), `Lines` dropdown, Legend `Lines` row, `+ Work item` dropdown, curved SVG dependency connectors (same-Feature / cross-scope / late red), `Selected card` chain dimming (`35%` opacity + `2px` Persimmon ring), 8-anchor hover handles (`≥ 75%` zoom only) & `Add dependency?` confirmation dialog, updated `PlanChecksModal` (`Order`/`Cross-team`/`Load`), Work Item Dependencies section & `Add dependency` dialog, and Feature page flat `Linked → Dependencies`. Capture Tier 2 screenshots for review against v7.0 Boards `1`, `1.5`, `5w`, `5w.1`, and `5w-f` (respecting `D1–D6`).
@@ -318,7 +320,7 @@
   - **Validation/test location**: `npx playwright test tests/visual/dependencies.spec.ts tests/visual/pi-board.spec.ts tests/visual/feature-page.spec.ts tests/visual/work-items.spec.ts`.
   - **Out-of-scope files/components**: Unrelated visual specs.
 
-- [ ] **T026** `[P]` `[US1–US6]` Add/update Playwright E2E & `@axe-core/playwright` suites covering all F010 user journeys, keyboard operation & edge cases — *depends on `T019–T024`*
+- [x] **T026** `[P]` `[US1–US6]` Add/update Playwright E2E & `@axe-core/playwright` suites covering all F010 user journeys, keyboard operation & edge cases — *depends on `T019–T024`*
   - **Target files/components**: `tests/e2e/dependencies.spec.ts`, `tests/e2e/pi-board.spec.ts`, `tests/e2e/work-items.spec.ts`
   - **Expected behavior**:
     - `dependencies.spec.ts`: Exercise end-to-end flows for US1–US5:
@@ -334,11 +336,11 @@
   - **Validation/test location**: `npx playwright test tests/e2e/dependencies.spec.ts tests/e2e/pi-board.spec.ts tests/e2e/work-items.spec.ts`.
   - **Out-of-scope files/components**: Unrelated E2E specs.
 
-- [ ] **T027** Phase Verification — UI, Visual Fidelity, Accessibility & E2E — *depends on `T025, T026`*
+- [x] **T027** Phase Verification — UI, Visual Fidelity, Accessibility & E2E — *depends on `T025, T026`*
   - **Validation/test location**: `npx playwright test tests/visual/dependencies.spec.ts tests/visual/pi-board.spec.ts tests/visual/feature-page.spec.ts tests/visual/work-items.spec.ts tests/e2e/dependencies.spec.ts tests/e2e/pi-board.spec.ts tests/e2e/work-items.spec.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run the seven Playwright visual and E2E suites above, plus `npm run typecheck` and `npm run lint`.
+- [x] Run the seven Playwright visual and E2E suites above, plus `npm run typecheck` and `npm run lint`.
 - **Expected result**: All F010 visual geometry checks, Tier 2 screenshot reviews, keyboard & `@axe-core/playwright` zero-violation checks (`1440px`/`1024px`/`768px`), and E2E journeys pass with zero regressions to F007 and F009.
 - **Deferred verification**: Full repository regression suite reserved for Phase 06.
 
@@ -350,33 +352,33 @@
 
 **Purpose**: Synchronize release version (`0.13.0`) and update all affected living documentation per Constitution Principle VI and the Definition of Done.
 
-- [ ] **T028** `[US6]` Synchronize application version to `0.13.0`
+- [x] **T028** `[US6]` Synchronize application version to `0.13.0`
   - **Target files/components**: `package.json`, `package-lock.json` (root `version`), `src/persistence/version.ts` (and any version-pinning tests asserting `0.12.0`, e.g., About route tests)
   - **Expected behavior**: Bump `APP_VERSION`, `package.json` `version`, and root `package-lock.json` `version` from `0.12.0` to `0.13.0`.
   - **Constraints**: Keep `/api/about` metadata consistent via `APP_VERSION`.
 
-- [ ] **T029** `[US6]` Add `CHANGELOG.md` entry for `0.13.0` (F010 Dependencies & Delivery Flow)
+- [x] **T029** `[US6]` Add `CHANGELOG.md` entry for `0.13.0` (F010 Dependencies & Delivery Flow)
   - **Target files/components**: `CHANGELOG.md`
   - **Expected behavior**: Document F010 additions and changes: pure React-Flow-free dependency engine, canonical internal work-item dependencies (Story/Bug across Features/Projects/Teams/ARTs, cycle prevention including `Removed` items, single-Sprint Stretch, same-ART canonical `startDate` & cross-ART calendar timing), ART-scoped reusable `ExternalDependency` records (`OD1` board visibility, `OD2` cross-ART transfer survival, `OD3` clean tracker cards, independent `Expected date` vs. `Landing Sprint`, `Arrived` clearance, unlink vs. atomic confirmed delete), Work Item page/modal Dependencies section & Duplicate `Dependencies` option, Feature page flat `Linked → Dependencies`, Team PI Board `Stories` view (`Lines` control, Legend `Lines`, `+ Work item` dropdown, SVG 8-anchor connectors, `Selected card` transitive chains, 8-anchor drawing with predecessor-only mirrors/trackers, resizable bottom External dependencies swimlane with non-draggable mirrors & directly draggable majority-width trackers, live `Order` & `Cross-team` Plan Checks with card crosshair locate), and additive migration `0014_dependencies_delivery_flow.sql`.
 
-- [ ] **T030** `[P]` `[US6]` Update architecture docs, add ADR `0012-dependencies-delivery-flow.md`, and register it in `docs-completeness.test.ts`
+- [x] **T030** `[P]` `[US6]` Update architecture docs, add ADR `0012-dependencies-delivery-flow.md`, and register it in `docs-completeness.test.ts`
   - **Target files/components**: `docs/architecture/domain-model.md`, `docs/architecture/data-dictionary.md`, `docs/architecture/overview.md`, `docs/architecture/decisions/0012-dependencies-delivery-flow.md`, `tests/unit/docs-completeness.test.ts`
   - **Expected behavior**: Document `work_item_dependencies`, `external_dependencies`, `work_item_external_dependencies`, extended `board_placements` subject types, migration `0014`, `APP_VERSION = 0.13.0`, pure dependency engine boundaries, advisory-lock cycle serialization (`research.md §2`), `A1–A5` & `OD1–OD3` domain rules (single-Sprint Stretch, same-ART vs. cross-ART timing, `Removed` cycle preservation, ART-scoped external visibility/transfer/`Arrived` rules, atomic confirmed Delete, `Expected date` vs. `Landing Sprint` independence, Buffer lane isolation, SVG overlay vs. React Flow edges); register `docs/architecture/decisions/0012-dependencies-delivery-flow.md` in `tests/unit/docs-completeness.test.ts`.
 
-- [ ] **T031** `[P]` `[US6]` Update `docs/REPO_MAP.md`, `README.md`, and `docs/operations/database-and-recovery.md`
+- [x] **T031** `[P]` `[US6]` Update `docs/REPO_MAP.md`, `README.md`, and `docs/operations/database-and-recovery.md`
   - **Target files/components**: `docs/REPO_MAP.md`, `README.md`, `docs/operations/database-and-recovery.md`
   - **Expected behavior**: Add F010 module entries (`src/domain/dependencies/`, `src/application/dependencies/`, `src/persistence/schema/dependencies.ts`, `src/app/api/dependencies/`, `src/app/api/external-dependencies/`, `src/ui/dependencies/`, migration `0014`), update implemented feature summary in `README.md`, and update migration notes in `database-and-recovery.md` if applicable.
 
-- [ ] **T032** `[US6]` Synchronize `docs/feature-roadmap.md` status text for F010
+- [x] **T032** `[US6]` Synchronize `docs/feature-roadmap.md` status text for F010
   - **Target files/components**: `docs/feature-roadmap.md`
   - **Expected behavior**: Reflect F010 as implemented / pending operator UAT without altering unrelated roadmap rows.
   - **Constraints**: **Do NOT check the F010 completion checkbox before explicit operator UAT acceptance.**
 
-- [ ] **T033** `[US6]` Run Release Prep sanity checks — *depends on `T028–T032`*
+- [x] **T033** `[US6]` Run Release Prep sanity checks — *depends on `T028–T032`*
   - **Expected behavior**: Verify version consistency (`0.13.0`) across `package.json`, `package-lock.json`, and `src/persistence/version.ts`; inspect updated docs for stale references or duplicated spec content; run `npx vitest run tests/unit/docs-completeness.test.ts`.
 
 ### Phase Verification
-- [ ] Run `npx vitest run tests/unit/docs-completeness.test.ts` and inspect `git diff` across docs and version files.
+- [x] Run `npx vitest run tests/unit/docs-completeness.test.ts` and inspect `git diff` across docs and version files.
 - **Expected result**: Version `0.13.0` is synchronized everywhere and living documentation passes completeness checks with the F010 roadmap completion box still unchecked pending UAT.
 
 **Checkpoint**: Release metadata and affected documentation are synchronized.

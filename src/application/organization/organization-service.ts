@@ -1,4 +1,8 @@
-import { guardBufferReferences } from '../pi-board/placement-store';
+import {
+  guardBufferReferences,
+  guardExternalDependencyReferences,
+} from '../pi-board/placement-store';
+import { externalDependencies } from '@/persistence/schema/dependencies';
 import { buffers } from '@/persistence/schema/pi-board';
 import {
   and,
@@ -153,6 +157,11 @@ export async function deleteTrain(db: PgliteDatabase, trainId: string) {
     db,
     async (tx) => {
       await guardBufferReferences(tx, eq(buffers.trainId, id), 'ART');
+      await guardExternalDependencyReferences(
+        tx,
+        eq(externalDependencies.trainId, id),
+        'ART',
+      );
       await guardWorkItemReferences(
         tx,
         eq(workItems.trainId, id),

@@ -11,6 +11,8 @@ const workItemDecision =
 const backlogDecision = 'docs/architecture/decisions/0010-team-backlog.md';
 const boardDecision =
   'docs/architecture/decisions/0011-team-pi-board-allocation.md';
+const dependencyDecision =
+  'docs/architecture/decisions/0012-dependencies-delivery-flow.md';
 const documents = [
   'README.md',
   'docs/REPO_MAP.md',
@@ -28,6 +30,7 @@ const documents = [
   workItemDecision,
   backlogDecision,
   boardDecision,
+  dependencyDecision,
   'docs/operations/database-and-recovery.md',
 ];
 const registryDocuments = [
@@ -135,11 +138,12 @@ it('resolves local links in the Glossary decision and specification package', as
   }
 });
 
-it('resolves local links in the work-item, backlog and board decisions and repository map', async () => {
+it('resolves local links in the work-item, backlog, board and dependency decisions and repository map', async () => {
   for (const file of [
     workItemDecision,
     backlogDecision,
     boardDecision,
+    dependencyDecision,
     'docs/REPO_MAP.md',
   ]) {
     await localLinkTargets(file, await read(file));

@@ -2,6 +2,20 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.13.0] - 2026-12-24
+
+### Added
+
+- **Dependencies** link Stories and Bugs as predecessor and successor across Features, Projects, Teams, and ARTs. Duplicate and circular links are rejected, including cycles through Removed items. A Stretch item depends as a whole on its single Sprint. Timing compares Sprint start dates within an ART and Team calendar dates across ARTs.
+- **External dependencies** record deliverables from outside Azusa for one ART. Linked items in that ART can reuse a record, and it stays linked when an item moves to another ART. Expected date and Landing Sprint are edited independently. **Mark arrived** clears lateness. Unlinking keeps the record, and **Delete** requires confirmation that lists the affected items.
+- Work item pages and modals show Predecessors, Successors, and External dependencies, with **Add dependency**, edit, and unlink. **Duplicate** can copy dependencies (off by default). Feature pages list every child dependency under **Linked → Dependencies** with a timing pill.
+- **Team PI board** (`Stories` view) draws dependency lines and offers **Lines** (All, Selected card, None), a Legend **Lines** row, and a **+ Work item** menu that adds a Work item or an External dependency. Drawing between card anchors at 75% zoom or more creates a link after confirmation. A resizable **External dependencies** lane shows locked mirrors of other Teams' predecessors and draggable trackers that move by Sprint. **Plan checks** add `Order` and `Cross-team` issues with a locate button for each card.
+- Migration `0014_dependencies_delivery_flow.sql` adds internal dependencies, external dependencies, and their links, and extends board placements to trackers and mirrors. `npm run db:seed` includes sample dependencies.
+
+### Changed
+
+- Buffers can only be placed in Project or Team buffer lanes, never in the External dependencies lane.
+
 ## [0.12.0] - 2026-12-20
 
 ### Added

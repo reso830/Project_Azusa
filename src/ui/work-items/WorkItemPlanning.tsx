@@ -5,6 +5,7 @@ import type { WorkItemDetail } from '@/domain/work-items/read-models';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import { WorkItemSelect, type PickerOption } from '../registry/WorkItemPickers';
+import { WorkItemDependenciesSection } from '../dependencies/WorkItemDependenciesSection';
 import { EditableText } from './WorkItemContent';
 import { AuditTime } from './WorkItemFields';
 import type { WorkItemPatch } from './WorkItemDetailView';
@@ -69,10 +70,12 @@ export function WorkItemPlanning({
   patch,
   busy,
   draft,
+  refresh,
 }: {
   detail: WorkItemDetail;
   patch: (body: WorkItemPatch) => Promise<boolean>;
   busy: boolean;
+  refresh?: () => void;
   draft?: { teams: readonly PickerOption[]; selectTeam: (id: string) => void };
 }) {
   const { pickerOptions: options } = detail;
@@ -248,10 +251,13 @@ export function WorkItemPlanning({
             <h2>Commitment trail</h2>
             <p className={styles.muted}>Commitment history is unavailable.</p>
           </section>
-          <section>
-            <h2>Dependencies</h2>
-            <p className={styles.muted}>Dependency tracking is unavailable.</p>
-          </section>
+          {refresh && (
+            <WorkItemDependenciesSection
+              detail={detail}
+              busy={busy}
+              refresh={refresh}
+            />
+          )}
           <section>
             <h2>Status</h2>
             <label className={styles.blocked}>

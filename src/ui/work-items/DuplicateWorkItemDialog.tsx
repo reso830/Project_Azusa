@@ -25,6 +25,7 @@ export function DuplicateWorkItemDialog({
     ...(detail.itemType === 'story' ? [['copyAc', 'Acceptance criteria']] : []),
     ['copyChecklists', 'DoR and DoD (reset to Not done)'],
     ['copyTags', 'Tags'],
+    ['copyDependencies', 'Dependencies'],
     ['linkRelated', 'Link to the original as related'],
   ];
   return (
@@ -54,7 +55,11 @@ export function DuplicateWorkItemDialog({
         <strong>Copy</strong>
         {options.map(([name, label]) => (
           <label key={name}>
-            <input type="checkbox" name={name} defaultChecked />
+            <input
+              type="checkbox"
+              name={name}
+              defaultChecked={name !== 'copyDependencies'}
+            />
             {label}
           </label>
         ))}

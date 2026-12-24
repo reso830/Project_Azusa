@@ -3,6 +3,7 @@ import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import type { z } from 'zod';
 import { computeTeamIterationSchedule } from '@/domain/organization/cadence';
 import { resolveOperatorToday } from '../backlog/sprint-change';
+import { readWorkItemDependenciesInTx } from '../dependencies/dependency-read-service';
 import {
   computeChecklistProgress,
   deriveWorkItemLayout,
@@ -530,6 +531,11 @@ export async function readWorkItemDetail(
   )?.isTransferred;
   return {
     ...summary,
+    dependencies: await readWorkItemDependenciesInTx(
+      tx,
+      id,
+      (await resolveOperatorToday(tx, options.tz, options)).today,
+    ),
     ownerName:
       transferred && row.owner?.recordStatus === 'active'
         ? `${summary.ownerName} (Transferred)`

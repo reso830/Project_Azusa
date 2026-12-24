@@ -1,12 +1,14 @@
 # Azusa
 
-Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.12.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
+Azusa is a personal, local-first learning project for Team- and ART-level Agile/SAFe planning, execution, and reporting. Version **0.13.0** uses Next.js 16, React 19, TypeScript, and embedded PGlite/PostgreSQL. It runs with bundled fonts and requires no cloud services or credentials.
 
 Use **Capacity Planner** and **Team calendar** for capacity and availability, and **PI → Projects & features** for the Project and Feature registry. The profile menu opens **Preferences**, **Settings**, **Glossary**, and **About**. The [feature roadmap](docs/feature-roadmap.md) tracks implementation and operator acceptance.
 
 In **Projects & features**, use **+ Work item** to create a Story or Bug and **View work items** to open the selected Project's list. Open `/work-items` to find items by key or title and filter by Team, Project, Type, or State. Rows open the detail modal, and `/work-items/[id]` opens the shareable full-page view. Use **Settings → Work item templates** to manage Team checklist defaults and **Settings → Tags** to manage shared Tags.
 
 Open **PI → Team PI board** (`/`) to arrange Stories and Bugs by Project and Sprint. Drag across a Sprint boundary to preview a move or designate Stretch. Reserve points with **+ Buffer**, review load in **Plan checks**, or switch to **Features** to see each Feature's scheduled span. **Capacity planner** (`/capacity`) compares live planned points with category budgets and Sprint forecasts. From **Projects & features**, choose **Open as page** to review progress, discussion, estimates, and history at `/features/[id]`. See the [F009 feature brief](docs/features/009-team-pi-board-allocation.md).
+
+Open a work item's **Dependencies** section to link predecessors, successors, or external deliverables, and choose **Lines** on the Team PI board to see delivery flow. Draw a link from a card's anchor, track outside deliverables in the **External dependencies** lane, and review `Order` and `Cross-team` issues in **Plan checks**. Feature pages list child dependencies under **Linked → Dependencies**. See the [F010 feature brief](docs/features/010-dependencies-delivery-flow.md).
 
 Open **Sprint → Team backlog** (`/backlog`) to prioritize and schedule Stories and Bugs for the selected Team and PI. Select a linked Feature to open its details. Use the Work items lookup for search and filters. Drag rows using their handles, use keyboard reordering, or select destinations and Move up / Move down from the row menu. Click a title to edit the item or use **+ Work item** to create an unscheduled item for the selected Team. Ended Sprint sections appear while they contain unfinished work and permit moves out of the Sprint. See the [F008 feature brief](docs/features/008-team-backlog.md).
 

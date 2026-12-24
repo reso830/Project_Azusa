@@ -73,6 +73,17 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     await page.setViewportSize({ width: 1440, height: 900 });
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true });
+    await expect(
+      page.getByRole('separator', { name: 'Resize External dependencies' }),
+    ).toBeVisible();
+    await button('+ Work item').click();
+    await page
+      .getByRole('menuitem', { name: 'Work item', exact: true })
+      .click();
+    const create = page.getByRole('dialog', { name: 'New work item' });
+    await expect(create).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(create).toBeHidden();
     await button('Filters').click();
     const laneSave = Promise.withResolvers<void>();
     await page.route(
@@ -291,7 +302,7 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     await expect(button('Reserve testing')).toBeEnabled();
     await page.getByRole('button', { name: /Plan checks/ }).click();
     const issue = (await read()).planChecks.find(
-      (c) => c.sprintId === f.sprint.id,
+      (c) => c.kind === 'load' && c.sprintId === f.sprint.id,
     )!;
     await expect(dialog).toContainText(issue.message);
     await page.keyboard.press('Escape');

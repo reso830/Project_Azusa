@@ -76,7 +76,9 @@ const read = (view = 'stories') =>
 it('materializes both views without shifting other cards or changing planning data', async () => {
   const b = await read();
   expect(b.boardInstanceId).toBeNull();
-  expect(b.planChecks).toEqual(evaluateBoardPlanChecks(b.sprints));
+  expect(b.planChecks.filter((c) => c.kind === 'load')).toEqual(
+    evaluateBoardPlanChecks(b.sprints),
+  );
   expect(b.sprints[2]!.plannedSp).toBe(
     [...b.workItems, ...b.buffers]
       .filter((c) => c.sprintIndex === 2)
@@ -348,7 +350,8 @@ it('guards Buffer lanes, categories, versions, and Sprint changes', async () => 
     ...scope,
     expectedMutationVersion: 2,
     targetIterationId: b.sprints[1]!.iterationId,
-    visualLaneKey: b.lanes.at(-1)!.laneKey,
+    visualLaneKey: b.lanes.filter((l) => !l.isExternalDependenciesLane).at(-1)!
+      .laneKey,
     xPx: 10,
     yPx: 200,
   };
@@ -522,6 +525,7 @@ it('falls back after the last Project disappears, recovers and cleans up orphan 
   const fallback = await current();
   expect(fallback.lanes).toMatchObject([
     { laneKey: '__team_buffers__', projectId: null },
+    { laneKey: '__external_dependencies__', isExternalDependenciesLane: true },
   ]);
   expect(fallback.sprints[0]).toMatchObject({ forecastSp: null, load: null });
   await saveBoardPlacement(
@@ -562,7 +566,9 @@ it('falls back after the last Project disappears, recovers and cleans up orphan 
   expect(await recovered()).toEqual({ ...auto, isAutoPlaced: false });
   await deleteFeature(db, next.id);
   await deleteBuffer(db, buffer!.id, { expectedMutationVersion: 2 }, clock);
-  expect((await current()).lanes).toEqual([]);
+  expect((await current()).lanes.map((l) => l.laneKey)).toEqual([
+    '__external_dependencies__',
+  ]);
   await deleteTeam(db, teamId, { confirm: true });
   expect(
     await db.$count(boardInstances, eq(boardInstances.teamId, teamId)),

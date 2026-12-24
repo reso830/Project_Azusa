@@ -18,6 +18,21 @@ test('F007 boards 5w, 5w-m, 5w.1, 5.1, 7 and 7.7 fit the supported widths', asyn
   page,
 }, info) => {
   test.setTimeout(240_000);
+  // Pin the shell context so ARTs created by parallel e2e fixtures are never picked.
+  await page.addInitScript(
+    (f) => {
+      sessionStorage.setItem('azusa:launch-handled', '1');
+      localStorage.setItem(
+        'azusa:active-context:v1',
+        JSON.stringify({ ...f, explicit: true }),
+      );
+    },
+    {
+      teamId: fixture.team.id,
+      piId: fixture.pi.id,
+      trainId: fixture.train.id,
+    },
+  );
   async function shot(name: string, width: number, dialog?: Locator) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

@@ -1,4 +1,8 @@
 import { invalidateWorkItemBoardPlacementsInTx } from '../pi-board/placement-store';
+import {
+  copyWorkItemDependenciesInTx,
+  prepareDependencyDeletion,
+} from '../dependencies/dependency-service';
 import { asc, eq } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import {
@@ -226,6 +230,7 @@ export async function restoreWorkItem(
       throw new ValidationError(
         'Choose a non-Closed state from the assigned workflow.',
       );
+    await invalidateWorkItemBoardPlacementsInTx(tx, [id]);
     return transition(
       tx,
       item,
@@ -248,11 +253,13 @@ async function deleteLockedItem(
   tx: OrganizationTransaction,
   item: WorkItem,
   options: WorkItemOptions,
+  actor: string,
 ) {
   // F012/F013 supply this callback once authoritative commitment tables exist.
   if (await options.hasCommitmentHistory?.(tx, item.id))
     throw new ConflictError('In a PI or Sprint commitment: use Remove.');
   await invalidateWorkItemBoardPlacementsInTx(tx, [item.id]);
+  await prepareDependencyDeletion(tx, item.id, actor);
   await tx.delete(workItems).where(eq(workItems.id, item.id));
   return { id: item.id, workItemKey: item.workItemKey };
 }
@@ -262,9 +269,9 @@ export function deleteWorkItem(
   id: string,
   options: WorkItemOptions = {},
 ) {
-  return workItemWrite(db, async (tx) => ({
+  return workItemWrite(db, async (tx, actor) => ({
     deleted: true as const,
-    ...(await deleteLockedItem(tx, await lockWorkItem(tx, id), options)),
+    ...(await deleteLockedItem(tx, await lockWorkItem(tx, id), options, actor)),
   }));
 }
 
@@ -273,7 +280,7 @@ export function undoDuplicateWorkItem(
   id: string,
   options: WorkItemOptions = {},
 ) {
-  return workItemWrite(db, async (tx) => {
+  return workItemWrite(db, async (tx, actor) => {
     const item = await lockWorkItem(tx, id);
     if (!item.createdByDuplicate)
       throw new ConflictError('Only items created by Duplicate can be undone');
@@ -281,7 +288,7 @@ export function undoDuplicateWorkItem(
       throw new ConflictError('Copy was already edited and cannot be undone.');
     return {
       undone: true as const,
-      ...(await deleteLockedItem(tx, item, options)),
+      ...(await deleteLockedItem(tx, item, options, actor)),
     };
   });
 }
@@ -643,6 +650,14 @@ export async function duplicateWorkItem(
       'Created work item by duplication',
       { duplicatedFromKey: item.workItemKey },
     );
+    if (data.copyDependencies)
+      await copyWorkItemDependenciesInTx(
+        tx,
+        item.id,
+        copy.id,
+        copy.trainId,
+        actor,
+      );
     return readWorkItemDetail(tx, copy.id, options);
   });
 }

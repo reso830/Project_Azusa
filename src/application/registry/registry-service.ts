@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFeatureDependenciesInTx } from '../dependencies/dependency-read-service';
 import {
   computeFeatureProgress,
   deriveFeatureStatus,
@@ -1311,6 +1312,7 @@ export async function getFeaturePage(
       };
       return {
         today,
+        dependencies: await readFeatureDependenciesInTx(tx, id, today),
         feature: {
           ...feature,
           artName: train.name,

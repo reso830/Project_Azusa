@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import { readTeamPiBoardDependenciesInTx } from '../dependencies/dependency-read-service';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import {
   boardInstances,
@@ -25,6 +26,8 @@ import {
   SaveBoardPlacementSchema,
   SaveLaneHeightSchema,
   TEAM_BUFFERS_LANE,
+  EXTERNAL_DEPENDENCIES_LANE,
+  isBufferEligibleLane,
   toBoardX,
   type TeamPiBoardView,
   type PiBoardFeatureBar,
@@ -236,6 +239,7 @@ export async function readBoardInTx(
     name: p.name,
     color: p.color,
     isFallbackBufferLane: false,
+    isExternalDependenciesLane: false,
     minHeightPx: 120,
     savedHeightPx: null,
     effectiveHeightPx: 120,
@@ -274,6 +278,7 @@ export async function readBoardInTx(
       laneKey: TEAM_BUFFERS_LANE,
       projectId: null,
       isFallbackBufferLane: true,
+      isExternalDependenciesLane: false,
       name: 'Team buffers',
       color: '#64748B',
       minHeightPx: 120,
@@ -319,6 +324,7 @@ export async function readBoardInTx(
   }
   const cards: PiBoardWorkItemCard[] = [];
   const reserves: PiBoardBufferCard[] = [];
+  const bufferLanes = lanes.filter(isBufferEligibleLane);
   for (const lane of lanes) {
     const key = lane.laneKey;
     lane.savedHeightPx =
@@ -354,6 +360,8 @@ export async function readBoardInTx(
         const saved = placements.get(id);
         const card: PiBoardWorkItemCard = {
           ...fields,
+          planIssueTooltips: [],
+          crossTeamBadge: null,
           sprintIndex,
           sprintId,
           commitmentType:
@@ -392,9 +400,10 @@ export async function readBoardInTx(
         const target =
           initialLane?.bufferId === b.id
             ? initialLane.laneKey
-            : saved && lanes.some((l) => l.laneKey === saved.visualLaneKey)
+            : saved &&
+                bufferLanes.some((l) => l.laneKey === saved.visualLaneKey)
               ? saved.visualLaneKey
-              : lanes.at(-1)!.laneKey;
+              : bufferLanes.at(-1)!.laneKey;
         if (target !== key) continue;
         const sprintIndex = indices.get(b.iterationId)!;
         const placement =
@@ -463,6 +472,7 @@ export async function readBoardInTx(
       ),
     )
     .orderBy(asc(categories.sortOrder), asc(categories.name));
+  const loads = evaluateBoardPlanChecks(sprints);
   const board: TeamPiBoardView = {
     today,
     timeZone,
@@ -490,8 +500,20 @@ export async function readBoardInTx(
     buffers: reserves,
     categories: categoryRows,
     members: memberRows,
-    planChecks: evaluateBoardPlanChecks(sprints),
+    planChecks: loads,
+    crossTeamMirrors: [],
+    externalTrackers: [],
+    dependencyLines: [],
   };
+  if (view === 'stories')
+    await readTeamPiBoardDependenciesInTx(
+      tx,
+      board,
+      placements,
+      heights.find((h) => h.laneKey === EXTERNAL_DEPENDENCIES_LANE)?.heightPx ??
+        null,
+      loads,
+    );
   return { board, placements };
 }
 
@@ -525,12 +547,23 @@ export async function materializeBoard(
             xPx: 0,
             yPx: f.placementY!,
           }))
-      : [...board.workItems, ...board.buffers]
+      : [
+          ...board.workItems,
+          ...board.buffers,
+          ...board.crossTeamMirrors,
+          ...board.externalTrackers,
+        ]
           .filter((c) => c.placement.isAutoPlaced)
           .map((c) => ({
             subjectId: c.id,
             subjectType:
-              'workItemKey' in c ? ('work_item' as const) : ('buffer' as const),
+              'sourceWorkItemId' in c
+                ? ('cross_team_mirror' as const)
+                : 'externalDependencyId' in c
+                  ? ('external_dependency' as const)
+                  : 'workItemKey' in c
+                    ? ('work_item' as const)
+                    : ('buffer' as const),
             visualLaneKey: c.placement.visualLaneKey,
             xPx: c.placement.xPx,
             yPx: c.placement.yPx,
@@ -572,12 +605,25 @@ export async function saveBoardPlacement(
   options: WorkItemOptions = {},
 ) {
   const data = validate(SaveBoardPlacementSchema, input);
+  if (data.subjectType === 'cross_team_mirror')
+    throw new ConflictError(
+      'Cross-team mirrors are read-only and cannot be moved.',
+    );
   return workItemWrite(db, async (tx, actor) => {
     const snapshot = await readBoardInTx(tx, data, options);
     const { board } = snapshot;
     const { subjectType, subjectId, visualLaneKey, xPx, yPx } = data;
     requireLane(board, visualLaneKey);
-    if (subjectType === 'feature') {
+    if (subjectType === 'external_dependency') {
+      const tracker = requireRecord(
+        board.externalTrackers.filter((c) => c.id === subjectId),
+        'External tracker',
+      );
+      if (tracker.landingSprintId !== data.iterationId)
+        throw new ConflictError(
+          'Use move-sprint to move an external tracker to another Sprint.',
+        );
+    } else if (subjectType === 'feature') {
       const f = requireRecord(
         board.features.filter((f) => f.id === subjectId),
         'Feature',

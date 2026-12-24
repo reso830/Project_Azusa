@@ -16,6 +16,7 @@ import {
   DeleteBufferQuerySchema,
   MoveBufferSprintSchema,
   classifyBoardGeometryX,
+  isBufferEligibleLane,
   toBoardX,
 } from '@/domain/pi-board';
 import { IdPathSchema } from '@/domain/organization/schemas';
@@ -173,7 +174,8 @@ export async function createBuffer(
       { bufferId: buffer.id, laneKey: visualLaneKey },
     );
     const { board } = snapshot;
-    requireLane(board, visualLaneKey);
+    if (!isBufferEligibleLane(requireLane(board, visualLaneKey)))
+      throw new ValidationError('Choose a Buffer lane.');
     const card = requireRecord(
       board.buffers.filter((c) => c.id === buffer.id),
       'Buffer',
@@ -251,7 +253,8 @@ export async function moveBufferSprint(
       today: scope.today,
     });
     const { board } = snapshot;
-    requireLane(board, visualLaneKey);
+    if (!isBufferEligibleLane(requireLane(board, visualLaneKey)))
+      throw new ValidationError('Choose a Buffer lane.');
     const index = board.sprints.findIndex(
       (s) => s.iterationId === targetIterationId,
     );

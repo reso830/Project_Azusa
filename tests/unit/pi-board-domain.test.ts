@@ -3,6 +3,44 @@ import * as board from '@/domain/pi-board';
 const live = { isEnded: false },
   ended = { isEnded: true };
 const sprints = [live, live];
+it('commits trackers by majority, including ended Sprints, with earlier ties', () => {
+  const tie = board.SPRINT_COL_WIDTH - board.CARD_WIDTH / 2;
+  const last = board.SPRINT_COL_WIDTH - board.CARD_WIDTH;
+  for (const [x, sprintIndex, xPx] of [
+    [tie - 1, 0, last],
+    [tie, 0, last],
+    [tie + 1, 1, 0],
+    [tie + 0.5, 1, 0],
+    [-2, 0, 0],
+    [9999, 1, last],
+  ] as const) {
+    const drop = { sprintIndex, xPx, isStretch: false };
+    expect(board.classifyTrackerDrop(x, 2)).toEqual(drop);
+    expect(
+      board.classifyBoardDrop(x, [ended, ended], 'external_dependency'),
+    ).toEqual(drop);
+  }
+  expect(board.classifyTrackerDrop(0, 0)).toBeNull();
+  expect(board.classifyTrackerDrop(NaN, 2)).toBeNull();
+});
+it('isolates the external lane and grows its minimum for stacked trackers', () => {
+  expect(board.computeLaneMinHeightPx([])).toBe(120);
+  expect(board.computeLaneMinHeightPx([], 200)).toBe(200);
+  expect(board.computeLaneMinHeightPx([{ yPx: 150 }], 200)).toBeGreaterThan(
+    275,
+  );
+  for (const laneKey of ['project', board.TEAM_BUFFERS_LANE])
+    expect(board.isBufferEligibleLane({ laneKey })).toBe(true);
+  expect(
+    board.isBufferEligibleLane({ laneKey: board.EXTERNAL_DEPENDENCIES_LANE }),
+  ).toBe(false);
+  expect(
+    board.isBufferEligibleLane({
+      laneKey: 'other',
+      isExternalDependenciesLane: true,
+    }),
+  ).toBe(false);
+});
 it('rejects off-board writes but clamps pointer overshoots on both edges', () => {
   for (const subject of ['work_item', 'buffer'] as const) {
     for (const [index, relative, edge] of [

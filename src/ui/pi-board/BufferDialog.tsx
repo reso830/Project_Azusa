@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { MutationDialog } from '../organization/controls';
 import {
   autoPlaceCardsInLane,
+  isBufferEligibleLane,
   defaultBufferTitleForCategory,
   type TeamPiBoardView,
   type PiBoardBufferCard,
@@ -30,6 +31,7 @@ export function BufferDialog({
   busy: boolean;
   error: string;
 }) {
+  const lanes = b.lanes.filter(isBufferEligibleLane);
   const cats = b.categories.filter(
     (x) => x.recordStatus === 'active' || x.id === c?.categoryId,
   );
@@ -209,13 +211,13 @@ export function BufferDialog({
                 Project
                 <select
                   name="visualLaneKey"
-                  disabled={!!c || !b.lanes.length}
+                  disabled={!!c || !lanes.length}
                   defaultValue={
-                    c?.placement.visualLaneKey ?? b.lanes.at(-1)?.laneKey
+                    c?.placement.visualLaneKey ?? lanes.at(-1)?.laneKey
                   }
                 >
-                  {!b.lanes.length && <option>Team buffers</option>}
-                  {b.lanes.map((l) => (
+                  {!lanes.length && <option>Team buffers</option>}
+                  {lanes.map((l) => (
                     <option key={l.laneKey} value={l.laneKey}>
                       {l.name}
                     </option>
