@@ -8,6 +8,7 @@ import {
 import AxeBuilder from '@axe-core/playwright';
 import { seedBacklog } from '../support/backlog-browser-fixture';
 import {
+  seedWorkItems,
   workItemAction,
   workItemRequest,
 } from '../support/work-items-browser-fixture';
@@ -561,6 +562,11 @@ test('Team PI board dependencies: lines, External lane, menus, plan checks and d
     await page.getByRole('button', { name: /^View Stories/ }).click();
     await page.getByRole('button', { name: /^Features One card/ }).click();
     await expect(button('View Features')).toBeVisible();
+    await button('+ Work item').click();
+    await expect(
+      page.getByRole('menuitem', { name: 'External dependency' }),
+    ).toBeDisabled();
+    await page.keyboard.press('Escape');
     await expect(page.locator('[data-line]')).toHaveCount(0);
     await expect(button('Lines All')).toHaveCount(0);
   } finally {
@@ -576,6 +582,7 @@ test('External dependency lifecycle: landing Sprint, independent edits, two Team
   page.setDefaultTimeout(15000);
   test.setTimeout(240000);
   const f = await seedBacklog(request, 'Dependency external');
+  const destination = await seedWorkItems(request, 'Retained dependency');
   const board = (teamId: string) =>
     workItemRequest<TeamPiBoardView>(
       request,
@@ -733,10 +740,10 @@ test('External dependency lifecycle: landing Sprint, independent edits, two Team
       `work-items/${partner.id}/move-team`,
       'POST',
       {
-        targetTrainId: f.target.id,
-        targetTeamId: f.remote.id,
-        targetProjectId: f.targetProject.id,
-        targetCategoryId: f.targetFull.id,
+        targetTrainId: destination.train.id,
+        targetTeamId: destination.team.id,
+        targetProjectId: destination.project.id,
+        targetCategoryId: destination.full.id,
         expectedMutationVersion: moving.mutationVersion,
       },
       200,
@@ -748,8 +755,20 @@ test('External dependency lifecycle: landing Sprint, independent edits, two Team
     await expect(landing).toHaveValue(f.sprint.id);
     await expect(landing.locator('option')).toHaveCount(2);
     await edit.getByRole('button', { name: 'Close' }).click();
+
+    await workItemRequest(request, 'work-items/' + partner.id, 'PATCH', {
+      featureId: destination.feature.id,
+      piId: destination.pi.id,
+    });
+    await page.goto('/features/' + destination.feature.id);
+    await page.getByRole('button', { name: /Sandbox keys for/ }).click();
+    await expect(edit.getByLabel('What')).toHaveValue('Sandbox keys');
+    await expect(landing).toHaveValue(f.sprint.id);
+    await expect(landing.locator('option')).toHaveCount(2);
+    await edit.getByRole('button', { name: 'Close' }).click();
   } finally {
     await dropExternals(request, f.train.id);
+    await destination.cleanup(request);
     await f.cleanup(request);
   }
 });

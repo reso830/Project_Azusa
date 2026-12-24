@@ -42,17 +42,17 @@ export function FeatureDependenciesSection({
   reload: () => void;
 }) {
   const { timeZone } = useOrganizationContext();
-  const [external, setExternal] = useState<string>();
+  const [external, setExternal] = useState<{ id: string; trainId: string }>();
   const [sprints, setSprints] = useState<SprintOption[]>([]);
   useEffect(() => {
-    if (!external || !piId) return;
+    if (external?.trainId !== trainId || !piId) return;
     const a = new AbortController();
     api<SprintOption[]>(`pis/${piId}/iterations`, a.signal).then(
       (rows) => setSprints(rows.map(({ id, name }) => ({ id, name }))),
       () => {},
     );
     return () => a.abort();
-  }, [external, piId]);
+  }, [external, piId, trainId]);
   const internal = (
     rows: FeatureDependenciesView['internal'],
     icon: KumikoIconName,
@@ -94,7 +94,8 @@ export function FeatureDependenciesSection({
       tip: `External: we depend on ${e.provider}`,
       text: `${e.title} for ${e.consumingWorkItem.workItemKey} · ${e.provider} · ${e.landingSprintName ?? e.consumingWorkItem.sprintName ?? 'No Sprint'}`,
       status: e.sprintTimingStatus,
-      open: () => setExternal(e.externalDependencyId),
+      open: () =>
+        setExternal({ id: e.externalDependencyId, trainId: e.trainId }),
     })),
   ];
   return (
@@ -124,9 +125,9 @@ export function FeatureDependenciesSection({
       </section>
       {external && (
         <EditExternalDependencyModal
-          externalDependencyId={external}
-          trainId={trainId}
-          sprints={sprints}
+          externalDependencyId={external.id}
+          trainId={external.trainId}
+          sprints={external.trainId === trainId ? sprints : []}
           timeZone={timeZone}
           close={() => setExternal(undefined)}
           saved={reload}

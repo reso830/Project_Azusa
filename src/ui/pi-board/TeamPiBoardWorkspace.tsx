@@ -234,7 +234,7 @@ function Board({
             role="menuitem"
             popoverTarget="add-menu"
             popoverTargetAction="hide"
-            disabled={!board.sprints.length}
+            disabled={board.view !== 'stories' || !board.workItems.length}
             onClick={() => show('external')}
           >
             External dependency

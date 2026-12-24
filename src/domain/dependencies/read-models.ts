@@ -59,7 +59,10 @@ export type FeatureDependencyRow = InternalLink & {
   toWorkItem: FeatureItem;
 };
 export type FeatureExternalDependencyRow = ExternalSummary &
-  ExternalTiming & { consumingWorkItem: Item & { sprintName: string | null } };
+  ExternalTiming & {
+    trainId: string;
+    consumingWorkItem: Item & { sprintName: string | null };
+  };
 export type FeatureDependenciesView = {
   internal: FeatureDependencyRow[];
   incoming: FeatureDependencyRow[];

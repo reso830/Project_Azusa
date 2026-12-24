@@ -283,6 +283,7 @@ export async function readFeatureDependenciesInTx(
     if (!classifyFeatureDependency(featureId, { consumingWorkItem: consumer }))
       continue;
     view.external.push({
+      trainId: e.trainId,
       ...summary,
       consumingWorkItem: {
         ...brief(consumer),
