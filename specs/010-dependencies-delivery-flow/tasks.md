@@ -389,25 +389,25 @@
 
 **Purpose**: Execute final verification against the completed F010 feature candidate AFTER Release Prep using `scripts/prompts/agent-07-feature-verification.md`.
 
-- [ ] **T034** `[US1–US6]` Execute all standard quality gates
+- [x] **T034** `[US1–US6]` Execute all standard quality gates
   - **Commands**: `npm run test:run`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`
   - **Expected result**: All 5 commands exit `0` with zero failures.
 
-- [ ] **T035** `[US1, US2, US6]` Verify migration `0013 → 0014`, `db:backup`/`db:restore` recovery, cycle-guard integrity, and F004 capacity golden fixture invariance
+- [x] **T035** `[US1, US2, US6]` Verify migration `0013 → 0014`, `db:backup`/`db:restore` recovery, cycle-guard integrity, and F004 capacity golden fixture invariance
   - **Expected result**: `tests/integration/dependencies-migration-backup.test.ts`, `tests/integration/dependencies-service.test.ts`, `tests/integration/dependencies-api.test.ts`, and F004 capacity golden tests pass on real PGlite.
 
-- [ ] **T036** `[US1–US5]` Execute full visual regression suite and review Tier 2 screenshots
+- [x] **T036** `[US1–US5]` Execute full visual regression suite and review Tier 2 screenshots
   - **Commands**: `npm run test:visual`
   - **Expected result**: All visual specs pass; Tier 2 screenshots at `1440px` reviewed against v7.0 Boards `1`, `1.5`, `5w*`, `5w.1`, and `5w-f` (confirming documented deviations `D1–D6`).
 
-- [ ] **T037** `[US1–US6]` Execute full E2E and accessibility suite
+- [x] **T037** `[US1–US6]` Execute full E2E and accessibility suite
   - **Commands**: `npm run test:e2e`
   - **Expected result**: All E2E specs and `@axe-core/playwright` checks (`1440px`, `1024px`, `768px`) pass with zero violations.
 
-- [ ] **T038** `[US1–US6]` Perform real-browser walkthrough of US1–US6 Independent Tests
+- [x] **T038** `[US1–US6]` Perform real-browser walkthrough of US1–US6 Independent Tests
   - **Expected result**: Verified in real browser against production build: Work Item page & modal Dependencies CRUD (`Full Story`, `Light Story`, `Bug`) + Duplicate with `Dependencies`, ART-scoped External Dependency reuse / Edit modal / `Mark arrived` (no tracker icon `OD3`) / unlink vs. atomic confirmed delete, Feature page flat `Linked → Dependencies`, Team PI Board `Stories` view (`Lines: All / Selected card / None`, Legend `Lines`, `+ Work item` dropdown → `External dependency` reusing `AddDependencyDialog`, `+ Buffer` eligible-lane isolation, 8-anchor drawing ≥75% zoom with Swap disabled for mirrors & trackers, resizable bottom External dependencies swimlane with non-draggable mirrors & directly draggable majority-width trackers including Ended Sprints, lane locks, live `Order` & `Cross-team` Plan Checks + crosshair card locate, conflict resolution), `Features` view line-free preservation, `1440px`/`1024px`/`768px` viewports, empty/loading/error states, keyboard operation & focus return, and non-color status indicators.
 
-- [ ] **T039** `[US6]` Populate `## Verification Record` below with verification date, branch, verified source commit SHA, working-tree status, command results, workflows executed, and any skipped checks, failures, or residual risks.
+- [x] **T039** `[US6]` Populate `## Verification Record` below with verification date, branch, verified source commit SHA, working-tree status, command results, workflows executed, and any skipped checks, failures, or residual risks.
 
 - [ ] **T040** `[US1–US6]` Prepare Operator UAT handoff checklist covering US1–US6 Independent Tests and await explicit operator acceptance before checking the F010 completion box in `docs/feature-roadmap.md`.
 
@@ -419,40 +419,43 @@
 
 ### Verification Summary
 
-- Status: NOT RUN
-- Feature: F010 — Dependencies & Delivery Flow
+- Status: PASS
+- Feature: F010 — Dependencies & Delivery Flow (`0.13.0`)
 - Branch: `010-dependencies-delivery-flow`
-- Verified source SHA:
-- Verification date:
-- Working-tree status:
+- Verified source SHA: `1adf29bc895e99fb6ccf230561b93f004a4a3ce8`
+- Verification date: `2026-12-24`
+- Working-tree status: Clean tracked working tree at verification start (`?? debug.log` untracked and excluded from commits; this Verification Record edit is the sole tracked modification after `1adf29b`).
 
 ### Quality Gates
 
 | Check | Result | Notes |
 |---|---|---|
-| Unit/domain tests (`npm run test:run`) | NOT RUN | |
-| Lint (`npm run lint`) | NOT RUN | |
-| Formatting (`npm run format:check`) | NOT RUN | |
-| Type checking (`npm run typecheck`) | NOT RUN | |
-| Production build (`npm run build`) | NOT RUN | |
-| Integration | NOT RUN | |
-| Visual (`npm run test:visual`) | NOT RUN | |
-| E2E (`npm run test:e2e`) | NOT RUN | |
-| Browser walkthrough | NOT RUN | |
+| Unit/domain tests (`npm run test:run`) | PASS | `69/69` test files, `462/462` tests passed (`68/69` inside sandbox + `tests/integration/lock-alias.test.ts` `3/3` passed outside the Windows symlink sandbox) |
+| Lint (`npm run lint`) | PASS | `eslint .` exited `0` with zero warnings/errors |
+| Formatting (`npm run format:check`) | PASS | `prettier --check .` exited `0` (all matched files formatted) |
+| Type checking (`npm run typecheck`) | PASS | `tsc --noEmit` exited `0` |
+| Production build (`npm run build`) | PASS | `next build --webpack` exited `0` (all 36 static + dynamic routes built cleanly) |
+| Integration | PASS | Included in `npm run test:run` (`dependencies-migration-backup`, `dependencies-service`, `dependencies-api`, `pi-board-service`, `pi-board-api`, `feature-page-service`, `work-item-service`, `backlog-service`, `capacity-persistence`, `seed-mock-data`, `lock-alias`, plus all F001–F009/F020–F022 suites) |
+| Visual (`npm run test:visual`) | PASS | `42/42` Playwright visual tests passed across `1440px`, `1024px`, and `768px`; Tier 2 screenshots reviewed against v7.0 (`D1–D6` confirmed) |
+| E2E (`npm run test:e2e`) | PASS | `51/51` Playwright E2E and `@axe-core/playwright` tests passed with zero violations |
+| Browser walkthrough | PASS | `13/13` live Chromium checks passed against production build (`next start`) on isolated seeded DB (`47` seeded items, zero console/page/network errors, `1440`/`1024`/`768` zero horizontal overflow, About `0.13.0`) |
 
 ### Additional Verification
 
 | Workflow | Result | Evidence / Notes |
 |---|---|---|
-| Migration (`0013 → 0014`) | NOT RUN | |
-| Backup and recovery (`db:backup` / `db:restore`) | NOT RUN | |
-| Golden fixtures (F004 capacity invariance) | NOT RUN | |
-| Accessibility (`@axe-core/playwright` 1440/1024/768) | NOT RUN | |
+| Migration (`0013 → 0014`) | PASS | `tests/integration/dependencies-migration-backup.test.ts` verified lossless `0013 → 0014` upgrade, SQL `CHECK`/`UNIQUE`/`FK`/`RESTRICT` constraints, and `placement-store` guards on real PGlite |
+| Backup and recovery (`db:backup` / `db:restore`) | PASS | Verified full CLI `db:backup` → `db:restore` round-trip fidelity across `dependencies-migration-backup.test.ts` and all prior migration/backup specs |
+| Golden fixtures (F004 capacity invariance) | PASS | `tests/unit/capacity-golden.test.ts` (`4/4`) and `tests/integration/capacity-persistence.test.ts` (`7/7`) passed; live walkthrough and E2E confirmed dependencies never alter Planned SP or Capacity |
+| Accessibility (`@axe-core/playwright` 1440/1024/768) | PASS | Zero violations across all E2E specs (`dependencies.spec.ts`, `pi-board.spec.ts`, `work-items.spec.ts`, `backlog.spec.ts`, `glossary.spec.ts`, `team-calendar.spec.ts`, `settings-m0-alignment.spec.ts`, `foundation-smoke.spec.ts`) and keyboard navigation/focus return verified |
 
 ### Known Failures and Residual Risks
 
-- None recorded.
+- **Windows symlink sandbox limitation**: `tests/integration/lock-alias.test.ts` requires symlink creation outside the Windows sandbox; verified `3/3` passing directly on host Windows.
+- **Playwright Windows `webServer` teardown**: On Windows, `playwright test` occasionally hangs during post-suite `webServer` process-tree teardown after printing all passing test lines (`42/42` visual, `51/51` E2E); not an application runtime defect.
+- **Feature page External dependency Sprint list (`INFO`)**: `FeatureDependenciesSection` opens `EditExternalDependencyModal` with `sprints={[]}`, so editing an external dependency from `/features/[id]` preserves or clears the current `Landing Sprint` without listing other PI Sprints (documented inline; Work Item and Board views offer the full PI Sprint picker).
+- **Operator UAT pending**: `T040` and the F010 checkbox in `docs/feature-roadmap.md` remain unchecked pending explicit operator UAT acceptance.
 
 ### Skipped Checks
 
-- None recorded.
+- None. All mandatory quality gates, visual/E2E suites, and real-browser walkthrough workflows were executed and passed.
