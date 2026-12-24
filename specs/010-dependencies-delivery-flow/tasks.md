@@ -417,7 +417,15 @@
 
 ## Verification Record
 
-### Verification Summary
+### PR #19 follow-up (2026-12-24)
+
+- Verified source SHA: `62b150c822f768b4046631bf1d7d24d5e2ce8215` on `010-dependencies-delivery-flow`. Checks covered the six changed files committed at this SHA. Untracked `debug.log` was excluded.
+- Passed `npm run test:run` (462 tests across 69 files), `npm run lint`, `npm run typecheck`, `npm run format:check` and `git diff --check`.
+- Passed the production build and all 11 affected visual and E2E tests with `npx playwright test dependencies.spec.ts feature-page.spec.ts pi-board.spec.ts --workers=1 --reporter=line` on host Windows. The sandbox lacked Chromium and its server was unreachable from the host.
+- Verified that a retained external link opens from the destination Feature using its original ART and preserves the landing Sprint without offering destination Sprints. Same-ART links use the Feature PI Sprint list. Features view disables external creation while Stories view retains the consumer picker.
+- The full browser suite and manual walkthrough below describe the original Phase 06 run. Operator UAT remains pending.
+
+### Original Phase 06 verification summary
 
 - Status: PASS
 - Feature: F010 — Dependencies & Delivery Flow (`0.13.0`)
@@ -453,7 +461,6 @@
 
 - **Windows symlink sandbox limitation**: `tests/integration/lock-alias.test.ts` requires symlink creation outside the Windows sandbox; verified `3/3` passing directly on host Windows.
 - **Playwright Windows `webServer` teardown**: On Windows, `playwright test` occasionally hangs during post-suite `webServer` process-tree teardown after printing all passing test lines (`42/42` visual, `51/51` E2E); not an application runtime defect.
-- **Feature page External dependency Sprint list (`INFO`)**: `FeatureDependenciesSection` opens `EditExternalDependencyModal` with `sprints={[]}`, so editing an external dependency from `/features/[id]` preserves or clears the current `Landing Sprint` without listing other PI Sprints (documented inline; Work Item and Board views offer the full PI Sprint picker).
 - **Operator UAT pending**: `T040` and the F010 checkbox in `docs/feature-roadmap.md` remain unchecked pending explicit operator UAT acceptance.
 
 ### Skipped Checks
