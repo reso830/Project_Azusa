@@ -1141,7 +1141,18 @@
 .canvas[data-anchors='true'] .target .anchor {
   display: block;
 }
+.dependencyConfirm:modal {
+  width: min(520px, 100% - 32px);
+  margin: auto;
+  max-height: calc(100dvh - 32px);
+  line-height: normal;
+}
+.dependencyConfirm:modal h3 {
+  font-weight: 700;
+}
 .party {
+  box-sizing: content-box;
+  padding: 8px 0;
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr) auto;
   gap: 12px;
@@ -1154,26 +1165,63 @@
   color: #67635c;
 }
 .party > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.party > span:last-child {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.partyTitle,
+.partyFeature {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+.partyTitle > span,
+.partyFeature > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.partyFeature {
+  gap: 6px;
+  font-size: 12px;
+  color: #67635c;
+}
+.partyFeature i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
 .party b {
+  flex: none;
   font: 600 12.5px var(--font-mono);
 }
 .swap {
+  gap: 12px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   border-block: 1px solid #efeae3;
   padding: 2px 0;
 }
-.swap svg {
+.swap > svg {
   grid-column: 2;
-  transform: rotate(90deg);
   color: #b9b2a8;
 }
-.swap button {
+.confirm .swap button {
+  padding: 0 12px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   justify-self: end;
   min-height: 36px;
   background: #f4f1ec;

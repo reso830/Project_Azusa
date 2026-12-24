@@ -67,6 +67,7 @@ const card = (c: PiBoardWorkItemCard): Party => ({
   type: 'work_item',
   key: c.workItemKey,
   title: c.title,
+  feature: c,
   sprintIndex: c.sprintIndex,
 });
 export function PiBoardCanvas({

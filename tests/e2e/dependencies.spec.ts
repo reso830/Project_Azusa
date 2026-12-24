@@ -88,9 +88,11 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
     await dialog.getByLabel('Name (optional)').fill('Card storage first');
     await dialog.getByRole('button', { name: 'Add dependency' }).click();
     await expect(dialog).toBeHidden();
-    await expect(section.getByText('Predecessors')).toBeVisible();
     await expect(
-      section.getByRole('link', { name: 'Card storage first' }),
+      section.getByRole('group', { name: 'Predecessor', exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      section.getByRole('link', { name: f.story.title, exact: true }),
     ).toBeVisible();
     await expect(button('+ Add link')).toBeFocused();
 
@@ -115,12 +117,12 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
     await dialog.getByRole('button', { name: 'Add dependency' }).click();
     await expect(dialog).toBeHidden();
     await expect(
-      section.getByText('3DS sandbox access · Acquirer'),
+      section.getByText('3DS sandbox access', { exact: true }),
     ).toBeVisible();
     await axe(page);
 
     await section
-      .getByRole('button', { name: '3DS sandbox access · Acquirer' })
+      .getByRole('button', { name: '3DS sandbox access', exact: true })
       .click();
     const edit = page.getByRole('dialog', { name: 'Edit external dependency' });
     await edit.getByRole('button', { name: 'Mark arrived' }).click();
@@ -142,7 +144,7 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
     await remove.getByRole('button', { name: 'Delete' }).click();
     await expect(remove).toBeHidden();
     await expect(
-      section.getByText('3DS sandbox access · Acquirer'),
+      section.getByText('3DS sandbox access', { exact: true }),
     ).toBeHidden();
 
     // Search reaches other ARTs.
@@ -177,7 +179,9 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
     await deps.check();
     await copy.getByRole('button', { name: 'Duplicate', exact: true }).click();
     await expect(page).toHaveURL(/copyOf=/);
-    await expect(section.getByText('Predecessors')).toBeVisible();
+    await expect(
+      section.getByRole('group', { name: 'Predecessor', exact: true }).first(),
+    ).toBeVisible();
     await expect(section.getByText(remote.workItemKey)).toBeVisible();
     await workItemAction(page, 'Duplicate');
     copy = page.getByRole('dialog', { name: 'Duplicate work item' });
@@ -535,6 +539,17 @@ test('Team PI board dependencies: lines, External lane, menus, plan checks and d
     await mirror.getByRole('button').click();
     const modal = page.getByRole('dialog', { name: 'Work item details' });
     await expect(modal).toBeVisible();
+    const oldViewport = page.viewportSize()!;
+    for (const size of [
+      { width: 1600, height: 1000 },
+      { width: 1024, height: 800 },
+    ]) {
+      await page.setViewportSize(size);
+      const bounds = (await modal.boundingBox())!;
+      expect(bounds.width).toBeCloseTo(size.width * 0.88, 0);
+      expect(bounds.height).toBeCloseTo(size.height * 0.86, 0);
+    }
+    await page.setViewportSize(oldViewport);
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
 
@@ -645,9 +660,7 @@ test('External dependency lifecycle: landing Sprint, independent edits, two Team
 
     // Date and landing Sprint change independently.
     const open = async (title: string) => {
-      await section
-        .getByRole('button', { name: title + ' · Acquirer' })
-        .click();
+      await section.getByRole('button', { name: title, exact: true }).click();
       return page.getByRole('dialog', { name: 'Edit external dependency' });
     };
     let edit = await open('Sandbox keys');
@@ -686,7 +699,9 @@ test('External dependency lifecycle: landing Sprint, independent edits, two Team
     );
     expect(await titles(f.adjacent.id)).toContain('Sandbox keys');
     await section.getByRole('button', { name: 'Unlink Sandbox keys' }).click();
-    await expect(section.getByText('Sandbox keys · Acquirer')).toBeHidden();
+    await expect(
+      section.getByText('Sandbox keys', { exact: true }),
+    ).toBeHidden();
     expect(await titles(f.team.id)).not.toContain('Sandbox keys');
     expect(await titles(f.adjacent.id)).toContain('Sandbox keys');
     await workItemRequest(

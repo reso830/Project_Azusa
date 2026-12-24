@@ -409,11 +409,38 @@
 
 - [x] **T039** `[US6]` Populate `## Verification Record` below with verification date, branch, verified source commit SHA, working-tree status, command results, workflows executed, and any skipped checks, failures, or residual risks.
 
-- [ ] **T040** `[US1–US6]` Prepare Operator UAT handoff checklist covering US1–US6 Independent Tests and await explicit operator acceptance before checking the F010 completion box in `docs/feature-roadmap.md`.
+- [x] **T040** `[US1–US6]` Prepare Operator UAT handoff checklist covering US1–US6 Independent Tests and await explicit operator acceptance before checking the F010 completion box in `docs/feature-roadmap.md`.
 
-**Checkpoint**: All mandatory verification requirements pass and are recorded; feature is ready for Operator UAT.
+**Checkpoint**: All mandatory verification requirements pass and are recorded; the operator accepted F010 on 2026-12-24.
 
 ---
+
+## Operator UAT — Round 1
+
+- **UAT-01** Match the drawn-link confirmation dialog in v7.0 `PIBoardDependency.dc.html` (520 × 327 px for the standard state).
+- **UAT-02** Omit visible dependency group subheaders in Work Items. Keep the Edit and Remove icons and preserve direction for assistive technology.
+- **UAT-03** Size the Work Item modal relative to the viewport. Review row spacing at the new size.
+- **UAT-04 — Accepted deviation for now.** Retain the current external dependency handling, which goes beyond the v7.0 prototype.
+- **UAT-05 — Accepted deviation for now.** Retain form-based dependency creation alongside drawing links on the Team PI Board.
+
+These two exceptions apply to this round.
+
+## Operator UAT — Round 2
+
+These changes supersede the Round 1 decisions on group labels, editing and modal size. UAT-04 and UAT-05 remain accepted deviations for now.
+
+- **UAT-06** Reduce the Work Item modal to 88% of viewport width and 86% of viewport height.
+- **UAT-07** Restore Predecessors and Successors labels for populated groups.
+- **UAT-08** Remove the Team and Sprint subtitle from internal links.
+- **UAT-09** Remove the internal link pencil and Edit action. Keep Remove and the external dependency editor.
+- **UAT-10** Align titles using the prototype's 76px key column.
+- **UAT-11** Use tinted status pills. Chromium contrast measurements across ten workflow states and four dependency tones ranged from 4.58:1 to 5.84:1, including 5.38:1 for New.
+
+## Operator UAT — Round 3
+
+- **UAT-12** Show only the Work Item title or external dependency title on one line in the Work Item dependency list. Omit provider and landing Sprint text. Keep group labels, status pills and Remove actions.
+
+The operator approved F010 on 2026-12-24 after three UAT rounds. The final dependency suite passed all six visual and end-to-end tests. Typecheck, scoped lint, formatting and diff checks passed.
 
 ## Verification Record
 
@@ -423,7 +450,7 @@
 - Passed `npm run test:run` (462 tests across 69 files), `npm run lint`, `npm run typecheck`, `npm run format:check` and `git diff --check`.
 - Passed the production build and all 11 affected visual and E2E tests with `npx playwright test dependencies.spec.ts feature-page.spec.ts pi-board.spec.ts --workers=1 --reporter=line` on host Windows. The sandbox lacked Chromium and its server was unreachable from the host.
 - Verified that a retained external link opens from the destination Feature using its original ART and preserves the landing Sprint without offering destination Sprints. Same-ART links use the Feature PI Sprint list. Features view disables external creation while Stories view retains the consumer picker.
-- The full browser suite and manual walkthrough below describe the original Phase 06 run. Operator UAT remains pending.
+- The full browser suite and manual walkthrough below describe the original Phase 06 run.
 
 ### Original Phase 06 verification summary
 
@@ -461,7 +488,6 @@
 
 - **Windows symlink sandbox limitation**: `tests/integration/lock-alias.test.ts` requires symlink creation outside the Windows sandbox; verified `3/3` passing directly on host Windows.
 - **Playwright Windows `webServer` teardown**: On Windows, `playwright test` occasionally hangs during post-suite `webServer` process-tree teardown after printing all passing test lines (`42/42` visual, `51/51` E2E); not an application runtime defect.
-- **Operator UAT pending**: `T040` and the F010 checkbox in `docs/feature-roadmap.md` remain unchecked pending explicit operator UAT acceptance.
 
 ### Skipped Checks
 

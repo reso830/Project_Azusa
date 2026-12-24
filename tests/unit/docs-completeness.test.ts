@@ -196,6 +196,7 @@ it('retains the twenty-two-feature roadmap across five milestones without accept
     'F007',
     'F008',
     'F009',
+    'F010',
   ]);
 });
 

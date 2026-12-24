@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { TeamPiBoardView } from '@/domain/pi-board';
+import { getFeaturePastel } from '@/domain/registry/feature-palette';
+import type { PiBoardWorkItemCard, TeamPiBoardView } from '@/domain/pi-board';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import { api, MutationDialog } from '../organization/controls';
@@ -12,6 +13,10 @@ export type Party = {
   key: string;
   title: string;
   sprintIndex: number;
+  feature?: Pick<
+    PiBoardWorkItemCard,
+    'featureKey' | 'featureName' | 'featureColorToken'
+  >;
   consumers?: string[];
   arrived?: boolean;
 };
@@ -85,7 +90,26 @@ export function BoardAddDependencyConfirmDialog({
         <GlossaryTerm termId={term}>{label}</GlossaryTerm>
       </span>
       <span>
-        <b>{p.key}</b> {p.title}
+        <span className={s.partyTitle}>
+          <b>{p.key}</b>
+          <span title={p.title}>{p.title}</span>
+        </span>
+        {p.feature?.featureKey && (
+          <span className={s.partyFeature}>
+            {p.feature.featureColorToken && (
+              <i
+                aria-hidden="true"
+                style={{
+                  background: getFeaturePastel(p.feature.featureColorToken)
+                    .swatch,
+                }}
+              />
+            )}
+            <span>
+              {p.feature.featureKey} {p.feature.featureName}
+            </span>
+          </span>
+        )}
       </span>
       <span>{board.sprints[p.sprintIndex]?.name}</span>
     </div>
@@ -95,21 +119,44 @@ export function BoardAddDependencyConfirmDialog({
       title="Add dependency?"
       busy={busy}
       close={close}
-      className={s.confirm}
+      className={[s.confirm, s.dependencyConfirm].join(' ')}
     >
-      {row('Predecessor', 'predecessor', from)}
-      <div className={s.swap}>
-        <KumikoIcon name="arrow-right" size={18} />
-        <button
-          type="button"
-          disabled={!canSwap || busy}
-          aria-label="Swap predecessor and successor"
-          onClick={() => swap([to, from])}
-        >
-          Swap
-        </button>
+      <div>
+        {row('Predecessor', 'predecessor', from)}
+        <div className={s.swap}>
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M12 4V19M6.5 13.5L12 19L17.5 13.5" />
+          </svg>
+          <button
+            type="button"
+            disabled={!canSwap || busy}
+            aria-label="Swap predecessor and successor"
+            onClick={() => swap([to, from])}
+          >
+            <svg
+              aria-hidden="true"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M8 4V20M8 4L4 8M8 4L12 8M16 20V4M16 20L12 16M16 20L20 16" />
+            </svg>
+            Swap
+          </button>
+        </div>
+        {row('Successor', 'successor', to)}
       </div>
-      {row('Successor', 'successor', to)}
       {late && !issue && (
         <p className={s.lateNote}>
           <KumikoIcon name="warning" size={16} />

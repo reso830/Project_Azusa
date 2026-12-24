@@ -143,17 +143,56 @@ test('F010 dependency surfaces: board lane, lines, menus, checks, dialogs and se
     await page.mouse.up();
     const confirm = page.getByRole('dialog', { name: 'Add dependency?' });
     await expect(confirm).toBeVisible();
+    await expect(confirm).toHaveCSS('width', '520px');
+    await expect(
+      confirm.getByText(f.feature.featureKey, { exact: false }).first(),
+    ).toBeVisible();
+    await expect(
+      confirm.getByRole('button', { name: /Swap/ }).locator('svg'),
+    ).toBeVisible();
     await snap('add-dependency-confirm');
     await confirm.getByRole('button', { name: 'Cancel' }).click();
 
+    await workItemRequest(request, 'dependencies', 'POST', {
+      fromWorkItemId: f.story.id,
+      toWorkItemId: f.blocked.id,
+    });
     await page.goto('/work-items/' + f.story.id);
     const section = page.locator(
       'section[aria-labelledby="dependencies-heading"]',
     );
-    await expect(section.getByText('Predecessors')).toBeVisible();
+    await expect(
+      section.getByRole('group', { name: 'Predecessor', exact: true }).first(),
+    ).toBeVisible();
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       await fits(page, width);
+      await expect(
+        section.getByText('Predecessors', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        section.getByText('Successors', { exact: true }),
+      ).toBeVisible();
+      const rows = section.getByRole('group');
+      await expect(section.locator('small')).toHaveCount(0);
+      await expect(
+        section.getByRole('button', {
+          name: 'Card network certification',
+          exact: true,
+        }),
+      ).toHaveCSS('white-space', 'nowrap');
+      await expect(
+        rows.getByRole('button', { name: /Edit dependency/ }),
+      ).toHaveCount(0);
+      await expect(
+        rows.getByRole('button', { name: /Remove dependency/ }),
+      ).toHaveCount(2);
+      const titles = await rows
+        .getByRole('link')
+        .evaluateAll((links) =>
+          links.map((a) => a.getBoundingClientRect().left),
+        );
+      expect(titles[0]).toEqual(titles[1]);
       await snap('work-item-' + width);
     }
     await page.setViewportSize({ width: 1440, height: 900 });

@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import type { WorkItemDetail } from '@/domain/work-items/read-models';
-import { resolveAvatarInk } from '@/domain/preferences/resolution';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import { api } from '../organization/controls';
@@ -11,7 +10,6 @@ import { useOrganizationContext } from '../shell/OrganizationContext';
 import w from '../work-items/work-items.module.css';
 import { AddDependencyDialog } from './AddDependencyDialog';
 import { EditExternalDependencyModal } from './EditExternalDependencyModal';
-import { EditInternalDependencyPopover } from './EditInternalDependencyPopover';
 import s from './dependencies.module.css';
 
 type Dep = WorkItemDetail['dependencies']['predecessors'][number];
@@ -27,7 +25,7 @@ export function WorkItemDependenciesSection({
 }) {
   const { timeZone } = useOrganizationContext();
   const [dialog, setDialog] = useState<
-    'add' | { external: string; trainId: string } | { edit: Dep }
+    'add' | { external: string; trainId: string }
   >();
   const [error, setError] = useState('');
   const { predecessors, successors, external } = detail.dependencies;
@@ -48,27 +46,28 @@ export function WorkItemDependenciesSection({
     setDialog(undefined);
     refresh();
   };
-  const internal = (label: string, term: string, rows: Dep[]) =>
+  const internal = (label: string, rows: Dep[]) =>
     rows.length > 0 && (
       <>
         <span className={s.group}>
-          <GlossaryTerm termId={term}>{label}</GlossaryTerm>
+          <GlossaryTerm termId={label.toLowerCase()}>{label}s</GlossaryTerm>
         </span>
         {rows.map((d) => (
           <div
             className={s.row}
             key={d.dependencyId}
+            role="group"
+            aria-label={label}
             data-removed={d.workItem.isRemoved}
           >
             <span className={s.key}>{d.workItem.workItemKey}</span>
             <span className={s.title}>
-              <Link href={`/work-items/${d.workItem.id}`} title={d.displayName}>
-                {d.name ?? d.workItem.title}
+              <Link
+                href={`/work-items/${d.workItem.id}`}
+                title={[d.displayName, d.note].filter(Boolean).join(' · ')}
+              >
+                {d.workItem.title}
               </Link>
-              <small>
-                {d.workItem.teamName} · {d.workItem.sprintName ?? 'Backlog'}
-                {d.note && ` · ${d.note}`}
-              </small>
             </span>
             {d.workItem.isRemoved ? (
               <span className={s.pill} data-tone="muted">
@@ -79,25 +78,11 @@ export function WorkItemDependenciesSection({
                 Late
               </span>
             ) : (
-              <span
-                className={s.pill}
-                style={{
-                  background: d.workItem.stateColor,
-                  color: resolveAvatarInk(d.workItem.stateColor),
-                }}
-              >
+              <span className={s.pill} data-state={d.workItem.stateName}>
                 {d.workItem.stateName}
               </span>
             )}
             <span className={s.actions}>
-              <button
-                type="button"
-                aria-label={`Edit dependency ${d.displayName}`}
-                disabled={busy}
-                onClick={() => setDialog({ edit: d })}
-              >
-                <KumikoIcon name="edit" size={14} />
-              </button>
               <button
                 type="button"
                 aria-label={`Remove dependency ${d.displayName}`}
@@ -131,13 +116,10 @@ export function WorkItemDependenciesSection({
         </button>
       </header>
       {empty && <p className={s.empty}>No dependencies</p>}
-      {internal('Predecessors', 'predecessor', predecessors)}
-      {internal('Successors', 'successor', successors)}
+      {internal('Predecessor', predecessors)}
+      {internal('Successor', successors)}
       {external.length > 0 && (
         <>
-          <span className={s.group}>
-            <GlossaryTerm termId="external-dependency">External</GlossaryTerm>
-          </span>
           {external.map((e) => (
             <div className={s.row} key={e.externalDependencyId}>
               <span className={s.key}>
@@ -157,13 +139,8 @@ export function WorkItemDependenciesSection({
                     })
                   }
                 >
-                  {e.title} · {e.provider}
+                  {e.title}
                 </button>
-                <small>
-                  {e.landingSprintName
-                    ? `Lands ${e.landingSprintName}`
-                    : 'No landing Sprint'}
-                </small>
               </span>
               <span className={s.pill} data-tone={e.calendarStatus.tone}>
                 {e.calendarStatus.label}
@@ -204,7 +181,7 @@ export function WorkItemDependenciesSection({
           saved={done}
         />
       )}
-      {typeof dialog === 'object' && 'external' in dialog && (
+      {typeof dialog === 'object' && (
         <EditExternalDependencyModal
           externalDependencyId={dialog.external}
           trainId={dialog.trainId}
@@ -213,16 +190,6 @@ export function WorkItemDependenciesSection({
           timeZone={timeZone}
           close={() => setDialog(undefined)}
           saved={refresh}
-        />
-      )}
-      {typeof dialog === 'object' && 'edit' in dialog && (
-        <EditInternalDependencyPopover
-          dependencyId={dialog.edit.dependencyId}
-          displayName={dialog.edit.displayName}
-          name={dialog.edit.name}
-          note={dialog.edit.note}
-          close={() => setDialog(undefined)}
-          saved={done}
         />
       )}
     </section>
