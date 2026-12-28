@@ -76,6 +76,14 @@ export function cardJourneys() {
       await accessible(page);
 
       await card.getByRole('button', { name: 'Sprints', exact: true }).click();
+      for (const [label, term] of [
+        ['Forecast', 'forecast-sp'],
+        ['Load', 'load'],
+      ] as const) {
+        await card.getByRole('button', { name: label, exact: true }).focus();
+        await expect(page.locator(`a[href="/glossary#${term}"]`)).toBeVisible();
+        await page.keyboard.press('Escape');
+      }
       expect(await numbers('tbody td:nth-child(2)')).toEqual(
         iterations.map((row) => Number(row.teamDevDaysDisplay.toFixed(1))),
       );
@@ -120,6 +128,16 @@ export function cardJourneys() {
         name: 'Features',
         exact: true,
       });
+      const unscheduled = features.getByRole('link', {
+        name: /Unscheduled feature/,
+      });
+      await unscheduled.focus();
+      await expect(unscheduled.locator('[popover]')).toContainText(
+        'Not scheduled',
+      );
+      await expect(unscheduled.locator('[popover]')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(unscheduled.locator('[popover]')).toBeHidden();
       await expect(
         features
           .getByRole('link', { name: /Unscheduled feature/ })

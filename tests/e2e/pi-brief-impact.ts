@@ -135,6 +135,33 @@ export function impactJourneys() {
             await risk(title, 'feature', feature.id);
             const url = '/features/' + feature.id;
             if (!registry && action === 'PI') {
+              const piPath = 'organization/pis/' + f.pi.id;
+              await workItemRequest(request, piPath, 'PATCH', {
+                recordStatus: 'archived',
+              });
+              try {
+                for (const link of [text, title]) {
+                  await page.goto(url);
+                  await expect(
+                    page.getByRole('button', {
+                      name: /^Team: .*Adjacent.*Switch Team/,
+                    }),
+                  ).toBeVisible();
+                  await page
+                    .getByRole('link', { name: new RegExp(link) })
+                    .click();
+                  await expect(
+                    page.getByRole('status').filter({
+                      hasText: 'Team or PI is archived or unavailable',
+                    }),
+                  ).toBeVisible();
+                  expect(new URL(page.url()).pathname).toBe(url);
+                }
+              } finally {
+                await workItemRequest(request, piPath, 'PATCH', {
+                  recordStatus: 'active',
+                });
+              }
               for (const link of [text, title]) {
                 await page.goto(url);
                 const linked = page.getByRole('link', {

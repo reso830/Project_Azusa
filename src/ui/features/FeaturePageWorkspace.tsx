@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEventHandler } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { getFeaturePage } from '@/application/registry/registry-service';
@@ -101,6 +101,13 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
   }[status];
   const add = () => show('story');
   const select = () => setSelection({ teamId: f.owningTeamId, piId: f.piId });
+  const selectBrief: MouseEventHandler<HTMLAnchorElement> = (event) => {
+    if (select()) return;
+    event.preventDefault();
+    notice(
+      'Cannot open the PI brief. This feature’s Team or PI is archived or unavailable.',
+    );
+  };
   const active = p.pis.filter(
     (x) => x.recordStatus === 'active' || x.id === f.piId,
   );
@@ -308,11 +315,14 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
               objectives={
                 <FeatureLinkedObjectives
                   objectives={data.linkedObjectives}
-                  select={select}
+                  select={selectBrief}
                 />
               }
               risks={
-                <FeatureLinkedRisks risks={data.linkedRisks} select={select} />
+                <FeatureLinkedRisks
+                  risks={data.linkedRisks}
+                  select={selectBrief}
+                />
               }
             />
             <section>

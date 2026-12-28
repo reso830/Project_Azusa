@@ -196,7 +196,12 @@ test('Objectives cover featureless and multi-feature plans, cancel, reload and c
     await button(page, '+ Objective').click();
     const title = dialog.getByRole('textbox', { name: 'Objective' });
     await title.fill('Ship safely');
-    await expect(button(dialog, 'Add objective')).toBeDisabled();
+    const blocked = button(dialog, 'Add objective');
+    await expect(blocked).toBeDisabled();
+    await blocked.focus();
+    await expect(blocked.locator('[popover]')).toBeVisible();
+    await blocked.press('Enter');
+    await expect(title).toHaveValue('Ship safely');
     await expect(
       dialog
         .getByRole('radiogroup', { name: 'Business value' })
@@ -207,6 +212,11 @@ test('Objectives cover featureless and multi-feature plans, cancel, reload and c
     await button(dialog, 'Add objective').click();
     await expect(totals).toHaveText(/1\s*BV committed\s*·\s*0 uncommitted/);
     await expect(rows).toContainText('No feature · Platform Hygiene');
+    await button(totals, 'uncommitted').focus();
+    await expect(
+      page.locator('a[href="/glossary#uncommitted-objective"]'),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(rows).toContainText('Committed');
     await rows.getByText('Ship safely', { exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -241,6 +251,11 @@ test('Objectives cover featureless and multi-feature plans, cancel, reload and c
     await edit.click();
     await button(dialog, 'Delete objective').click();
     await expect(dialog).toContainText('features stay');
+    await expect(dialog.locator(':focus')).toHaveCount(1);
+    await button(dialog, 'Cancel').press('Enter');
+    await expect(title).toBeFocused();
+    await button(dialog, 'Delete objective').press('Enter');
+    await expect(dialog.locator(':focus')).toHaveCount(1);
     await button(dialog, 'Delete objective').click();
     await expect(page.getByText('No PI objectives yet.')).toBeVisible();
     await expect(totals).toHaveText(/0\s*BV$/);
@@ -443,13 +458,21 @@ test('Risk lifecycle, keyboard Owner, due tabs, staged links, ROAM, independent 
     // Typing the year 2027 passes through 0002, which must not empty the field.
     await date.fill('0002' + f.day(4).slice(4));
     await expect(date).toHaveValue('0002' + f.day(4).slice(4));
-    await expect(due).toContainText('Choose a Sprint or a date');
+    await expect(due).toContainText('Date outside PI');
     await date.fill(f.day(4));
     await expect(due).toContainText('By ');
     await date.fill('');
     await date.fill(f.day(365));
     await expect(dialog.getByRole('alert')).toContainText('Choose a date from');
+    const save = button(dialog, 'Save');
+    await expect(save).toBeDisabled();
+    await save.press('Enter');
+    await expect(save).toBeDisabled();
+    await expect(due).toContainText('Date outside PI');
+    await due.click();
+    await expect(date).toHaveValue(f.day(365));
     await button(dialog, 'Sprint').click();
+    await expect(save).toBeEnabled();
     await button(dialog, 'Date').click();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await expect(date).toHaveValue('');

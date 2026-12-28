@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { MouseEventHandler } from 'react';
 import type { PageData } from './FeaturePageWorkspace';
 import d from '../dependencies/dependencies.module.css';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
@@ -11,7 +12,7 @@ export function FeatureLinkedObjectives({
   select,
 }: {
   objectives: PageData['linkedObjectives'];
-  select: () => void;
+  select: MouseEventHandler<HTMLAnchorElement>;
 }) {
   return (
     <>
@@ -42,7 +43,7 @@ export function FeatureLinkedRisks({
   select,
 }: {
   risks: PageData['linkedRisks'];
-  select: () => void;
+  select: MouseEventHandler<HTMLAnchorElement>;
 }) {
   return (
     <>

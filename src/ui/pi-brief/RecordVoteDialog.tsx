@@ -44,6 +44,7 @@ export function RecordVoteDialog({
       <form
         onSubmit={async (event) => {
           event.preventDefault();
+          if (!voteCount || action.busy) return;
           const { team, pi } = view.context;
           const done = await action.run(() =>
             api('/api/pi-brief/confidence-votes', undefined, 'POST', {

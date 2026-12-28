@@ -85,6 +85,7 @@ export function ObjectiveDialog({
     const keys = base.features.map((f) => f.featureKey);
     return (
       <MutationDialog
+        key="delete"
         title="Delete this objective?"
         busy={action.busy}
         close={() => !action.busy && setDeleting(false)}
@@ -129,6 +130,11 @@ export function ObjectiveDialog({
   }
 
   const linked = new Set(draft.features.map((f) => f.id));
+  const blocked = !draft.text.trim()
+    ? 'Write the objective first'
+    : !draft.bvPlanned
+      ? 'Choose a business value'
+      : null;
   function pick(featureId: string) {
     if (featureId === none) return change({ features: [] });
     change({
@@ -155,6 +161,7 @@ export function ObjectiveDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          if (blocked || action.busy) return;
           const { features, ...fields } = draft;
           const body = { ...fields, featureIds: features.map((f) => f.id) };
           void (base
@@ -300,13 +307,7 @@ export function ObjectiveDialog({
             {...action}
             close={dismiss}
             label={base ? 'Save' : 'Add objective'}
-            blocked={
-              !draft.text.trim()
-                ? 'Write the objective first'
-                : !draft.bvPlanned
-                  ? 'Choose a business value'
-                  : null
-            }
+            blocked={blocked}
             remove={
               base && {
                 label: 'Delete objective',

@@ -126,6 +126,8 @@ function OwnerPicker({
 }
 
 function DuePicker({
+  invalidDate,
+  setInvalidDate,
   labelledBy,
   context: { pi, sprints },
   value,
@@ -134,14 +136,13 @@ function DuePicker({
   labelledBy: string;
   context: PiBriefView['context'];
   value: Due;
+  invalidDate?: string;
+  setInvalidDate: (date?: string) => void;
   change: (due: Due) => void;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const [tab, setTab] = useState<'sprint' | 'date'>();
-  // Held apart from the due date: typing a year passes through years like 0002.
-  const [typed, setTyped] = useState<string>();
-  const outside = !!typed && (typed < pi.startDate || typed > pi.endDate);
   const sprint =
     value && 'id' in value
       ? sprints.find((candidate) => candidate.id === value.id)
@@ -154,9 +155,9 @@ function DuePicker({
         (sprint ? ' · ends ' + shortDate(sprint.scheduledEndDate) : '');
   function close() {
     setTab(undefined);
-    setTyped(undefined);
   }
   function choose(due: Due) {
+    setInvalidDate();
     change(due);
     close();
     trigger.current?.focus();
@@ -184,10 +185,14 @@ function DuePicker({
         aria-labelledby={`${labelledBy} ${id}`}
         data-empty={!value || undefined}
         onClick={() =>
-          tab ? close() : setTab(value && 'date' in value ? 'date' : 'sprint')
+          tab
+            ? close()
+            : setTab(
+                invalidDate || (value && 'date' in value) ? 'date' : 'sprint',
+              )
         }
       >
-        <span id={id}>{label}</span>
+        <span id={id}>{invalidDate ? 'Date outside PI' : label}</span>
         <KumikoIcon name="chevron" size={13} />
       </button>
       {tab && (
@@ -199,7 +204,7 @@ function DuePicker({
                 type="button"
                 aria-pressed={tab === name}
                 onClick={() => {
-                  setTyped(undefined);
+                  if (name === 'sprint') setInvalidDate();
                   setTab(name);
                 }}
               >
@@ -212,18 +217,20 @@ function DuePicker({
               <span>Any date in {pi.name}</span>
               <input
                 type="date"
-                value={typed ?? (value && 'date' in value ? value.date : '')}
+                value={
+                  invalidDate ?? (value && 'date' in value ? value.date : '')
+                }
                 min={pi.startDate}
                 max={pi.endDate}
-                aria-invalid={outside || undefined}
+                aria-invalid={invalidDate ? true : undefined}
                 onChange={(event) => {
                   const { value: date, validity } = event.target;
-                  setTyped(date);
+                  setInvalidDate(date && !validity.valid ? date : undefined);
                   if (!date) change(null);
                   else if (validity.valid) change({ date });
                 }}
               />
-              {outside && (
+              {invalidDate && (
                 <small role="alert">
                   Choose a date from {shortDate(pi.startDate, true)} to{' '}
                   {shortDate(pi.endDate, true)}.
@@ -284,6 +291,13 @@ export function RiskDialog({
   const scope = { teamId: context.team.id, piId: context.pi.id };
   const [base, setBase] = useState(risk);
   const [draft, setDraft] = useState(() => toDraft(risk));
+  // Preserve out-of-range input across blur, including a click on Save.
+  const [invalidDate, setInvalidDate] = useState<string>();
+  const blocked = !draft.title.trim()
+    ? 'Name the risk first'
+    : invalidDate
+      ? 'Choose a due date within this PI'
+      : null;
   const [step, setStep] = useState<'link' | 'delete'>();
   const action = useRegistryAction();
   const change = (patch: Partial<Draft>) =>
@@ -415,6 +429,7 @@ export function RiskDialog({
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (blocked || action.busy) return;
             submit();
           }}
         >
@@ -483,6 +498,8 @@ export function RiskDialog({
                 <div className={d.field}>
                   <span id={id + 'due'}>Due{optional}</span>
                   <DuePicker
+                    invalidDate={invalidDate}
+                    setInvalidDate={setInvalidDate}
                     labelledBy={id + 'due'}
                     context={context}
                     value={draft.due}
@@ -608,7 +625,7 @@ export function RiskDialog({
                 {...action}
                 close={dismiss}
                 label={base ? 'Save' : 'Raise risk'}
-                blocked={draft.title.trim() ? null : 'Name the risk first'}
+                blocked={blocked}
                 remove={
                   base && {
                     label: 'Delete risk',

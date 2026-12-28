@@ -4,6 +4,8 @@
 }
 .panel[popover]:popover-open {
   position: fixed;
+  /* Keep the hint in view when the browser cannot anchor it to the trigger. */
+  inset: auto 16px 16px auto;
   position-anchor: --hint;
   position-try-fallbacks:
     flip-block,

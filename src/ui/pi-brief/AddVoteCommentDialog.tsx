@@ -30,6 +30,7 @@ export function AddVoteCommentDialog({
       <form
         onSubmit={async (event) => {
           event.preventDefault();
+          if (!text.trim() || action.busy) return;
           const { team, pi } = view.context;
           const done = await action.run(() =>
             api('/api/pi-brief/vote-comments', undefined, 'POST', {
