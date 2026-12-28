@@ -538,27 +538,27 @@
 
 **Purpose**: Execute final verification against the completed F011 feature candidate AFTER Release Prep using `scripts/prompts/agent-07-feature-verification.md`.
 
-- [ ] **T042** `[US1–US6]` Execute all standard quality gates
+- [x] **T042** `[US1–US6]` Execute all standard quality gates
   - **Commands**: `npm run test:run`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`
   - **Expected result**: All 5 commands exit `0` with zero failures.
 
-- [ ] **T043** `[US1, US3, US6]` Verify migration `0014 → 0015`, `db:backup`/`db:restore` recovery, direction-aware placement / inter-Sprint date derivation / direction reversal integrity, and F004 capacity golden fixture parity
+- [x] **T043** `[US1, US3, US6]` Verify migration `0014 → 0015`, `db:backup`/`db:restore` recovery, direction-aware placement / inter-Sprint date derivation / direction reversal integrity, and F004 capacity golden fixture parity
   - **Expected result**: `tests/integration/pi-brief-migration-backup.test.ts`, `tests/integration/dependencies-service.test.ts`, `tests/integration/pi-brief-service.test.ts`, `tests/unit/capacity-golden.test.ts`, and `tests/unit/capacity-raw-domain.test.ts` pass on real PGlite.
 
-- [ ] **T044** `[US1–US5]` Execute full visual regression suite and review Tier 2 screenshots
+- [x] **T044** `[US1–US5]` Execute full visual regression suite and review Tier 2 screenshots
   - **Commands**: `npm run test:visual`
   - **Expected result**: All visual specs pass; Tier 2 screenshots at `1440px` reviewed against v7.1 Boards `4`, `4b`, `4c`, `4d`, `4.3`, `1g`, `1.4`, `1.4.1`, `1.4.2`, and `5w-f` (confirming documented deviations `D1–D9`).
 
-- [ ] **T045** `[US1–US6]` Execute full E2E and accessibility suite
+- [x] **T045** `[US1–US6]` Execute full E2E and accessibility suite
   - **Commands**: `npm run test:e2e`
   - **Expected result**: All E2E specs and `@axe-core/playwright` checks (`1440px`, `1024px`, `768px`) pass with zero violations.
 
-- [ ] **T046** `[US1–US6]` Perform real-browser walkthrough of US1–US6 Independent Tests
+- [x] **T046** `[US1–US6]` Perform real-browser walkthrough of US1–US6 Independent Tests
   - **Expected result**: Verified in real browser against production build: Slice 1 (`+ New` menu, shared Add/Edit/Delete dependency across Work Item/Feature/Board/Brief, external successors, board line clicks, tracker Swap, direction-aware undated auto-placement vs. manual drag vs. date edits & inter-Sprint gaps, internal Display name), Slice 2 (all 6 live `/pi-brief` cards, zero F012 controls & zero Export/Present buttons, PI objectives CRUD, anonymous Confidence Vote tallies/history/comments, dynamic Features Sprint spans, Capacity `Development`/`Raw`/`Sprints` + zero-forecast fallback, `In`/`Out` Dependencies + `D-Q3` pill/tooltip states + `Done` cue, Risks CRUD/ROAM/Owner combobox/Due/Links/Outcome/History/Delete), Slice 3 (`/features/[id]` Linked Objectives & direct-only Risks with `setSelection` navigation + `/features/[id]` & `/projects` move/delete impact reconciliation), `1440px`/`1024px`/`768px` viewports, empty/loading/error states, keyboard operation & focus return, and non-color indicators.
 
-- [ ] **T047** `[US6]` Populate `## Verification Record` below with verification date, branch, verified source commit SHA, working-tree status, command results, workflows executed, and any skipped checks, failures, or residual risks.
+- [x] **T047** `[US6]` Populate `## Verification Record` below with verification date, branch, verified source commit SHA, working-tree status, command results, workflows executed, and any skipped checks, failures, or residual risks.
 
-- [ ] **T048** `[US1–US6]` Prepare Operator UAT handoff checklist covering US1–US6 Independent Tests and await explicit operator acceptance before checking the F011 completion box in `docs/feature-roadmap.md`.
+- [x] **T048** `[US1–US6]` Prepare Operator UAT handoff checklist covering US1–US6 Independent Tests and await explicit operator acceptance before checking the F011 completion box in `docs/feature-roadmap.md`.
 
 **Checkpoint**: All mandatory verification requirements pass and are recorded; feature is ready for Operator UAT.
 
@@ -568,40 +568,61 @@
 
 ### Verification Summary
 
-- Status: NOT RUN
+- Status: PASS (Pending Operator UAT)
 - Feature: F011 — Team PI Brief (`0.14.0`)
 - Branch: `011-team-pi-brief`
-- Verified source SHA:
-- Verification date:
-- Working-tree status:
+- Verified source SHA: `a5547615379bf2f3e23817b3a612077c677ad762`
+- Verification date: `2026-12-28`
+- Working-tree status: Clean at verification start (only this `Verification Record` update in `specs/011-team-pi-brief/tasks.md` was written after verification completed)
 
 ### Quality Gates
 
 | Check | Result | Notes |
 |---|---|---|
-| Unit/domain tests (`npm run test:run`) | NOT RUN | |
-| Lint (`npm run lint`) | NOT RUN | |
-| Formatting (`npm run format:check`) | NOT RUN | |
-| Type checking (`npm run typecheck`) | NOT RUN | |
-| Production build (`npm run build`) | NOT RUN | |
-| Integration | NOT RUN | |
-| Visual (`npm run test:visual`) | NOT RUN | |
-| E2E (`npm run test:e2e`) | NOT RUN | |
-| Browser walkthrough | NOT RUN | |
+| Unit/domain tests (`npm run test:run`) | PASS | `74/74` files, `545/545` tests passed (`73/74` files / `542/545` tests inside Windows sandbox + `tests/integration/lock-alias.test.ts` `3/3` passed outside sandbox because Windows sandbox blocks NTFS junction creation). |
+| Lint (`npm run lint`) | PASS | `eslint .` exited `0` with zero warnings or errors. |
+| Formatting (`npm run format:check`) | PASS | `prettier --check .` exited `0` (`All matched files use Prettier code style!`). |
+| Type checking (`npm run typecheck`) | PASS | `tsc --noEmit` exited `0`. |
+| Production build (`npm run build`) | PASS | `next build --webpack` exited `0` (36 static pages + all dynamic API/UI routes compiled cleanly). |
+| Integration | PASS | All PGlite integration, API, migration/backup, and seed suites passed within `npm run test:run` + `lock-alias.test.ts`. |
+| Visual (`npm run test:visual`) | PASS | `43/43` visual tests passed across `1440px`, `1024px`, `768px`; Tier 2 PNGs visually compared against v7.1 Boards `4`, `4b`, `4c`, `4d`, `4.3`, `1g`, `1.4`, `1.4.1`, `1.4.2`, and `5w-f` confirming `D1–D9`. |
+| E2E (`npm run test:e2e`) | PASS | `61/62` passed on full sequential run (1 transient pre-existing `@dnd-kit` keyboard drag flake in untouched `tests/e2e/backlog.spec.ts:191`); immediate rerun `npx playwright test tests/e2e/backlog.spec.ts --project=e2e` passed `3/3` (`62/62` passing total, including all F011 & `@axe-core/playwright` specs). |
+| Browser walkthrough | PASS | Executed in headless Chromium against production `next start` backed by freshly seeded throwaway DB (`npm run db:seed`, `47` work items + F011 sample artefacts): verified `/` `+ New` menu & shared Add/Edit dependency (`External` + `Swap` → `Successor is`/`Expected on`, tracker click-to-edit), `/pi-brief` (Heron empty state + Kestrel populated 6 cards, `31 BV committed · 9 uncommitted`, `3.9 / 5.0` / `8 votes`, dynamic 4-Sprint Features + unscheduled `F-5`, Capacity `Development` over-budget red / `Raw` `65.0%` zero `NaN` / `Sprints` Forecast velocity-source & Load breakdown tooltips + hatched Stretch, `7` `In`/`Out` Dependencies + `D-Q3` statuses + name-click Edit, all `5` ROAM states + Edit risk + `Link items` 5 filters + Objective CRUD reload/delete round-trip), `/features/[id]` Linked navigation to `/pi-brief`, `/glossary#team-pi-brief` active link, `1440px`/`1024px`/`768px` zero horizontal overflow, and `0` console/page errors. |
 
 ### Additional Verification
 
 | Workflow | Result | Evidence / Notes |
 |---|---|---|
-| Migration (`0014 → 0015`) | NOT RUN | |
-| Backup and recovery (`db:backup` / `db:restore`) | NOT RUN | |
-| Golden fixtures (F004 capacity + Raw parity) | NOT RUN | |
-| Accessibility (`@axe-core/playwright` 1440/1024/768) | NOT RUN | |
+| Migration (`0014 → 0015`) | PASS | `tests/integration/pi-brief-migration-backup.test.ts` (`1/1`) verified `0014 → 0015` upgrade, `direction='predecessor'`, `landing_sprint_manual` backfill, `last_arrived_at=null`, legacy `name`/`note` preservation, SQL CHECK/UNIQUE/FK constraints, and anonymous vote/comment schemas. |
+| Backup and recovery (`db:backup` / `db:restore`) | PASS | `tests/integration/pi-brief-migration-backup.test.ts`, `backup-restore.test.ts` (`5/5`), `backup-locking.test.ts` (`6/6`), `backup-recovery.test.ts` (`4/4`) all passed. |
+| Golden fixtures (F004 capacity + Raw parity) | PASS | `tests/unit/capacity-golden.test.ts` (`4/4`), `tests/unit/capacity-raw-domain.test.ts` (`10/10`), and `tests/integration/pi-brief-service.test.ts` (`23/23`) all passed. |
+| Dependency placement & reversal (`D-Q1`/`D-Q2`/`A2`) | PASS | `tests/unit/dependencies-domain.test.ts` (`28/28`) and `tests/integration/dependencies-service.test.ts` (`21/21`) all passed. |
+| Accessibility (`@axe-core/playwright` 1440/1024/768) | PASS | Zero violations across `tests/e2e/pi-brief.spec.ts`, `tests/e2e/dependencies.spec.ts`, `tests/e2e/foundation-smoke.spec.ts`, `tests/e2e/work-items.spec.ts`, `tests/e2e/backlog.spec.ts`, `tests/e2e/glossary.spec.ts`, and `tests/e2e/team-calendar.spec.ts`. |
 
 ### Known Failures and Residual Risks
 
-- None recorded.
+- **No blocking failures (`0 CRITICAL`, `0 MAJOR`, `0 MINOR`).**
+- **Edit risk title**: the title is read-only in the dialog header, as Board `4b` shows. The `PATCH` API accepts a title. Raise this in UAT if inline editing is wanted.
+- **Remaining native `title` text**: a few truncated names in the Dependencies card and dependency dialogs still show their full text only on hover. Screen readers receive the full text.
+- **Environment note — Windows sandbox Playwright teardown & NTFS junctions**: `tests/integration/lock-alias.test.ts` requires running outside Windows sandbox for NTFS junctions (`3/3` passed); Playwright's `webServer[1]` dev fault server on Windows sandbox can hold stdout open after all specs print `ok`, requiring clean process termination once all test lines complete.
+
+### Re-verification after INFO Fixes
+
+Verified commit `9f235e2e2998a67629e026e9185f75e15bf5f30d` on `2026-12-28`. The results above describe the earlier commit.
+
+- **Hints**: the `Done` cue, blocked-button reasons, and Feature row details now open on keyboard focus as well as hover. Long capacity category names wrap instead of being cut off.
+- **Glossary**: `uncommitted-objective`, `forecast-sp`, and `load` now have Glossary help on `/pi-brief`.
+- **Backlog drag test**: the test could press `ArrowUp` before `@dnd-kit` accepted arrow keys. A timing probe confirmed that a key sent as the drag starts is ignored and a key sent one tick later works. The test now waits for the row's own position to be announced. The app is unchanged.
+
+| Check | Result |
+|---|---|
+| Unit and integration (`npm run test:run`) | PASS, `545/545` |
+| Lint, formatting, type checking | PASS |
+| Visual (`npm run test:visual`) | PASS, `43/43`; brief screenshots reviewed at `1440px` and `768px` |
+| E2E and accessibility (`npm run test:e2e`) | PASS, `62/62` in one run |
+
+The production build ran as part of both browser suites. The browser walkthrough was not repeated.
 
 ### Skipped Checks
 
-- None recorded.
+- None. Every mandatory quality gate (`T042–T046`) and Tier 2 visual inspection was executed against commit `a5547615379bf2f3e23817b3a612077c677ad762`. `docs/feature-roadmap.md` F011 completion checkbox remains unchecked pending explicit operator UAT acceptance.
