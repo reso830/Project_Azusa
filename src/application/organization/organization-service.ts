@@ -57,6 +57,7 @@ import {
   workItemTeamChanges,
 } from '../../persistence/schema';
 import { guardWorkItemReferences } from '../work-items/work-item-store';
+import { guardPiBriefReferences } from '../pi-brief/brief-guards';
 import {
   ConflictError,
   NotFoundError,
@@ -157,6 +158,7 @@ export async function deleteTrain(db: PgliteDatabase, trainId: string) {
     db,
     async (tx) => {
       await guardBufferReferences(tx, eq(buffers.trainId, id), 'ART');
+      await guardPiBriefReferences(tx, { trainId: id });
       await guardExternalDependencyReferences(
         tx,
         eq(externalDependencies.trainId, id),
@@ -355,6 +357,7 @@ export async function deleteTeam(
     db,
     async (tx) => {
       await guardBufferReferences(tx, eq(buffers.teamId, id), 'Team');
+      await guardPiBriefReferences(tx, { teamId: id });
       await guardWorkItemReferences(
         tx,
         eq(workItems.teamId, id),

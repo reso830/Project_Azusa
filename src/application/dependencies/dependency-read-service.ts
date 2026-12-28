@@ -1,4 +1,4 @@
-import { eq, or, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, or, inArray, sql, type SQL } from 'drizzle-orm';
 import {
   workItems as w,
   teams,
@@ -10,7 +10,13 @@ import {
   externalDependencies as ext,
   workItemExternalDependencies as links,
   boardPlacements,
+  riskLinks,
+  risks,
 } from '@/persistence/schema';
+import {
+  isWorkItemInTeamPi,
+  type PiBriefDependencyItem,
+} from '@/domain/pi-brief';
 import type { OrganizationTransaction as Tx } from '../organization/errors';
 import { computeTeamIterationSchedule } from '@/domain/organization/cadence';
 import { getFeaturePastel } from '@/domain/registry/feature-palette';
@@ -32,6 +38,8 @@ import {
   evaluateInternalDependencyTiming,
   evaluateExternalSprintTiming,
   evaluateExternalCalendarStatus,
+  evaluateExternalBriefStatus,
+  type LinkedRisk,
   evaluateDependencyPlanChecks,
   mergeBoardPlanChecks,
   resolveMirrorSprintIndex,
@@ -42,7 +50,12 @@ import {
   type LoadPlanCheckIssue,
 } from '@/domain/dependencies';
 
-export async function readEndpoints(tx: Tx, scope: SQL, limit?: number) {
+export async function readEndpoints(
+  tx: Tx,
+  scope: SQL,
+  limit?: number,
+  priority?: SQL,
+) {
   const query = tx
     .select({
       id: w.id,
@@ -56,9 +69,14 @@ export async function readEndpoints(tx: Tx, scope: SQL, limit?: number) {
       trainName: trains.name,
       featureId: w.featureId,
       featureKey: features.featureKey,
+      featureName: features.name,
+      featureColorToken: features.colorToken,
+      piId: w.piId,
+      featurePiId: features.piId,
       isRemoved: w.isRemoved,
       stateName: workflowStates.name,
       stateColor: workflowStates.color,
+      stateType: workflowStates.stateType,
       iteration: iterations,
       offset: teams.sprintOffsetWorkdays,
     })
@@ -69,22 +87,30 @@ export async function readEndpoints(tx: Tx, scope: SQL, limit?: number) {
     .leftJoin(features, eq(w.featureId, features.id))
     .leftJoin(iterations, eq(w.sprintId, iterations.id))
     .where(scope)
-    .orderBy(w.workItemKey);
+    // Shorter keys first, so WI-94 comes before WI-102.
+    .orderBy(
+      ...(priority ? [priority] : []),
+      sql`length(${w.workItemKey})`,
+      w.workItemKey,
+    );
   const rows = await (limit ? query.limit(limit) : query);
-  return rows.map(({ iteration, offset, stateName, stateColor, ...item }) => {
-    const sprint =
-      iteration && iteration.recordStatus === 'active'
-        ? computeTeamIterationSchedule(iteration, item.teamId, offset)
-        : null;
-    return {
-      ...item,
-      stateName: stateName ?? 'Removed',
-      stateColor: stateColor ?? '#67635C',
-      sprint,
-      sprintId: sprint?.iterationId ?? null,
-      sprintName: sprint?.name ?? null,
-    };
-  });
+  return rows.map(
+    ({ iteration, offset, stateName, stateColor, stateType, ...item }) => {
+      const sprint =
+        iteration && iteration.recordStatus === 'active'
+          ? computeTeamIterationSchedule(iteration, item.teamId, offset)
+          : null;
+      return {
+        ...item,
+        stateName: stateName ?? 'Removed',
+        stateColor: stateColor ?? '#67635C',
+        isDone: stateType === 'done',
+        sprint,
+        sprintId: sprint?.iterationId ?? null,
+        sprintName: sprint?.name ?? null,
+      };
+    },
+  );
 }
 type Endpoint = Awaited<ReturnType<typeof readEndpoints>>[number];
 function brief({ id, workItemKey, title }: Endpoint) {
@@ -96,6 +122,7 @@ function featureItem(item: Endpoint) {
     teamName: item.teamName,
     sprintName: item.sprintName,
     featureKey: item.featureKey,
+    isDone: item.isDone,
   };
 }
 export function describeEdge(
@@ -117,7 +144,7 @@ export function describeEdge(
   } as const;
 }
 
-async function readRelationships(tx: Tx, ids: string[]) {
+async function readRelationships(tx: Tx, ids: string[], includeRisks = true) {
   const internal = await tx
     .select()
     .from(edges)
@@ -143,9 +170,51 @@ async function readRelationships(tx: Tx, ids: string[]) {
   for (const link of external) needed.add(link.workItemId);
   const endpoints = await readEndpoints(tx, inArray(w.id, [...needed]));
   const byId = new Map(endpoints.map((i) => [i.id, i]));
+  const riskMap = new Map<string, LinkedRisk[]>();
+  if (includeRisks && (internal.length || external.length)) {
+    const rows = await tx
+      .select({
+        type: riskLinks.targetType,
+        target: riskLinks.targetId,
+        id: risks.id,
+        riskKey: risks.riskKey,
+        title: risks.title,
+      })
+      .from(riskLinks)
+      .innerJoin(risks, eq(risks.id, riskLinks.riskId))
+      .where(
+        or(
+          internal.length
+            ? and(
+                eq(riskLinks.targetType, 'internal_dependency'),
+                inArray(
+                  riskLinks.targetId,
+                  internal.map((e) => e.id),
+                ),
+              )
+            : undefined,
+          external.length
+            ? and(
+                eq(riskLinks.targetType, 'external_dependency'),
+                inArray(riskLinks.targetId, [
+                  ...new Set(external.map((e) => e.external.id)),
+                ]),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(risks.id);
+    for (const { type, target, ...risk } of rows) {
+      const key = type + ':' + target;
+      const list = riskMap.get(key) ?? [];
+      list.push(risk);
+      riskMap.set(key, list);
+    }
+  }
   return {
     internal: internal.map((edge) => ({
       edge,
+      linkedRisks: riskMap.get('internal_dependency:' + edge.id) ?? [],
       from: byId.get(edge.fromWorkItemId)!,
       to: byId.get(edge.toWorkItemId)!,
     })),
@@ -169,6 +238,10 @@ async function readRelationships(tx: Tx, ids: string[]) {
         } = external;
         const summary = {
           externalDependencyId: id,
+          direction: external.direction,
+          landingSprintManual: external.landingSprintManual,
+          lastArrivedAt: external.lastArrivedAt,
+          linkedRisks: riskMap.get('external_dependency:' + id) ?? [],
           title,
           provider,
           status,
@@ -204,7 +277,7 @@ export async function readWorkItemDependenciesInTx(
     external: [],
   };
   const { internal, external } = await readRelationships(tx, [id]);
-  for (const { edge, from, to } of internal) {
+  for (const { edge, from, to, linkedRisks } of internal) {
     const other = from.id === id ? to : from;
     const {
       teamId,
@@ -219,8 +292,10 @@ export async function readWorkItemDependenciesInTx(
     } = other;
     view[from.id === id ? 'successors' : 'predecessors'].push({
       ...describeEdge(edge, from, to),
+      linkedRisks,
       workItem: {
         ...brief(other),
+        isDone: other.isDone,
         teamId,
         teamName,
         trainId,
@@ -263,7 +338,7 @@ export async function readFeatureDependenciesInTx(
     tx,
     children.map((c) => c.id),
   );
-  for (const { edge, from, to } of internal) {
+  for (const { edge, from, to, linkedRisks } of internal) {
     const group = classifyFeatureDependency(featureId, { from, to });
     if (!group || group === 'external') continue;
     const { dependencyId, displayName, timingStatus } = describeEdge(
@@ -273,6 +348,7 @@ export async function readFeatureDependenciesInTx(
     );
     view[group].push({
       dependencyId,
+      linkedRisks,
       displayName,
       timingStatus,
       fromWorkItem: featureItem(from),
@@ -294,6 +370,73 @@ export async function readFeatureDependenciesInTx(
     });
   }
   return view;
+}
+
+export async function readTeamPiBriefDependenciesInTx(
+  tx: Tx,
+  teamId: string,
+  piId: string,
+  today: string,
+): Promise<PiBriefDependencyItem[]> {
+  const local = await tx
+    .select({ id: w.id })
+    .from(w)
+    .where(and(eq(w.teamId, teamId), eq(w.isRemoved, false)));
+  const { internal, external } = await readRelationships(
+    tx,
+    local.map((i) => i.id),
+    false,
+  );
+  const rows: PiBriefDependencyItem[] = [];
+  for (const { edge, from, to } of internal) {
+    if (from.teamId === to.teamId || from.isRemoved || to.isRemoved) continue;
+    const incoming = to.teamId === teamId;
+    const item = incoming ? to : from;
+    if (!isWorkItemInTeamPi(item, teamId, piId)) continue;
+    const { displayName, timingStatus } = describeEdge(edge, from, to);
+    const [statusLabel, statusTone] = (
+      {
+        on_time: ['On time', 'green'],
+        same_sprint: ['Same Sprint', 'amber'],
+        late: [`Late · ${from.sprintName}`, 'red'],
+        not_evaluable: ['Not evaluable', 'muted'],
+      } as const
+    )[timingStatus];
+    rows.push({
+      kind: 'internal',
+      dependencyId: edge.id,
+      trainId: item.trainId,
+      direction: incoming ? 'in' : 'out',
+      displayName,
+      workItem: brief(item),
+      counterpartLabel: incoming ? from.teamName : to.teamName,
+      targetSprintName: to.sprintName,
+      landingSprintName: null,
+      expectedDate: null,
+      sprintTimingStatus: timingStatus,
+      calendarStatus: null,
+      statusKind: timingStatus,
+      statusLabel,
+      statusTone,
+      statusTooltip: null,
+      predecessorIsDone: from.isDone,
+    });
+  }
+  for (const { external: e, consumer } of external) {
+    if (!isWorkItemInTeamPi(consumer, teamId, piId)) continue;
+    rows.push({
+      kind: 'external',
+      dependencyId: e.id,
+      trainId: e.trainId,
+      direction: e.direction === 'predecessor' ? 'in' : 'out',
+      displayName: e.title,
+      workItem: brief(consumer),
+      counterpartLabel: e.provider,
+      predecessorIsDone: false,
+      ...evaluateExternalBriefStatus(e, consumer, today),
+    });
+  }
+  return rows;
 }
 
 function badge(
@@ -366,9 +509,12 @@ export async function readTeamPiBoardDependenciesInTx(
     const same = scope === 'same_feature';
     board.dependencyLines.push({
       id: edge.id,
+      dependencyId: edge.id,
       kind: 'internal',
       fromNodeType: remote ? 'cross_team_mirror' : 'work_item',
       fromNodeId: from.id,
+      toNodeId: to.id,
+      toNodeType: 'work_item',
       toWorkItemId: to.id,
       featureId: same ? to.featureId : null,
       featureSwatchColor:
@@ -415,12 +561,17 @@ export async function readTeamPiBoardDependenciesInTx(
     tracker.consumingWorkItems.push(brief(consumer));
     if (!target) continue;
     const timingStatus = evaluateExternalSprintTiming(e, consumer);
+    const outgoing = e.direction === 'successor';
+    const toNodeId = outgoing ? e.id : consumer.id;
     board.dependencyLines.push({
       id: e.id + ':' + consumer.id,
       kind: 'external',
-      fromNodeType: 'external_dependency',
-      fromNodeId: e.id,
-      toWorkItemId: consumer.id,
+      dependencyId: e.id,
+      fromNodeType: outgoing ? 'work_item' : 'external_dependency',
+      fromNodeId: outgoing ? consumer.id : e.id,
+      toNodeType: outgoing ? 'external_dependency' : 'work_item',
+      toNodeId,
+      ...(!outgoing && { toWorkItemId: consumer.id }),
       featureId: null,
       featureSwatchColor: null,
       style: timingStatus === 'late' ? 'late' : 'cross_scope',

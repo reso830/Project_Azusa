@@ -1,24 +1,11 @@
 import { it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
-import { posix } from 'node:path';
+import { expectPureDomainImports } from '../support/domain-imports';
 import * as dep from '@/domain/dependencies';
 import { computeTeamIterationSchedule } from '@/domain/organization/cadence';
 import { evaluateBoardPlanChecks } from '@/domain/pi-board/plan-checks';
 import { CARD_WIDTH, SPRINT_COL_WIDTH } from '@/domain/pi-board/fence';
 it('keeps dependency imports inside the domain and Zod', () => {
-  const root = 'src/domain/dependencies';
-  for (const name of readdirSync(root).filter((n) => n.endsWith('.ts'))) {
-    const source = readFileSync(root + '/' + name, 'utf8');
-    for (const [, specifier] of source.matchAll(
-      /(?:from\s+|import\s*\(?\s*)['"]([^'"]+)['"]/g,
-    )) {
-      if (!specifier || specifier === 'zod') continue;
-      const path = specifier.startsWith('.')
-        ? posix.join(root, specifier)
-        : specifier.replace(/^@\//, 'src/');
-      expect(path, name).toMatch(/^src\/domain\//);
-    }
-  }
+  expectPureDomainImports('src/domain/dependencies');
 });
 const edge = (fromWorkItemId: string, toWorkItemId: string) => ({
   id: fromWorkItemId + toWorkItemId,
@@ -348,7 +335,91 @@ it('reports off-board sources once per active consumer and merges existing load 
 
 const id = '00000000-0000-4000-8000-000000000001';
 const otherId = '00000000-0000-4000-8000-000000000002';
-it('validates internal writes and disallows endpoint changes', () => {
+it('requires the previewed endpoints for internal edits and confirmed risk sets for deletes', () => {
+  const endpoints = {
+    expectedFromWorkItemId: id,
+    expectedToWorkItemId: otherId,
+  };
+  const edit = dep.UpdateInternalDependencySchema;
+  expect(edit.safeParse(endpoints).success).toBe(false);
+  expect(edit.safeParse({ name: null }).success).toBe(false);
+  expect(edit.safeParse({ ...endpoints, name: null }).success).toBe(true);
+  expect(
+    edit.safeParse({ ...endpoints, fromWorkItemId: otherId, toWorkItemId: id })
+      .success,
+  ).toBe(true);
+  const confirmation = { confirmed: true, expectedLinkedRiskIds: [] };
+  const internal = { ...endpoints, ...confirmation };
+  const external = {
+    ...confirmation,
+    expectedMutationVersion: 1,
+    expectedLinkedWorkItemIds: [id],
+  };
+  for (const [schema, body] of [
+    [dep.DeleteInternalDependencySchema, internal],
+    [dep.DeleteExternalDependencySchema, external],
+  ] as const) {
+    expect(schema.parse(body)).toEqual(body);
+    expect(schema.safeParse({ ...body, confirmed: false }).success).toBe(false);
+    expect(
+      schema.safeParse({ ...body, expectedLinkedRiskIds: undefined }).success,
+    ).toBe(false);
+  }
+});
+it('supports scoped creation, reuse, open search and atomic tracker changes', () => {
+  const briefContext = { teamId: id, piId: otherId };
+  const direction = 'successor';
+  expect(dep.DependencyCandidatesQuerySchema.parse({})).toEqual({
+    limit: 20,
+  });
+  for (const query of [
+    { workItemId: id, direction: 'needs' },
+    { role: 'successor', excludeDependencyId: id, ...briefContext },
+  ])
+    expect(dep.DependencyCandidatesQuerySchema.parse(query)).toMatchObject(
+      query,
+    );
+  expect(
+    dep.ListExternalDependenciesQuerySchema.parse({
+      trainId: id,
+      direction,
+    }).direction,
+  ).toBe(direction);
+  expect(
+    dep.CreateInternalDependencySchema.parse({
+      briefContext,
+      fromWorkItemId: id,
+      toWorkItemId: otherId,
+    }).briefContext,
+  ).toEqual(briefContext);
+  expect(
+    dep.CreateExternalDependencySchema.parse({
+      briefContext,
+      trainId: id,
+      direction,
+      workItemIds: [otherId],
+      title: 'Keys',
+      provider: 'Bank',
+    }).direction,
+  ).toBe(direction);
+  const link = { workItemId: id, briefContext };
+  expect(dep.LinkExternalDependencySchema.parse(link)).toEqual(link);
+  const flip = { ...link, flipDirectionConfirmed: true };
+  expect(dep.LinkExternalDependencySchema.safeParse(flip).success).toBe(false);
+  const preview = {
+    expectedMutationVersion: 1,
+    expectedLinkedWorkItemIds: [otherId],
+  };
+  expect(
+    dep.LinkExternalDependencySchema.parse({ ...flip, ...preview }),
+  ).toEqual({ ...flip, ...preview });
+  const update = { ...preview, direction, unlinkWorkItemIds: [otherId] };
+  expect(dep.UpdateExternalDependencySchema.parse(update)).toEqual(update);
+  expect(dep.UpdateExternalDependencySchema.safeParse(preview).success).toBe(
+    false,
+  );
+});
+it('rejects invalid internal links and edits missing their endpoint preview', () => {
   const pair = { fromWorkItemId: id, toWorkItemId: otherId };
   expect(dep.CreateInternalDependencySchema.parse(pair)).toEqual(pair);
   for (const change of [
@@ -363,9 +434,6 @@ it('validates internal writes and disallows endpoint changes', () => {
       dep.CreateInternalDependencySchema.safeParse({ ...pair, ...change })
         .success,
     ).toBe(false);
-  expect(dep.UpdateInternalDependencySchema.parse({ name: null })).toEqual({
-    name: null,
-  });
   expect(dep.UpdateInternalDependencySchema.safeParse({}).success).toBe(false);
   expect(
     dep.UpdateInternalDependencySchema.safeParse({ ...pair, note: 'new' })
@@ -435,7 +503,7 @@ it('accepts independent edits and binds deletion to a version and confirmed set'
   const edit = dep.UpdateExternalDependencySchema;
   for (const change of [
     { expectedDate: '2027-02-01' },
-    { landingSprintId: null },
+    { unlinkWorkItemIds: [id] },
     { status: 'arrived' },
   ])
     expect(edit.parse({ ...version, ...change })).toEqual({
@@ -448,12 +516,14 @@ it('accepts independent edits and binds deletion to a version and confirmed set'
     { ...version, status: 'late' },
     { ...version, title: ' ' },
     { ...version, trainId: id },
+    { ...version, landingSprintId: null },
   ])
     expect(edit.safeParse(bad).success).toBe(false);
   const confirm = {
     ...version,
     confirmed: true,
     expectedLinkedWorkItemIds: [id],
+    expectedLinkedRiskIds: [],
   };
   expect(dep.DeleteExternalDependencySchema.parse(confirm)).toEqual(confirm);
   for (const bad of [
@@ -485,4 +555,145 @@ it('bounds tracker coordinates to the committed column', () => {
       dep.MoveExternalDependencySprintSchema.safeParse({ ...data, xPx })
         .success,
     ).toBe(false);
+});
+
+const outgoing = {
+  ...ext,
+  direction: 'successor' as const,
+  status: 'arrived' as const,
+};
+it('uses provider order for outgoing needs even with an old arrival flag', () => {
+  expect(dep.evaluateExternalSprintTiming(outgoing, item)).toBe('on_time');
+  expect(
+    dep.evaluateExternalSprintTiming(outgoing, { ...item, sprint: s2 }),
+  ).toBe('same_sprint');
+  expect(
+    dep.evaluateExternalSprintTiming(
+      { ...outgoing, landingSprint: null },
+      item,
+    ),
+  ).toBe('not_evaluable');
+  expect(
+    dep.evaluateExternalSprintTiming(outgoing, { ...item, sprint: null }),
+  ).toBe('not_evaluable');
+  const provider = { ...item, sprint: s2 };
+  const need = { ...outgoing, landingSprint: s1 };
+  expect(dep.evaluateExternalSprintTiming(need, provider)).toBe('late');
+  expect(
+    dep.evaluateDependencyPlanChecks(
+      [provider],
+      [],
+      [{ external: need, workItemId: item.id }],
+    ),
+  ).toMatchObject([
+    {
+      kind: 'cross_team',
+      sourceKind: 'external_dependency',
+      targetWorkItemId: item.id,
+      message: 'WI-2 (S2) is needed by Bank · Keys in an earlier Sprint (S1).',
+    },
+  ]);
+  expect(
+    dep.evaluateExternalBriefStatus(
+      { ...need, expectedDate: null },
+      provider,
+      first.startDate,
+    ),
+  ).toMatchObject({
+    statusLabel: 'Late · S2',
+    statusTone: 'red',
+    calendarStatus: null,
+  });
+});
+it('compares the shifted provider end against the canonical outside window', () => {
+  const need = {
+    ...outgoing,
+    trainId: 'foreign',
+    landingSprint: schedule(first, -1),
+  };
+  const provider = iteration('P', first.startDate, '2027-02-15');
+  const status = (sprint: typeof s1) =>
+    dep.evaluateExternalSprintTiming(need, { ...item, sprint });
+  expect(status(schedule(provider, -1))).toBe('same_sprint');
+  expect(status(schedule(provider))).toBe('late');
+  expect(status({ ...s1, scheduledEndDate: first.startDate })).toBe(
+    'same_sprint',
+  );
+  expect(status({ ...s1, scheduledEndDate: '2027-01-29' })).toBe('on_time');
+});
+it('places undated incoming needs first and outgoing needs last without a false late check', () => {
+  const early = { ...item, sprint: { ...s1, iterationId: '2706' } };
+  const late = { ...item, id: 'b', sprint: { ...s2, iterationId: '2708' } };
+  const links = [late, early];
+  expect(dep.deriveUndatedLandingSprintId('predecessor', links)).toBe('2706');
+  const landingId = dep.deriveUndatedLandingSprintId('successor', links);
+  expect(landingId).toBe('2708');
+  const external = {
+    ...outgoing,
+    landingSprint: links.find((i) => i.sprint.iterationId === landingId)!
+      .sprint,
+  };
+  expect(
+    dep.evaluateDependencyPlanChecks(
+      links,
+      [],
+      links.map((i) => ({ external, workItemId: i.id })),
+    ),
+  ).toEqual([]);
+  expect(dep.deriveUndatedLandingSprintId('successor', [])).toBeNull();
+  expect(
+    dep.deriveUndatedLandingSprintId('predecessor', [
+      { ...item, sprint: null },
+      { ...item, isRemoved: true },
+    ]),
+  ).toBeNull();
+});
+it('assigns only same-PI gaps to the previous Sprint and gives archived dates priority', () => {
+  const land = dep.deriveLandingSprintIdAcrossArt;
+  const gap = '2027-02-13';
+  expect(land(gap, [second, first], [])).toBe('S1');
+  expect(land(gap, [first, { ...second, piId: 'next' }], [])).toBeNull();
+  expect(land(gap, [first, second], [iteration('old', gap, gap)])).toBeNull();
+  for (const date of ['2027-01-31', '2027-03-01'])
+    expect(land(date, [first, second], [])).toBeNull();
+  for (const date of [second.startDate, second.endDate])
+    expect(land(date, [first, second], [])).toBe('S2');
+});
+it('keeps incoming calendar urgency and Sprint timing distinct in the brief', () => {
+  const today = '2027-02-09';
+  const due = { ...ext, expectedDate: '2027-02-05' };
+  const brief = dep.evaluateExternalBriefStatus;
+  expect(
+    brief({ ...due, expectedDate: '2027-02-10' }, item, today),
+  ).toMatchObject({
+    sprintTimingStatus: 'late',
+    calendarStatus: { state: 'upcoming' },
+    statusLabel: 'Late · S2',
+    statusTone: 'red',
+    targetSprintName: 'S1',
+  });
+  expect(
+    brief({ ...due, landingSprint: s1 }, { ...item, sprint: s2 }, today),
+  ).toMatchObject({
+    sprintTimingStatus: 'on_time',
+    calendarStatus: { state: 'late' },
+    statusLabel: 'Late · Feb 5',
+    statusTone: 'red',
+  });
+  expect(brief(due, item, today)).toMatchObject({
+    statusLabel: 'Late · S2',
+    statusTone: 'red',
+    statusTooltip:
+      'Expected Feb 5 (overdue) · Landing Sprint S2 is after required Sprint S1',
+  });
+  expect(brief({ ...due, status: 'arrived' }, item, today)).toMatchObject({
+    statusLabel: 'Arrived',
+    statusTone: 'green',
+  });
+  expect(
+    brief({ ...due, expectedDate: null, landingSprint: null }, item, today),
+  ).toMatchObject({
+    statusLabel: 'Upcoming',
+    statusTooltip: expect.stringContaining('No expected date'),
+  });
 });

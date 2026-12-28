@@ -1,6 +1,15 @@
 import { createBuffer } from '../../src/application/pi-board/buffer-service';
 import { createInternalDependency } from '@/application/dependencies/dependency-service';
 import { createExternalDependency } from '@/application/dependencies/external-dependency-service';
+import {
+  addVoteComment,
+  recordConfidenceVote,
+} from '@/application/pi-brief/confidence-vote-service';
+import { createPiObjective } from '@/application/pi-brief/objective-service';
+import {
+  createTeamRisk,
+  updateTeamRisk,
+} from '@/application/pi-brief/risk-service';
 import { addFeatureComment } from '../../src/application/registry/registry-service';
 import { eq, sql } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
@@ -256,7 +265,7 @@ export async function seedMockData(
     colorToken: 'moss',
   });
   // No Stories yet: the PI board's Features view counts it as unscheduled.
-  await createFeature(db, {
+  const refundReasons = await createFeature(db, {
     projectId: refunds.id,
     owningTeamId: kestrel.id,
     piId: pi.id,
@@ -742,12 +751,16 @@ export async function seedMockData(
     sizeSp: 2,
     tagNames: ['cards'],
   });
-  await item('Refund to the original payment method', feature, {
-    projectId: refunds.id,
-    ...planned(sprint3, noor, partialRefunds),
-    sizeSp: 5,
-    tagNames: ['refunds'],
-  });
+  const originalMethod = await item(
+    'Refund to the original payment method',
+    feature,
+    {
+      projectId: refunds.id,
+      ...planned(sprint3, noor, partialRefunds),
+      sizeSp: 5,
+      tagNames: ['refunds'],
+    },
+  );
   await item('Load test the card vault API', enabler, {
     ...planned(sprint3, raj),
     sizeSp: 5,
@@ -902,6 +915,7 @@ export async function seedMockData(
   await addFeatureComment(db, savedCards.id, {
     body: 'Confirm the saved card flow with the payment provider.',
   });
+  let addressDependency!: Ref;
   for (const [from, to] of [
     [blocked, defaultCard],
     [defaultCard, stretch],
@@ -911,12 +925,13 @@ export async function seedMockData(
     [address, blocked],
     [passkey, walletButtons],
   ] as const) {
-    await createInternalDependency(db, {
+    const created = await createInternalDependency(db, {
       fromWorkItemId: from.id,
       toWorkItemId: to.id,
     });
+    if (from === address) addressDependency = created.dependency;
   }
-  await createExternalDependency(
+  const { externalDependency: sandboxAccess } = await createExternalDependency(
     db,
     {
       trainId: art.id,
@@ -928,6 +943,138 @@ export async function seedMockData(
       workItemIds: [blocked.id, walletButtons.id, postcodes.id],
     },
     { today },
+  );
+  await createExternalDependency(
+    db,
+    {
+      trainId: art.id,
+      piId: pi.id,
+      direction: 'successor',
+      title: 'Refund status feed',
+      provider: 'Merchant portal',
+      workItemIds: [originalMethod.id],
+    },
+    { today },
+  );
+
+  // Team PI brief
+  const brief = { teamId: kestrel.id, piId: pi.id };
+  const objectives: ['committed' | 'uncommitted', number, string, Ref[]][] = [
+    ['committed', 10, 'Shoppers can pay with a saved card', [savedCards]],
+    [
+      'committed',
+      8,
+      'Support can refund part of an order',
+      [partialRefunds, refundReasons],
+    ],
+    [
+      'committed',
+      7,
+      'Every refund shows a reason shoppers understand',
+      [refundReasons],
+    ],
+    ['committed', 6, 'Saved cards stay valid and secure', [savedCards]],
+    [
+      'uncommitted',
+      5,
+      'Cut payment support contacts by 20%',
+      [savedCards, partialRefunds],
+    ],
+    ['uncommitted', 4, 'Cut the checkout bug backlog by 30%', []],
+  ];
+  for (const [commitment, bvPlanned, text, linked] of objectives)
+    await createPiObjective(db, {
+      ...brief,
+      text,
+      commitment,
+      bvPlanned,
+      featureIds: linked.map(({ id }) => id),
+    });
+  await recordConfidenceVote(db, {
+    ...brief,
+    counts: { 1: 1, 2: 2, 3: 3, 4: 2, 5: 0 },
+  });
+  await recordConfidenceVote(db, {
+    ...brief,
+    counts: { 1: 0, 2: 0, 3: 2, 4: 5, 5: 1 },
+  });
+  await addVoteComment(db, {
+    ...brief,
+    score: 3,
+    text: 'Sprint 3 is tight if the sandbox access slips.',
+  });
+  await addVoteComment(db, {
+    ...brief,
+    text: 'The refund work is well understood.',
+  });
+
+  const raise = async (risk: object, change?: object) => {
+    const created = await createTeamRisk(db, { ...brief, ...risk }, { today });
+    if (change)
+      await updateTeamRisk(
+        db,
+        created.risk.id,
+        { expectedMutationVersion: created.risk.mutationVersion, ...change },
+        { today },
+      );
+  };
+  const link = (targetType: string, { id }: Ref) => ({
+    targetType,
+    targetId: id,
+  });
+  await raise({
+    title: 'No 3DS sandbox access yet for the card verification step',
+    description:
+      'The payment provider has not provisioned sandbox credentials, so verification cannot be tested end to end.',
+    dueSprintId: sprint2.id,
+    links: [link('work_item', blocked), link('feature', savedCards)],
+  });
+  await raise(
+    {
+      title: 'The default delivery address lands after we need it',
+      dueSprintId: sprint3.id,
+      links: [link('internal_dependency', addressDependency)],
+    },
+    {
+      roamStatus: 'owned',
+      ownerMemberId: sam.id,
+      planText: 'Weekly check-in with the Heron PO.',
+    },
+  );
+  await raise(
+    {
+      title: 'The payment SDK upgrade could break saved-card payments',
+      ownerMemberId: lee.id,
+      dueDate: day(25),
+      links: [link('work_item', keys), link('feature', savedCards)],
+    },
+    {
+      roamStatus: 'mitigated',
+      planText: 'Ship behind a feature flag with a tested rollback.',
+      outcome: 'avoided',
+    },
+  );
+  await raise(
+    {
+      title: 'Planned leave reduces capacity in the current Sprint',
+      ownerMemberId: sam.id,
+      dueSprintId: sprint2.id,
+      links: [link('iteration', sprint2)],
+    },
+    {
+      roamStatus: 'accepted',
+      planText: 'Already reflected in the Capacity planner.',
+      outcome: 'happened',
+      outcomeNote: 'One Story moved to the next Sprint.',
+    },
+  );
+  await raise(
+    {
+      title: 'The acquirer might not confirm the 3DS sandbox date',
+      ownerMemberId: noor.id,
+      links: [link('external_dependency', sandboxAccess)],
+    },
+    { roamStatus: 'resolved', planText: 'The acquirer confirmed the date.' },
   );
   return { workItems: items.length };
 }

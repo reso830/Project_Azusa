@@ -9,3 +9,4 @@ export * from './workflows';
 export * from './work-items';
 export * from './pi-board';
 export * from './dependencies';
+export * from './pi-brief';

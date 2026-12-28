@@ -5,7 +5,9 @@ import type {
   ProjectSummary,
   RegistryView,
 } from '@/domain/registry/read-models';
-import { api, MutationDialog } from '../organization/controls';
+import { useFeatureImpact } from '../features/FeatureImpactConfirmModal';
+import { api, ApiRequestError, MutationDialog } from '../organization/controls';
+import { AffectedBriefItems } from '../pi-brief/BriefImpact';
 import { RegistryErrorBox } from './RegistryErrorBox';
 import { FeatureKey } from './FeaturesPanel';
 import { useRegistryAction } from './registry-form';
@@ -34,6 +36,7 @@ export function DeleteConfirmModal({
   const [destination, setDestination] = useState('');
   const action = useRegistryAction();
   const record = (project ?? feature)!;
+  const impact = useFeatureImpact(record.id, feature ? 'action=delete' : '');
   const owned = view.features.filter((row) => row.projectId === project?.id);
   const blocked = owned.length > 0;
   const targets = view.projects.filter((row) => row.id !== project?.id);
@@ -53,6 +56,9 @@ export function DeleteConfirmModal({
           `/api/registry/${project ? 'projects' : 'features'}/${record.id}`,
           undefined,
           'DELETE',
+          impact.preview && {
+            expectedImpactPreviewRevision: impact.preview.previewRevision,
+          },
         );
       } catch (error) {
         if (
@@ -61,6 +67,8 @@ export function DeleteConfirmModal({
           error.message.includes('Features')
         )
           refresh();
+        if (feature && error instanceof ApiRequestError && error.status === 409)
+          impact.refresh();
         throw error;
       }
       return { moved: undefined };
@@ -138,7 +146,15 @@ export function DeleteConfirmModal({
                 : "This permanently deletes the project. You can't undo this."}
             </p>
           )}
-          {action.error && <RegistryErrorBox message={action.error} />}
+          {impact.preview && (
+            <AffectedBriefItems
+              objectives={impact.preview.affectedObjectives}
+              risks={impact.preview.affectedRisks}
+            />
+          )}
+          {(action.error || impact.error) && (
+            <RegistryErrorBox message={(action.error || impact.error)!} />
+          )}
           <div className={styles.dialogActions}>
             {blocked && (
               <button
@@ -158,7 +174,7 @@ export function DeleteConfirmModal({
             <button
               type="submit"
               className={blocked ? styles.primary : styles.danger}
-              disabled={blocked && !destination}
+              disabled={blocked ? !destination : !!feature && !impact.preview}
             >
               {blocked
                 ? `Move ${count} ${count === 1 ? 'feature' : 'features'}`

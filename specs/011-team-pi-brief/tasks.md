@@ -29,7 +29,7 @@
 
 **Purpose**: Establish pure, zero-React/zero-DB domain modules for PI Objectives, Confidence Votes, Risks, shared Team/PI membership scoping (`isWorkItemInTeamPi`), FTE-adjusted Raw Capacity reconciliation (`A5`), and F010→v7.1 external successor timing/Plan Checks/direction-aware auto-placement/inter-Sprint date derivation/bidirectional line routing (`A2`, `A3`, `D-Q1`–`D-Q3`), verified via deterministic unit tests before touching persistence or UI (`SR-001`, `Constitution Principles III & V`).
 
-- [ ] **T001** `[P]` `[US2, US4]` Create pure PI Brief domain modules (`src/domain/pi-brief/`)
+- [x] **T001** `[P]` `[US2, US4]` Create pure PI Brief domain modules (`src/domain/pi-brief/`)
   - **Target files/components**: `src/domain/pi-brief/objectives.ts`, `src/domain/pi-brief/confidence.ts`, `src/domain/pi-brief/risks.ts`, `src/domain/pi-brief/scoping.ts`, `src/domain/pi-brief/schemas.ts`, `src/domain/pi-brief/read-models.ts`, `src/domain/pi-brief/index.ts`
   - **Expected behavior**:
     - `scoping.ts`: Export two pure Team/PI membership predicates:
@@ -44,12 +44,12 @@
   - **Validation/test location**: `tests/unit/pi-brief-domain.test.ts` (`T004`).
   - **Out-of-scope files/components**: Database schema (`Phase 02`) and services (`Phase 05`).
 
-- [ ] **T002** `[P]` `[US3]` Implement pure FTE-adjusted Raw Capacity reconciliation helper (`src/domain/capacity/raw.ts`)
+- [x] **T002** `[P]` `[US3]` Implement pure FTE-adjusted Raw Capacity reconciliation helper (`src/domain/capacity/raw.ts`)
   - **Target files/components**: `src/domain/capacity/raw.ts`, `src/domain/capacity/types.ts` *(additive export only)*
   - **Expected behavior**:
     - Export `computePiBriefRawCapacity(view: TeamPiCapacityView): PiBriefRawCapacityView` matching `data-model.md §3.3` and `research.md §1` (`A5`):
       - Aggregates `fteGrossDays`, `holidaysDays`, and `leavesDays` across eligible member-iteration cells (`exclusionReason === null`) scaled by `member.fteFactor` plus `overtimeMinutes`.
-      - Emits one row per active overhead category from `view.overheadCategories` (using canonical `piTotalDaysRaw` — never hardcoded).
+      - Emits one row per active overhead category and retains archived categories with positive PI deductions from `view.overheadCategories` (using canonical `piTotalDaysRaw` — never hardcoded).
       - When `piForecastSpRaw !== null && piForecastSpRaw > 0 && plannedSp !== null`: sets `mode = 'planned_utilization'`, `label = 'Capacity utilization'`, derives `Planned development = piDevDaysRaw * (plannedSp / piForecastSpRaw)`, computes `utilizationPct = (totalUsedDays / fteGrossDays) * 100`, and classifies band (`< 85` amber, `85..115` inclusive green, `> 115` red).
       - When `piForecastSpRaw === null || piForecastSpRaw <= 0 || plannedSp === null`: falls back to `mode = 'available_capacity'`, `label = 'Available capacity'`, uses `Available development = piDevDaysRaw`, sets the gauge value to **`availableDevDays / fteGrossDays * 100`** (Available development share of gross FTE days — NOT the sum of all categories!), sets `band = 'none'`, while each table row still shows its days and `%` share of gross FTE days; handles `fteGrossDays === 0` with `null` percentages (zero `NaN`/`Infinity`).
       - Flags `hasOverDeductedWarning` whenever any eligible cell has `hasOverDeductedWarning === true`.
@@ -57,7 +57,7 @@
   - **Validation/test location**: `tests/unit/capacity-raw-domain.test.ts` (`T004`).
   - **Out-of-scope files/components**: Capacity Planner UI (`src/ui/capacity/`).
 
-- [ ] **T003** `[P]` `[US1, US3]` Extend pure dependency timing, Plan Checks, routing, and schemas for external successors, direction-aware auto-placement, inter-Sprint date gaps, and v7.1 dialogs
+- [x] **T003** `[P]` `[US1, US3]` Extend pure dependency timing, Plan Checks, routing, and schemas for external successors, direction-aware auto-placement, inter-Sprint date gaps, and v7.1 dialogs
   - **Target files/components**: `src/domain/dependencies/timing.ts`, `src/domain/dependencies/plan-checks.ts`, `src/domain/dependencies/schemas.ts`, `src/domain/dependencies/index.ts`, `src/ui/pi-board/dependency-routing.ts`
   - **Expected behavior**:
     - `timing.ts`:
@@ -83,7 +83,7 @@
   - **Validation/test location**: `tests/unit/dependencies-domain.test.ts` & `tests/unit/dependency-routing.test.ts` (`T004`).
   - **Out-of-scope files/components**: Breaking edits to `src/domain/dependencies/read-models.ts` consumed by F010 UI (staged in `T012`/`T017`).
 
-- [ ] **T004** `[US1–US5]` Write pure domain unit tests for PI Brief, Raw Capacity, and v7.1 Dependency extensions — *depends on `T001, T002, T003`*
+- [x] **T004** `[US1–US5]` Write pure domain unit tests for PI Brief, Raw Capacity, and v7.1 Dependency extensions — *depends on `T001, T002, T003`*
   - **Target files/components**: `tests/unit/pi-brief-domain.test.ts`, `tests/unit/capacity-raw-domain.test.ts`, `tests/unit/dependencies-domain.test.ts`, `tests/unit/dependency-routing.test.ts`
   - **Expected behavior**:
     - `pi-brief-domain.test.ts`: Test committed/uncommitted BV totals (`[10,8,7,6] → 31`, `[5,4] → 9`, empty `0`), confidence vote average (`[0,0,2,5,1] → 8 votes, 3.9`, zero votes → `null`, negative/float/all-zero rejection), `isWorkItemInTeamPi` scoping predicate (active with explicit `piId`, active inheriting `featurePiId` when `piId === null`, soft-Removed excluded, wrong Team/PI excluded), risk key formatting (`R-01`..`R-100`), ROAM plan label mapping, Title-only Raise risk schema (`A4`), mutually exclusive Due validation, and Outcome independence.
@@ -98,11 +98,11 @@
   - **Validation/test location**: `npx vitest run tests/unit/pi-brief-domain.test.ts tests/unit/capacity-raw-domain.test.ts tests/unit/dependencies-domain.test.ts tests/unit/dependency-routing.test.ts`.
   - **Out-of-scope files/components**: PGlite integration tests (`Phases 02, 03, 05`).
 
-- [ ] **T005** Phase Verification — Pure Domain Modules & Unit Tests — *depends on `T001–T004`*
+- [x] **T005** Phase Verification — Pure Domain Modules & Unit Tests — *depends on `T001–T004`*
   - **Validation/test location**: `npx vitest run tests/unit/pi-brief-domain.test.ts tests/unit/capacity-raw-domain.test.ts tests/unit/dependencies-domain.test.ts tests/unit/dependency-routing.test.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run `npx vitest run tests/unit/pi-brief-domain.test.ts tests/unit/capacity-raw-domain.test.ts tests/unit/dependencies-domain.test.ts tests/unit/dependency-routing.test.ts`, `npm run typecheck`, and `npm run lint`.
+- [x] Run `npx vitest run tests/unit/pi-brief-domain.test.ts tests/unit/capacity-raw-domain.test.ts tests/unit/dependencies-domain.test.ts tests/unit/dependency-routing.test.ts`, `npm run typecheck`, and `npm run lint`.
 - **Expected result**: All pure PI Brief, Raw Capacity, Dependency timing/placement/Plan Check, and bidirectional routing unit tests pass; `typecheck` and `lint` exit `0`.
 - **Deferred verification**: Full repository regression suite reserved for Phase 08.
 
@@ -114,7 +114,7 @@
 
 **Purpose**: Extend `external_dependencies` with direction/placement/arrival-history columns, add all 8 canonical PI Brief tables (`pi_objectives`, `pi_objective_features`, strictly anonymous `confidence_votes` & `vote_comments`, `risk_key_counters`, `risks`, `risk_links`, `risk_history_events`) via additive migration `0015_team_pi_brief.sql`, implement shared reference/polymorphic-link guards, and prove clean `0014 → 0015` upgrade and `db:backup`/`db:restore` round-trip integrity on real PGlite (`Constitution Principle IV`).
 
-- [ ] **T006** `[US1, US2, US4, US6]` Define Drizzle schemas for F011 PI Brief tables and extend `external_dependencies`
+- [x] **T006** `[US1, US2, US4, US6]` Define Drizzle schemas for F011 PI Brief tables and extend `external_dependencies`
   - **Target files/components**: `src/persistence/schema/pi-brief.ts`, `src/persistence/schema/dependencies.ts`, `src/persistence/schema/index.ts`
   - **Expected behavior**:
     - `dependencies.ts`: Add `direction` (`enum: ['predecessor', 'successor']`, default `'predecessor'`), `landingSprintManual` (`boolean`, default `false`), `lastArrivedAt` (`timestamp with time zone`, nullable), and CHECK constraint `external_dependencies_outgoing_status_valid` (`direction = 'predecessor' OR status = 'upcoming'`).
@@ -124,7 +124,7 @@
   - **Validation/test location**: `npm run typecheck` and `tests/integration/pi-brief-migration-backup.test.ts` (`T009`).
   - **Out-of-scope files/components**: Application services (`Phases 03, 05`).
 
-- [ ] **T007** `[US6]` Author additive migration `0015_team_pi_brief.sql` and update Drizzle journal/snapshot — *depends on `T006`*
+- [x] **T007** `[US6]` Author additive migration `0015_team_pi_brief.sql` and update Drizzle journal/snapshot — *depends on `T006`*
   - **Target files/components**: `src/persistence/migrations/0015_team_pi_brief.sql`, `src/persistence/migrations/meta/_journal.json`, `src/persistence/migrations/meta/0015_snapshot.json`
   - **Expected behavior**:
     - Write additive SQL altering `external_dependencies` (`direction`, `landing_sprint_manual`, `last_arrived_at`), backfilling `landing_sprint_manual = true WHERE landing_sprint_id IS NOT NULL` and leaving **`last_arrived_at = NULL`** for pre-`0015` migrated rows (recorded on post-`0015` arrival transitions rather than approximated from `updated_at`), adding `external_dependencies_outgoing_status_valid`, and creating all 8 PI Brief tables (`risk_key_counters` using `ON DELETE CASCADE` on `team_id`/`pi_id`), constraints, and indexes.
@@ -133,7 +133,7 @@
   - **Validation/test location**: `tests/integration/pi-brief-migration-backup.test.ts` (`T009`).
   - **Out-of-scope files/components**: Seed data (`T025`).
 
-- [ ] **T008** `[P]` `[US4, US5]` Create shared PI Brief reference guards and polymorphic `risk_links` reconciliation helpers — *depends on `T006`*
+- [x] **T008** `[P]` `[US4, US5]` Create shared PI Brief reference guards and polymorphic `risk_links` reconciliation helpers — *depends on `T006`*
   - **Target files/components**: `src/application/pi-brief/brief-guards.ts`
   - **Expected behavior**:
     - Export `guardPiBriefReferences(tx, scope)` returning descriptive `ConflictError` (`409`) messages before deleting a Train, Team, PI, or Sprint referenced by `pi_objectives`, `confidence_votes`, `vote_comments`, `risks` (including `due_sprint_id`), or `risk_links (target_type = 'iteration')` (`risk_key_counters` cascades cleanly on Team/PI delete and is NOT guarded).
@@ -149,7 +149,7 @@
   - **Validation/test location**: Integration tests in `T015`, `T026`.
   - **Out-of-scope files/components**: HTTP route handlers (`Phases 03, 05`).
 
-- [ ] **T009** `[US6]` Add `0014 → 0015` migration & backup/restore tests and update pinned migration assertions — *depends on `T007`*
+- [x] **T009** `[US6]` Add `0014 → 0015` migration & backup/restore tests and update pinned migration assertions — *depends on `T007`*
   - **Target files/components**: `tests/integration/pi-brief-migration-backup.test.ts`, `tests/integration/dependencies-migration-backup.test.ts`, `tests/integration/pi-board-migration-backup.test.ts`, `tests/integration/backlog-migration-backup.test.ts`, `tests/integration/work-item-migration-backup.test.ts`, `tests/integration/registry-migration-backup.test.ts`, `tests/integration/preferences-migration-backup.test.ts`, `tests/integration/settings-persistence.test.ts`
   - **Expected behavior**:
     - `pi-brief-migration-backup.test.ts`: Upgrade a populated pre-`0015` (`0014`) PGlite DB (containing an arrived dated external dependency, an upcoming undated external dependency with non-null `landing_sprint_id`, an unscheduled external dependency with null `landing_sprint_id`, and internal dependencies with custom `name`/`note`) to `0015`; verify exact backfill of `direction = 'predecessor'`, `landing_sprint_manual`, **`last_arrived_at IS NULL`** on pre-`0015` migrated arrived rows, and preservation of legacy names/notes; verify SQL CHECK/UNIQUE/FK constraints (`external_dependencies_outgoing_status_valid` rejecting outgoing + `arrived`, `risks_due_exclusive` rejecting both Sprint and date, `confidence_votes_current_unique` rejecting two active tallies per Team/PI/step, `pi_objectives` BV `1..10`, `risk_key_counters` cascading cleanly on Team/PI delete); assert `confidence_votes` and `vote_comments` columns contain zero actor/author columns (`SR-003`); verify full `db:backup` → `db:restore` round-trip.
@@ -158,11 +158,11 @@
   - **Validation/test location**: `npx vitest run tests/integration/pi-brief-migration-backup.test.ts tests/integration/dependencies-migration-backup.test.ts tests/integration/pi-board-migration-backup.test.ts tests/integration/backlog-migration-backup.test.ts tests/integration/work-item-migration-backup.test.ts tests/integration/registry-migration-backup.test.ts tests/integration/preferences-migration-backup.test.ts tests/integration/settings-persistence.test.ts`.
   - **Out-of-scope files/components**: UI and E2E tests (`Phases 04, 06`).
 
-- [ ] **T010** Phase Verification — Migration `0015`, Constraints & Backup/Restore — *depends on `T006–T009`*
+- [x] **T010** Phase Verification — Migration `0015`, Constraints & Backup/Restore — *depends on `T006–T009`*
   - **Validation/test location**: Run all eight migration/backup/settings integration suites above, plus `npm run typecheck` and `npm run lint`.
 
 ### Phase Verification
-- [ ] Run the eight migration/backup/settings integration suites above, plus `npm run typecheck` and `npm run lint`.
+- [x] Run the eight migration/backup/settings integration suites above, plus `npm run typecheck` and `npm run lint`.
 - **Expected result**: Upgrade `0014 → 0015`, `external_dependencies` backfill, SQL constraints, anonymity schema check, `risk_key_counters` cascade, backup/restore round-trip, and pinned migration tests all pass cleanly.
 - **Deferred verification**: Full repository regression suite reserved for Phase 08.
 
@@ -174,7 +174,7 @@
 
 **Purpose**: Complete Slice 1's backend contract before Slice 1 UI and `/pi-brief`: external successors, direction-aware undated auto-placement (`D-Q1`) and inter-Sprint date derivation (`D-Q2`) across every real write/cadence chokepoint (`updateLockedItem`, `updateIteration`, `updatePi`, `work-item-lifecycle-service.ts`), shared internal/external Edit dependency & atomic risk-link-aware Delete with exact concurrency checks, bidirectional board lines & Plan Checks, updated HTTP routes, and real-PGlite integration/API tests (`FR-001`–`FR-003`).
 
-- [ ] **T011** `[US1, US5]` Upgrade external dependency service and create leaf placement-reconciliation module for `direction`, direction-aware undated & dated placement, atomic Swap/unlinks, `briefContext` on link reuse, and required risk-link Delete confirmation — *depends on `T003, T006, T008`*
+- [x] **T011** `[US1, US5]` Upgrade external dependency service and create leaf placement-reconciliation module for `direction`, direction-aware undated & dated placement, atomic Swap/unlinks, `briefContext` on link reuse, and required risk-link Delete confirmation — *depends on `T003, T006, T008`*
   - **Target files/components**: `src/application/dependencies/external-placement-reconcile.ts` *(new leaf module)*, `src/application/dependencies/external-dependency-service.ts`
   - **Expected behavior**:
     - In dedicated leaf module **`src/application/dependencies/external-placement-reconcile.ts`** (importing ONLY Drizzle schema + pure domain helpers + `placement-store.ts` so `work-item-store.ts`, `work-item-lifecycle-service.ts`, `cadence-service.ts`, and `external-dependency-service.ts` import it with zero circular dependency):
@@ -189,7 +189,7 @@
   - **Validation/test location**: `tests/integration/dependencies-service.test.ts` (`T015`).
   - **Out-of-scope files/components**: UI dialogs (`Phase 04`).
 
-- [ ] **T012** `[US1, US3, US5]` Upgrade internal dependency service, read models, and Team PI Board read service for v7.1 editing, outgoing external lines, `D-Q3` brief statuses, and `isDone` cue — *depends on `T003, T006, T008, T011`*
+- [x] **T012** `[US1, US3, US5]` Upgrade internal dependency service, read models, and Team PI Board read service for v7.1 editing, outgoing external lines, `D-Q3` brief statuses, and `isDone` cue — *depends on `T003, T006, T008, T011`*
   - **Target files/components**: `src/domain/dependencies/read-models.ts`, `src/application/dependencies/dependency-service.ts`, `src/application/dependencies/dependency-read-service.ts`
   - **Expected behavior**:
     - `read-models.ts`: Add `direction`, `landingSprintManual`, `lastArrivedAt` on external summaries/details/trackers; add `isDone: boolean` on internal predecessor work item summaries (`A3`); generalize `PiBoardDependencyLine` to `{ id, dependencyId, kind, fromNodeType, fromNodeId, toNodeType, toNodeId, toWorkItemId?, featureId, featureSwatchColor, style, timingStatus }` supporting outgoing `work_item → external_dependency` lines; add `linkedRisks` on delete/edit details.
@@ -206,7 +206,7 @@
   - **Validation/test location**: `tests/integration/dependencies-service.test.ts` (`T015`).
   - **Out-of-scope files/components**: Full UI rewrite (`Phase 04`).
 
-- [ ] **T013** `[US1, US5]` Wire post-write placement, effective-PI/hard-delete `risk_links` cleanup, Work Item confirmation schemas, and cadence hooks into Work Item Schemas/Store/Lifecycle, Cadence, and Organization services — *depends on `T008, T011`*
+- [x] **T013** `[US1, US5]` Wire post-write placement, effective-PI/hard-delete `risk_links` cleanup, Work Item confirmation schemas, and cadence hooks into Work Item Schemas/Store/Lifecycle, Cadence, and Organization services — *depends on `T008, T011`*
   - **Target files/components**: `src/domain/work-items/schemas.ts`, `src/application/work-items/work-item-store.ts`, `src/application/work-items/work-item-lifecycle-service.ts`, `src/application/organization/cadence-service.ts`, `src/application/organization/organization-service.ts`
   - **Expected behavior**:
     - `src/domain/work-items/schemas.ts`:
@@ -233,14 +233,15 @@
   - **Validation/test location**: `tests/integration/dependencies-service.test.ts`, `tests/integration/pi-brief-service.test.ts`.
   - **Out-of-scope files/components**: Feature registry reconciliation (`T023`).
 
-- [ ] **T014** `[US1]` Update dependency HTTP route handlers to match `contracts/api.md §2` — *depends on `T011, T012`*
+- [x] **T014** `[US1]` Update dependency HTTP route handlers to match `contracts/api.md §2` — *depends on `T011, T012`*
+  - Once T011/T012 and the routes use v7.1 validation, switch `src/domain/dependencies/index.ts` to the v7.1 schema exports, retire the temporary `Legacy*` aliases and `briefSchemas` namespace, and update `tests/unit/dependencies-domain.test.ts` to exercise the public exports. Preserve legacy candidate `direction` until the Phase 04 dialog migration.
   - **Target files/components**: `src/app/api/dependencies/route.ts`, `src/app/api/dependencies/[id]/route.ts`, `src/app/api/dependencies/candidates/route.ts`, `src/app/api/external-dependencies/route.ts`, `src/app/api/external-dependencies/[id]/route.ts`, `src/app/api/external-dependencies/[id]/links/route.ts`
   - **Expected behavior**: Forward new query/body fields (`briefContext` on internal POST, external POST, and external `/links`; `expectedFromWorkItemId`/`expectedToWorkItemId`/`fromWorkItemId`/`toWorkItemId` on internal PATCH; required `confirmed`/`expectedFromWorkItemId`/`expectedToWorkItemId`/`expectedLinkedRiskIds` on internal DELETE; open-search `role` + legacy `direction`/`excludeDependencyId`/`teamId`/`piId` on candidates; `direction`/`unlinkWorkItemIds`/`expectedLinkedWorkItemIds` on external PATCH; `flipDirectionConfirmed`/`expectedMutationVersion`/`expectedLinkedWorkItemIds` on external `/links`; required `expectedLinkedRiskIds` on external DELETE) cleanly with `Cache-Control: no-store` and structured error mapping (`400`/`404`/`409`/`503`).
   - **Constraints**: Thin adapters only; zero domain logic in route files.
   - **Validation/test location**: `tests/integration/dependencies-api.test.ts` (`T015`).
   - **Out-of-scope files/components**: `/api/pi-brief/*` routes (`T024`).
 
-- [ ] **T015** `[US1, US5]` Extend real-PGlite dependency service and API integration tests for Slice 1 alignment — *depends on `T011–T014`*
+- [x] **T015** `[US1, US5]` Extend real-PGlite dependency service and API integration tests for Slice 1 alignment — *depends on `T011–T014`*
   - **Target files/components**: `tests/integration/dependencies-service.test.ts`, `tests/integration/dependencies-api.test.ts`
   - **Expected behavior**: Add integration tests covering:
     - Outgoing external dependency creation, board line (`work_item → external_dependency`), `Cross-team` Plan Check when late, rejection of `status: 'arrived'` (`409`), cross-ART outgoing boundary with `-1` workday Team offset, and `move-sprint` locked `OD1` check on outgoing trackers.
@@ -260,11 +261,11 @@
   - **Validation/test location**: `npx vitest run tests/integration/dependencies-service.test.ts tests/integration/dependencies-api.test.ts`.
   - **Out-of-scope files/components**: Browser E2E (`Phase 04`).
 
-- [ ] **T016** Phase Verification — Slice 1 Dependency Alignment Backend — *depends on `T011–T015`*
+- [x] **T016** Phase Verification — Slice 1 Dependency Alignment Backend — *depends on `T011–T015`*
   - **Validation/test location**: `npx vitest run tests/integration/dependencies-service.test.ts tests/integration/dependencies-api.test.ts tests/integration/pi-board-service.test.ts tests/integration/work-item-service.test.ts tests/integration/backlog-service.test.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run the five integration suites above, plus `npm run typecheck` and `npm run lint`.
+- [x] Run the five integration suites above, plus `npm run typecheck` and `npm run lint`.
 - **Expected result**: All F010→v7.1 dependency alignment backend services, post-write placement/cadence/lifecycle hooks, API routes, and regression suites pass cleanly.
 - **Deferred verification**: Full repository regression suite reserved for Phase 08.
 
@@ -276,7 +277,7 @@
 
 **Purpose**: Complete Slice 1 end-to-end (UI + Playwright visual/E2E verification) immediately after Slice 1 Backend before starting Slice 2, ensuring all four screens (Work Item, Feature, Team PI Board, and upcoming PI Brief) share one verified v7.1 dependency workflow (`Brief §2.2`, `Constitution Principles II & VII`).
 
-- [ ] **T017** `[US1]` Replace shared Add/Edit/Delete dependency dialogs with v7.1 520px dialogs and update Work Item & Feature dependency entry points — *depends on `T014`*
+- [x] **T017** `[US1]` Replace shared Add/Edit/Delete dependency dialogs with v7.1 520px dialogs and update Work Item & Feature dependency entry points — *depends on `T014`*
   - **Target files/components**: `src/ui/dependencies/AddDependencyDialog.tsx`, `src/ui/dependencies/EditDependencyDialog.tsx` *(replaces `EditExternalDependencyModal.tsx`)*, `src/ui/dependencies/DeleteDependencyDialog.tsx` *(replaces `DeleteExternalDependencyDialog.tsx`)*, `src/ui/dependencies/WorkItemDependenciesSection.tsx`, `src/ui/dependencies/FeatureDependenciesSection.tsx`, `src/ui/dependencies/dependencies.module.css`, `src/ui/work-items/WorkItemPlanning.tsx`, `src/ui/work-items/WorkItemDetailView.tsx`, `src/ui/work-items/WorkItemModal.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v7.1.zip → prototype/PIBoardDialogsExt.dc.html#L20-L24`, `prototype/PIBriefDialogs.dc.html#L24`, `screenshots/01.4-team-pi-board-add-buffer-dependency.png`, `screenshots/01.4.1-add-dependency-external.png`, `screenshots/01.4.2-edit-dependency.png`, `AZUSA_HANDOFF_v7.1.md §13.18`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -284,7 +285,7 @@
   - **Provenance**: lifted from prototype CSS (adapted to CSS Modules + `MutationDialog` shell and `DESIGN.md` tokens, documenting `D1`, `D4`, `D5`, `D8`).
   - **Done when**: Shared Add/Edit/Delete dependency dialogs operate identically from Work Item, Feature, Board, and Brief entry points; Tier 1 geometry checks pass (`T019`) and Tier 2 screenshots are reviewed against Boards `1.4`, `1.4.1`, `1.4.2`.
 
-- [ ] **T018** `[US1]` Update Team PI Board (`+ New` menu, outgoing external lines, clickable lines/trackers in `PiBoardCanvas.tsx`, tracker Swap in `Add dependency?`) — *depends on `T017`*
+- [x] **T018** `[US1]` Update Team PI Board (`+ New` menu, outgoing external lines, clickable lines/trackers in `PiBoardCanvas.tsx`, tracker Swap in `Add dependency?`) — *depends on `T017`*
   - **Target files/components**: `src/ui/pi-board/TeamPiBoardWorkspace.tsx`, `src/ui/pi-board/PiBoardCanvas.tsx`, `src/ui/pi-board/BoardAddDependencyConfirmDialog.tsx`, `src/ui/pi-board/ExternalTrackerCard.tsx`, `src/ui/pi-board/pi-board.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v7.1.zip → screenshots/01g-team-pi-board-new-menu.png`, `AZUSA_HANDOFF_v7.1.md §§13.1.2, 13.1.9–13.1.11, 13.18`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -292,7 +293,7 @@
   - **Provenance**: lifted from prototype CSS (integrated with existing F009/F010 `pi-board.module.css`).
   - **Done when**: All F009/F010 board interactions remain intact alongside `+ New`, outgoing external lines, clickable lines, and tracker Swap; Tier 1 geometry checks pass (`T019`) and Tier 2 screenshots are reviewed against Board `1g`.
 
-- [ ] **T019** `[US1]` Update Slice 1 Playwright visual and E2E suites — *depends on `T017, T018`*
+- [x] **T019** `[US1]` Update Slice 1 Playwright visual and E2E suites — *depends on `T017, T018`*
   - **Target files/components**: `tests/visual/dependencies.spec.ts`, `tests/visual/pi-board.spec.ts`, `tests/visual/work-items.spec.ts`, `tests/e2e/dependencies.spec.ts`, `tests/e2e/pi-board.spec.ts`, `tests/e2e/work-items.spec.ts`
   - **Expected behavior**:
     - Visual specs (`1440px`, `1024px`, `768px`): Update Tier 1 geometry and Tier 2 screenshots for `+ New` menu (Board `1g`) and shared Add/Edit/Delete dependency dialogs (Boards `1.4`, `1.4.1`, `1.4.2`).
@@ -301,11 +302,11 @@
   - **Validation/test location**: `npx playwright test tests/visual/dependencies.spec.ts tests/visual/pi-board.spec.ts tests/visual/work-items.spec.ts tests/e2e/dependencies.spec.ts tests/e2e/pi-board.spec.ts tests/e2e/work-items.spec.ts`.
   - **Out-of-scope files/components**: `/pi-brief` UI & E2E (`Phase 06`).
 
-- [ ] **T020** Phase Verification — Slice 1 UI & Playwright Visual/E2E Suites — *depends on `T017–T019`*
+- [x] **T020** Phase Verification — Slice 1 UI & Playwright Visual/E2E Suites — *depends on `T017–T019`*
   - **Validation/test location**: Run all six Slice 1 Playwright visual and E2E specs above, plus `npm run typecheck` and `npm run lint`.
 
 ### Phase Verification
-- [ ] Run `npx playwright test tests/visual/dependencies.spec.ts tests/visual/pi-board.spec.ts tests/visual/work-items.spec.ts tests/e2e/dependencies.spec.ts tests/e2e/pi-board.spec.ts tests/e2e/work-items.spec.ts`, `npm run typecheck`, and `npm run lint`.
+- [x] Run `npx playwright test tests/visual/dependencies.spec.ts tests/visual/pi-board.spec.ts tests/visual/work-items.spec.ts tests/e2e/dependencies.spec.ts tests/e2e/pi-board.spec.ts tests/e2e/work-items.spec.ts`, `npm run typecheck`, and `npm run lint`.
 - **Expected result**: Slice 1 (F010→v7.1 dependency alignment) is verified end-to-end across backend, UI, visual fidelity, and accessibility with zero regressions to F007/F009/F010.
 - **Deferred verification**: Full repository regression suite reserved for Phase 08.
 
@@ -317,7 +318,7 @@
 
 **Purpose**: Implement transactional PI Objectives, Anonymous Confidence Votes/Comments, Team Risks/History/Links (with consistent archived-context write protection on every route), and aggregated `/api/pi-brief` read services consuming canonical Capacity, Planned SP, Feature Roll-Up, and Dependency services; integrate Feature detail page links and lifecycle reconciliation; activate `team-pi-brief` in Glossary; extend canonical `db:seed`; and verify with real-PGlite integration/API tests (`FR-004`–`FR-012`).
 
-- [ ] **T021** `[P]` `[US2, US4]` Implement transactional PI Objective, Confidence Vote, and Team Risk write services — *depends on `T001, T006, T008`*
+- [x] **T021** `[P]` `[US2, US4]` Implement transactional PI Objective, Confidence Vote, and Team Risk write services — *depends on `T001, T006, T008`*
   - **Target files/components**: `src/application/pi-brief/objective-service.ts`, `src/application/pi-brief/confidence-vote-service.ts`, `src/application/pi-brief/risk-service.ts`
   - **Expected behavior**:
     - Enforce active same-ART validation (`train.recordStatus === 'active'`, `team.recordStatus === 'active'`, `pi.recordStatus === 'active'`, `team.trainId === pi.trainId` → `409 CONFLICT`) on EVERY mutation across all three services, re-verifying active ART, Team, and PI under lock on `PATCH` and `DELETE` by ID so stale submissions after archival fail cleanly with `409`.
@@ -332,7 +333,7 @@
   - **Validation/test location**: `tests/integration/pi-brief-service.test.ts` (`T026`).
   - **Out-of-scope files/components**: HTTP route handlers (`T024`).
 
-- [ ] **T022** `[P]` `[US2, US3, US4]` Implement aggregated Team PI Brief read service consuming canonical Capacity, Planned SP, Feature Roll-Up, and Dependency services — *depends on `T001, T002, T006, T012`*
+- [x] **T022** `[P]` `[US2, US3, US4]` Implement aggregated Team PI Brief read service consuming canonical Capacity, Planned SP, Feature Roll-Up, and Dependency services — *depends on `T001, T002, T006, T012`*
   - **Target files/components**: `src/application/pi-brief/pi-brief-read-service.ts`
   - **Expected behavior**:
     - Implement `getTeamPiBrief(db, query, options)` returning `PiBriefView` (`contracts/api.md §1.1`) in a single read-only transaction:
@@ -349,7 +350,7 @@
   - **Validation/test location**: `tests/integration/pi-brief-service.test.ts` (`T026`).
   - **Out-of-scope files/components**: UI components (`Phase 06`).
 
-- [ ] **T023** `[US5]` Integrate direct Objectives/Risks onto Feature Detail Page, wire Feature move/Team-change/delete lifecycle reconciliation (including `piId === null` children), and expose affected risk previews on Work Item Delete & Move Team — *depends on `T006, T008`*
+- [x] **T023** `[US5]` Integrate direct Objectives/Risks onto Feature Detail Page, wire Feature move/Team-change/delete lifecycle reconciliation (including `piId === null` children), and expose affected risk previews on Work Item Delete & Move Team — *depends on `T006, T008`*
   - **Target files/components**: `src/application/registry/registry-service.ts`, `src/domain/registry/schemas.ts`, `src/app/api/registry/features/[id]/route.ts`, `src/app/api/registry/features/[id]/impact/route.ts`, `src/domain/work-items/schemas.ts`, `src/domain/work-items/read-models.ts`, `src/application/work-items/work-item-read-service.ts`, `src/app/api/work-items/[id]/route.ts`, `src/app/api/work-items/[id]/move-team/route.ts`
   - **Expected behavior**:
     - `schemas.ts`: Extend `FeatureImpactQuerySchema` with optional `targetProjectId`, `targetPiId`, `targetTeamId`, and `action?: 'move' | 'delete'` (preserving backward-compatible `projectId`/`piId` query aliases); add optional `DeleteFeatureSchema` accepting `{ expectedImpactPreviewRevision?: string }`.
@@ -362,7 +363,7 @@
   - **Validation/test location**: `tests/integration/feature-page-service.test.ts` & `tests/integration/pi-brief-service.test.ts` (`T026`).
   - **Out-of-scope files/components**: Feature, Registry & Work Item UI (`T032`).
 
-- [ ] **T024** `[US2, US3, US4]` Add `/api/pi-brief/*` HTTP API routes and activate `team-pi-brief` in Glossary — *depends on `T021, T022`*
+- [x] **T024** `[US2, US3, US4]` Add `/api/pi-brief/*` HTTP API routes and activate `team-pi-brief` in Glossary — *depends on `T021, T022`*
   - **Target files/components**: `src/app/api/pi-brief/route.ts`, `src/app/api/pi-brief/objectives/route.ts`, `src/app/api/pi-brief/objectives/[id]/route.ts`, `src/app/api/pi-brief/confidence-votes/route.ts`, `src/app/api/pi-brief/vote-comments/route.ts`, `src/app/api/pi-brief/risks/route.ts`, `src/app/api/pi-brief/risks/[id]/route.ts`, `src/app/api/pi-brief/risk-link-candidates/route.ts`, `src/domain/glossary/destinations.ts`
   - **Expected behavior**:
     - Create all 8 thin Next.js route handlers matching `contracts/api.md §1` (`Cache-Control: no-store`, Zod validation, `tz` forwarding, structured `400`/`404`/`409`/`503` mapping).
@@ -371,7 +372,7 @@
   - **Validation/test location**: `tests/integration/pi-brief-api.test.ts` (`T026`), `tests/unit/glossary-integrity.test.ts`.
   - **Out-of-scope files/components**: Adding F012 glossary terms (`draft-plan`, `final-plan`, `pi-results` belong to F012).
 
-- [ ] **T025** `[US6]` Extend canonical seed dataset (`scripts/db/mock-data.ts`) with F011 sample artefacts — *depends on `T011, T021, T022`*
+- [x] **T025** `[US6]` Extend canonical seed dataset (`scripts/db/mock-data.ts`) with F011 sample artefacts — *depends on `T011, T021, T022`*
   - **Target files/components**: `scripts/db/mock-data.ts`, `tests/integration/seed-mock-data.test.ts`
   - **Expected behavior**:
     - Extend `scripts/db/mock-data.ts` via canonical F011 services with representative Palawan / PI-2027.1 samples aligned with Handoff §13.4.10 & Brief §13.3:
@@ -384,7 +385,7 @@
   - **Validation/test location**: `npx vitest run tests/integration/seed-mock-data.test.ts`.
   - **Out-of-scope files/components**: Hardcoded UI mock data.
 
-- [ ] **T026** `[US2–US6]` Add real-PGlite integration and API test suites for PI Brief and Feature reconciliation — *depends on `T021–T024`*
+- [x] **T026** `[US2–US6]` Add real-PGlite integration and API test suites for PI Brief and Feature reconciliation — *depends on `T021–T024`*
   - **Target files/components**: `tests/integration/pi-brief-service.test.ts`, `tests/integration/pi-brief-api.test.ts`, `tests/integration/feature-page-service.test.ts`
   - **Expected behavior**:
     - `pi-brief-service.test.ts`: Test PI Objectives CRUD + M:N Feature links + BV totals + Featureless objectives + commitment independence + confirmed Delete drift (`409`); Confidence Vote tally replacement + history retention + comment independence + zero actor fields (`SR-003`); Features card dynamic Sprint count (3-Sprint & 5-Sprint PIs, `kind: 'development' | 'ip'`) + unscheduled Feature; Capacity card exact reconciliation with `readTeamPiCapacityInput` + `calculateTeamPiCapacity` across `Development` (including `archivedPlannedCategories` summing strictly to `Total plannedSp` and zero-forecast `'none'` band override), `Raw` (including FTE, overhead, overtime, and zero-forecast `Available capacity` gauge `availableDevDays / fteGrossDays * 100` with `band = 'none'` `A5`), and `Sprints` (`nonStretchSp = committedBaseSp` without Buffer double-counting, `committedSp = committedBaseSp - bufferSp`, `stretchSp`, zero-forecast `—` with `band = 'none'`); Dependencies card `In`/`Out` filtering via `isWorkItemInTeamPi` + `Removed` exclusion + completed predecessor `predecessorIsDone` (`A3`) + **all 4 `D-Q3` incoming external states** (upcoming date + late Sprint, overdue date + on-time Sprint, both overdue date + late Sprint, arrived); Risks CRUD (Title-only create `A4`, ROAM transitions, owner/due validation, Team/PI link scoping, `D-Q4` Work Item PI-move cleanup + `mutation_version++` vs. same-PI Sprint move retention, `PATCH` risk succeeding with a retained soft-`Removed` work item link, history logging, Outcome independence, confirmed Delete & monotonic non-reused `R-NN` keys, ART risk exclusion and rejection of ART risk IDs on `PATCH`/`DELETE`); **archived ART/Team/PI write rejection (`409`) on create/edit/delete across Objectives, Confidence Votes, Vote Comments, and Risks** (including archival between load and save); `guardPiBriefReferences` on Sprint/Team/PI/ART delete (and clean Team/PI delete cascading `risk_key_counters` when no live brief artefacts remain).
@@ -394,11 +395,11 @@
   - **Validation/test location**: `npx vitest run tests/integration/pi-brief-service.test.ts tests/integration/pi-brief-api.test.ts tests/integration/feature-page-service.test.ts`.
   - **Out-of-scope files/components**: Browser E2E (`Phase 06`).
 
-- [ ] **T027** Phase Verification — Slices 2–3 Backend, Reconciliation, Glossary & Seed — *depends on `T021–T026`*
+- [x] **T027** Phase Verification — Slices 2–3 Backend, Reconciliation, Glossary & Seed — *depends on `T021–T026`*
   - **Validation/test location**: `npx vitest run tests/integration/pi-brief-service.test.ts tests/integration/pi-brief-api.test.ts tests/integration/feature-page-service.test.ts tests/integration/seed-mock-data.test.ts tests/unit/glossary-integrity.test.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run the five suites above, plus `npm run typecheck` and `npm run lint`.
+- [x] Run the five suites above, plus `npm run typecheck` and `npm run lint`.
 - **Expected result**: All PI Brief services/APIs, archived-context guards, Feature reconciliation, Glossary destination integrity, and canonical seed tests pass with zero errors.
 - **Deferred verification**: Full repository regression suite reserved for Phase 08.
 
@@ -410,15 +411,15 @@
 
 **Purpose**: Deliver the live six-card `/pi-brief` page, Feature detail `Linked → PI objective` & `Risks`, and `/projects` registry impact modals adhering strictly to Azusa Handoff v7.1 (`Visual-fidelity` at `1440px`, collision-free responsive adaptation at `1024px` and `768px`, `D1–D9`), and verify with Playwright visual, E2E, keyboard accessibility, and `@axe-core/playwright` suites (`Constitution Principles II & VII`).
 
-- [ ] **T028** `[P]` `[US2]` Build `/pi-brief` page shell, `PI objectives` card & dialogs, and `Confidence vote` card & dialogs — *depends on `T024`*
+- [x] **T028** `[P]` `[US2]` Build `/pi-brief` page shell, `PI objectives` card & dialogs, and `Confidence vote` card & dialogs — *depends on `T024`*
   - **Target files/components**: `src/app/pi-brief/page.tsx`, `src/ui/pi-brief/PiBriefWorkspace.tsx`, `src/ui/pi-brief/PiObjectivesCard.tsx`, `src/ui/pi-brief/ObjectiveDialog.tsx`, `src/ui/pi-brief/ConfidenceVoteCard.tsx`, `src/ui/pi-brief/RecordVoteDialog.tsx`, `src/ui/pi-brief/AddVoteCommentDialog.tsx`, `src/ui/pi-brief/pi-brief.module.css`
   - **Match**: `docs/handoffs/azusa-handoff-v7.1.zip → prototype/PIBrief.dc.html#L81-L109,#L319-L355`, `prototype/PIBriefDialogs.dc.html#L20-L23`, `screenshots/04-team-pi-brief.png`, `screenshots/04c-team-pi-brief-vote-dialog.png`, `screenshots/04.3-team-pi-brief-dialogs.png`
   - **Breakpoints**: `1440` (2-column, 3-row grid), `1024`, `768` (single-column reflow, zero horizontal page scroll)
   - **States**: Context missing, empty Team/PI, loading skeleton, fetch/mutation error with retry, read-only archived Team/PI; PI Objectives populated/empty (`0 BV`), Featureless (`No feature · Platform Hygiene`), multi-Feature chips, Add/Edit (`520px`) & Delete confirm; Confidence Vote unrecorded (no `0.0`), populated 5-bar chart (`DESIGN.md` palette) + anonymous comments, Record vote stepper live preview, Add comment (`460px`) toggleable score chips; **zero F012 step bar/locks/subtitles and zero Export/Present buttons (`A1`, `D2`, `D3`)**.
   - **Provenance**: lifted from prototype CSS (adapted to CSS Modules + `DESIGN.md` tokens and `MutationDialog`, documenting `D2`, `D3`).
-  - **Done when**: Tier 1 geometry checks pass (`T033`) and Tier 2 screenshots are reviewed against Boards `4`, `4c`, `4.3`.
+  - **Done when**: Tier 1 geometry checks pass (`T033`) and Tier 2 screenshots are reviewed against Boards `4`, `4c`, `4.3`; the temporary `team-pi-brief` placeholder exemption in `tests/unit/glossary-integrity.test.ts` is removed.
 
-- [ ] **T029** `[P]` `[US3]` Build `Features this PI` card and `Capacity` card (`Development`, `Raw`, `Sprints`) — *depends on `T024`*
+- [x] **T029** `[P]` `[US3]` Build `Features this PI` card and `Capacity` card (`Development`, `Raw`, `Sprints`) — *depends on `T024`*
   - **Target files/components**: `src/ui/pi-brief/FeaturesThisPiCard.tsx`, `src/ui/pi-brief/CapacityBriefCard.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v7.1.zip → prototype/PIBrief.dc.html#L111-L171`, `screenshots/04-team-pi-brief.png`, `screenshots/04d-team-pi-brief-capacity-sprints.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -431,7 +432,7 @@
   - **Provenance**: lifted from prototype CSS (SVG arc geometry lifted from `PIBrief.dc.html#L144-L167`, tokenized for live canonical data per `D7`).
   - **Done when**: Tier 1 geometry checks pass (`T033`) and Tier 2 screenshots are reviewed against Boards `4` and `4d`.
 
-- [ ] **T030** `[P]` `[US1, US3]` Build `Dependencies` card on `/pi-brief` wired to shared Add/Edit dependency dialogs — *depends on `T017, T024`*
+- [x] **T030** `[P]` `[US1, US3]` Build `Dependencies` card on `/pi-brief` wired to shared Add/Edit dependency dialogs — *depends on `T017, T024`*
   - **Target files/components**: `src/ui/pi-brief/DependenciesBriefCard.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v7.1.zip → prototype/PIBrief.dc.html#L174-L191`, `screenshots/04-team-pi-brief.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -439,7 +440,7 @@
   - **Provenance**: lifted from prototype CSS (adapted with canonical F010 labels + `Done` cue + `D-Q3` tooltips per `D4`).
   - **Done when**: Tier 1 geometry checks pass (`T033`) and Tier 2 screenshots are reviewed against Board `4`.
 
-- [ ] **T031** `[P]` `[US4]` Build `Risks` card, `Raise a risk` / `Edit risk` dialogs, `Link items` dialog, and confirmed `Delete risk` dialog — *depends on `T024`*
+- [x] **T031** `[P]` `[US4]` Build `Risks` card, `Raise a risk` / `Edit risk` dialogs, `Link items` dialog, and confirmed `Delete risk` dialog — *depends on `T024`*
   - **Target files/components**: `src/ui/pi-brief/RisksCard.tsx`, `src/ui/pi-brief/RiskDialog.tsx`, `src/ui/pi-brief/LinkRiskItemsDialog.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v7.1.zip → prototype/PIBrief.dc.html#L192-L204,#L279-L318`, `prototype/PIBriefDialogs.dc.html#L25-L27`, `screenshots/04-team-pi-brief.png`, `screenshots/04b-team-pi-brief-risk-dialog.png`, `screenshots/04.3-team-pi-brief-dialogs.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -447,7 +448,7 @@
   - **Provenance**: lifted from prototype CSS (adapted to CSS Modules + `MutationDialog`, documenting `D6`, `D9`).
   - **Done when**: Tier 1 geometry checks pass (`T033`) and Tier 2 screenshots are reviewed against Boards `4`, `4b`, `4.3`.
 
-- [ ] **T032** `[US5]` Integrate `Linked → PI objective` & `Risks` into Feature Detail Page and extend Feature, `/projects` Registry, and Work Item Delete/Move Team confirmation modals — *depends on `T017, T023, T028, T031`*
+- [x] **T032** `[US5]` Integrate `Linked → PI objective` & `Risks` into Feature Detail Page and extend Feature, `/projects` Registry, and Work Item Delete/Move Team confirmation modals — *depends on `T017, T023, T028, T031`*
   - **Target files/components**: `src/ui/features/FeaturePageWorkspace.tsx`, `src/ui/features/FeatureImpactConfirmModal.tsx`, `src/ui/features/feature-page.module.css`, `src/ui/registry/FeatureDetailModal.tsx`, `src/ui/registry/DeleteConfirmModal.tsx`, `src/ui/registry/FeaturesPanel.tsx`, `src/ui/registry/RegistryWorkspace.tsx`, `src/ui/work-items/DeleteWorkItemDialog.tsx`, `src/ui/work-items/MoveTeamDialog.tsx`
   - **Match**: `docs/handoffs/azusa-handoff-v7.1.zip → prototype/WorkItemFeature.dc.html#L126-L135`, `screenshots/05w-f-work-item-feature.png`
   - **Breakpoints**: `1440`, `1024`, `768`
@@ -458,7 +459,7 @@
   - **Provenance**: lifted from prototype CSS (extending existing `feature-page.module.css`, registry modals, and work-item dialogs).
   - **Done when**: Tier 1 geometry checks pass (`T033`) and Tier 2 screenshots are reviewed against Board `5w-f`.
 
-- [ ] **T033** `[P]` `[US2–US6]` Add/update Slices 2–3 Playwright visual regression suites (`1440px`, `1024px`, `768px`) — *depends on `T028–T032`*
+- [x] **T033** `[P]` `[US2–US6]` Add/update Slices 2–3 Playwright visual regression suites (`1440px`, `1024px`, `768px`) — *depends on `T028–T032`*
   - **Target files/components**: `tests/visual/pi-brief.spec.ts`, `tests/visual/feature-page.spec.ts`
   - **Expected behavior**:
     - `pi-brief.spec.ts`: Tier 1 geometry, card alignment, ROAM & confidence palette contrast, zero horizontal overflow, and Tier 2 frozen-state screenshot capture across `1440px`, `1024px`, and `768px` for `/pi-brief` (all 6 cards, Capacity `Development` / `Raw` / `Sprints`, empty/zero-forecast states, Objective dialog, Record vote dialog, Add comment dialog, Raise/Edit risk dialog, Link items dialog).
@@ -467,7 +468,7 @@
   - **Validation/test location**: `npx playwright test tests/visual/pi-brief.spec.ts tests/visual/feature-page.spec.ts`.
   - **Out-of-scope files/components**: Slice 1 visual specs (verified in `T019`).
 
-- [ ] **T034** `[P]` `[US2–US6]` Add Slices 2–3 Playwright E2E & `@axe-core/playwright` suite covering `/pi-brief`, Feature integration, `/projects` impact modals, keyboard operation & edge cases — *depends on `T028–T032`*
+- [x] **T034** `[P]` `[US2–US6]` Add Slices 2–3 Playwright E2E & `@axe-core/playwright` suite covering `/pi-brief`, Feature integration, `/projects` impact modals, keyboard operation & edge cases — *depends on `T028–T032`*
   - **Target files/components**: `tests/e2e/pi-brief.spec.ts`
   - **Expected behavior**:
     - End-to-end verification of US2–US5:
@@ -484,11 +485,11 @@
   - **Validation/test location**: `npx playwright test tests/e2e/pi-brief.spec.ts`.
   - **Out-of-scope files/components**: Slice 1 E2E specs (verified in `T019`).
 
-- [ ] **T035** Phase Verification — Slices 2–3 Visual Fidelity, Accessibility & E2E — *depends on `T033, T034`*
+- [x] **T035** Phase Verification — Slices 2–3 Visual Fidelity, Accessibility & E2E — *depends on `T033, T034`*
   - **Validation/test location**: `npx playwright test tests/visual/pi-brief.spec.ts tests/visual/feature-page.spec.ts tests/e2e/pi-brief.spec.ts`, `npm run typecheck`, `npm run lint`.
 
 ### Phase Verification
-- [ ] Run `npx playwright test tests/visual/pi-brief.spec.ts tests/visual/feature-page.spec.ts tests/e2e/pi-brief.spec.ts`, `npm run typecheck`, and `npm run lint`.
+- [x] Run `npx playwright test tests/visual/pi-brief.spec.ts tests/visual/feature-page.spec.ts tests/e2e/pi-brief.spec.ts`, `npm run typecheck`, and `npm run lint`.
 - **Expected result**: All Slices 2–3 visual geometry checks, Tier 2 screenshot reviews, keyboard & `@axe-core/playwright` zero-violation checks (`1440px`/`1024px`/`768px`), and E2E journeys pass with zero regressions to F006–F010.
 - **Deferred verification**: Full repository regression suite reserved for Phase 08.
 
@@ -500,33 +501,33 @@
 
 **Purpose**: Synchronize release metadata (`0.14.0`) and update all affected living documentation per Constitution Principle VI and the Definition of Done.
 
-- [ ] **T036** `[US6]` Synchronize application version to `0.14.0`
+- [x] **T036** `[US6]` Synchronize application version to `0.14.0`
   - **Target files/components**: `package.json`, `package-lock.json` (root `version`), `src/persistence/version.ts` (and any version-pinning tests asserting `0.13.0`, e.g., About route tests)
   - **Expected behavior**: Bump `APP_VERSION`, `package.json` `version`, and root `package-lock.json` `version` from `0.13.0` to `0.14.0`.
   - **Constraints**: Keep `/api/about` metadata consistent via `APP_VERSION`.
 
-- [ ] **T037** `[US6]` Add `CHANGELOG.md` entry for `0.14.0` (F011 Team PI Brief)
+- [x] **T037** `[US6]` Add `CHANGELOG.md` entry for `0.14.0` (F011 Team PI Brief)
   - **Target files/components**: `CHANGELOG.md`
   - **Expected behavior**: Document F011 additions and changes: F010→v7.1 dependency workflow alignment (external successors, direction-aware undated auto-placement `D-Q1` vs. manual Landing Sprint placement, inter-Sprint date derivation `D-Q2`, direction reversal rules, shared Add/Edit/Delete dependency dialogs with optional internal Display name, clickable dependency names/lines/trackers, Team PI Board `+ New` menu), live six-card Team PI Brief at `/pi-brief` (PI Objectives with M:N Feature links & BV totals, strictly anonymous Confidence Vote tallies/history/comments, derived Features this PI with dynamic Sprint spans, reconciled Capacity `Development` with archived planned categories / FTE-adjusted `Raw` with Available-capacity fallback / `Sprints` with Committed+Buffer & hatched Stretch breakdown, cross-Team/external Dependencies with distinct Sprint-timing & calendar urgency `D-Q3` + `Done` cue, Team ROAM Risks with monotonic non-reused keys/links/history/outcomes/confirmed delete), Feature detail page `Linked → PI objective` & direct-only `Risks` + `/projects` registry impact modals with lifecycle reconciliation (`D-Q4`), live `team-pi-brief` Glossary route, and additive migration `0015_team_pi_brief.sql`.
 
-- [ ] **T038** `[P]` `[US6]` Update architecture docs, add ADR `0013-team-pi-brief.md`, and register it in `docs-completeness.test.ts`
+- [x] **T038** `[P]` `[US6]` Update architecture docs, add ADR `0013-team-pi-brief.md`, and register it in `docs-completeness.test.ts`
   - **Target files/components**: `docs/architecture/domain-model.md`, `docs/architecture/data-dictionary.md`, `docs/architecture/overview.md`, `docs/architecture/decisions/0013-team-pi-brief.md`, `tests/unit/docs-completeness.test.ts`
   - **Expected behavior**: Document new PI Brief entities (`pi_objectives`, `pi_objective_features`, anonymous `confidence_votes` & `vote_comments`, `risk_key_counters` cascading on Team/PI delete, `risks`, `risk_links`, `risk_history_events`), altered `external_dependencies` (`direction`, `landing_sprint_manual`, post-`0015` `last_arrived_at`), migration `0015`, `APP_VERSION = 0.14.0`, F011/F012 boundary & deferred Export/Present (`A1`), direction-aware undated auto-placement & inter-Sprint date derivation (`A2`, `D-Q1`, `D-Q2`), completed predecessor `Done` cue, internal Display name & distinct incoming external brief statuses (`A3`, `D-Q3`), Title-only risks / confirmed Delete / direct-only Feature risks / PI-change risk-link reconciliation (`A4`, `D-Q4`), FTE-adjusted Raw capacity & Sprints Buffer breakdown (`A5`), shared `isWorkItemInTeamPi` rule, and polymorphic `risk_links` reconciliation; register `0013-team-pi-brief.md` in `tests/unit/docs-completeness.test.ts`.
 
-- [ ] **T039** `[P]` `[US6]` Update `docs/REPO_MAP.md`, `README.md`, and `docs/operations/database-and-recovery.md`
+- [x] **T039** `[P]` `[US6]` Update `docs/REPO_MAP.md`, `README.md`, and `docs/operations/database-and-recovery.md`
   - **Target files/components**: `docs/REPO_MAP.md`, `README.md`, `docs/operations/database-and-recovery.md`
   - **Expected behavior**: Add F011 module entries (`src/domain/pi-brief/`, `src/domain/capacity/raw.ts`, `src/application/pi-brief/`, `src/persistence/schema/pi-brief.ts`, `src/app/pi-brief/`, `src/app/api/pi-brief/`, `src/ui/pi-brief/`, migration `0015`), update implemented feature summary in `README.md`, and update migration notes in `database-and-recovery.md` if applicable.
 
-- [ ] **T040** `[US6]` Synchronize `docs/feature-roadmap.md` status text for F011
+- [x] **T040** `[US6]` Synchronize `docs/feature-roadmap.md` status text for F011
   - **Target files/components**: `docs/feature-roadmap.md`
   - **Expected behavior**: Reflect F011 as implemented / pending operator UAT (noting Export PDF & Present deferred per `A1`) without altering unrelated roadmap rows.
   - **Constraints**: **Do NOT check the F011 completion checkbox before explicit operator UAT acceptance.**
 
-- [ ] **T041** `[US6]` Run Release Prep sanity checks — *depends on `T036–T040`*
+- [x] **T041** `[US6]` Run Release Prep sanity checks — *depends on `T036–T040`*
   - **Expected behavior**: Verify version consistency (`0.14.0`) across `package.json`, `package-lock.json`, and `src/persistence/version.ts`; inspect updated docs for stale references or duplicated specification content; run `npx vitest run tests/unit/docs-completeness.test.ts tests/unit/glossary-integrity.test.ts`.
 
 ### Phase Verification
-- [ ] Run `npx vitest run tests/unit/docs-completeness.test.ts tests/unit/glossary-integrity.test.ts` and inspect `git diff` across docs and version files.
+- [x] Run `npx vitest run tests/unit/docs-completeness.test.ts tests/unit/glossary-integrity.test.ts` and inspect `git diff` across docs and version files.
 - **Expected result**: Version `0.14.0` is synchronized everywhere, Glossary and docs completeness tests pass, and the F011 roadmap completion box remains unchecked pending operator UAT.
 
 **Checkpoint**: Release metadata and affected living documentation are synchronized.

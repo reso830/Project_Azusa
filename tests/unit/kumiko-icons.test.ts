@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { KumikoIcon } from '@/ui/icons/KumikoIcon';
 import { kumikoIcons } from '@/ui/icons/kumiko-icons';
 
-it('contains the 51 handoff icon keys', () => {
+it('contains the 54 handoff icon keys', () => {
   expect(Object.keys(kumikoIcons)).toEqual([
     'projects',
     'team-board',
@@ -31,6 +31,8 @@ it('contains the 51 handoff icon keys', () => {
     'check',
     'close',
     'arrow-right',
+    'direction-in',
+    'direction-out',
     'drag',
     'legend',
     'dependency',
@@ -56,6 +58,7 @@ it('contains the 51 handoff icon keys', () => {
     'location',
     'clock',
     'members',
+    'work-item',
     'asanoha',
   ]);
 });

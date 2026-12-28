@@ -15,7 +15,8 @@ import { PiBoardCanvas } from './PiBoardCanvas';
 import { BufferDialog } from './BufferDialog';
 import { BoardLinesDropdown, type LinesMode } from './BoardLinesDropdown';
 import { AddDependencyDialog } from '../dependencies/AddDependencyDialog';
-import { EditExternalDependencyModal } from '../dependencies/EditExternalDependencyModal';
+import { EditDependencyDialog } from '../dependencies/EditDependencyDialog';
+import type { DependencyRef } from '../dependencies/types';
 import s from './pi-board.module.css';
 export type Write = (
   path: string,
@@ -65,10 +66,10 @@ function Board({
   const [filters, toggle] = useState(false);
   const [highlight, set] = useState<string[]>([]);
   const [modal, show] = useState<
-    'create' | 'checks' | 'buffer' | 'external' | PiBoardBufferCard
+    'create' | 'checks' | 'buffer' | 'dependency' | PiBoardBufferCard
   >();
   const [item, open] = useState<string>();
-  const [tracker, edit] = useState<string>();
+  const [dependency, edit] = useState<DependencyRef>();
   const [lines, setLines] = useState<LinesMode>('all');
   const [located, locate] = useState<string>();
   const [level, scale] = useState<number | null>(1);
@@ -205,21 +206,18 @@ function Board({
           Legend
         </button>
         <BoardLegendPopover board={board} />
-        <button disabled={!board.sprints.length} onClick={() => show('buffer')}>
-          + Buffer
-        </button>
         <button
           className={s.primary + ' ' + s.addButton}
           popoverTarget="add-menu"
           aria-haspopup="menu"
         >
-          + Work item
+          + New <KumikoIcon name="chevron" size={16} />
         </button>
         <div
           id="add-menu"
           popover="auto"
           role="menu"
-          aria-label="Add"
+          aria-label="New"
           className={s.pop + ' ' + s.menu + ' ' + s.addMenu}
         >
           <button
@@ -228,16 +226,36 @@ function Board({
             popoverTargetAction="hide"
             onClick={() => show('create')}
           >
+            <KumikoIcon name="work-item" size={18} />
             Work item
           </button>
           <button
             role="menuitem"
             popoverTarget="add-menu"
             popoverTargetAction="hide"
-            disabled={board.view !== 'stories' || !board.workItems.length}
-            onClick={() => show('external')}
+            disabled={!board.sprints.length}
+            title={
+              board.sprints.length ? undefined : 'Add Sprints to this PI first'
+            }
+            onClick={() => show('buffer')}
           >
-            External dependency
+            <KumikoIcon name="commit-buffer" size={18} />
+            Buffer
+          </button>
+          <button
+            role="menuitem"
+            popoverTarget="add-menu"
+            popoverTargetAction="hide"
+            disabled={board.view !== 'stories'}
+            title={
+              board.view === 'stories'
+                ? undefined
+                : 'Switch to the Stories view to add a dependency'
+            }
+            onClick={() => show('dependency')}
+          >
+            <KumikoIcon name="dependency" size={18} />
+            Dependency
           </button>
         </div>
       </div>
@@ -275,9 +293,10 @@ function Board({
             highlight={highlight}
             busy={busy}
             write={write}
+            refresh={reload}
             open={open}
             edit={show}
-            openExternal={edit}
+            editDependency={edit}
             lines={lines}
             located={located}
             clearLocated={() => locate(undefined)}
@@ -336,18 +355,10 @@ function Board({
           onMutated={reload}
         />
       )}
-      {modal === 'external' && (
+      {modal === 'dependency' && (
         <AddDependencyDialog
-          mode="board_external"
           trainId={board.team.trainId}
-          piId={piId}
-          boardTeamId={teamId}
-          consumers={board.workItems}
-          sprints={board.sprints.map((c) => ({
-            id: c.iterationId,
-            name: c.name,
-          }))}
-          timeZone={tz}
+          scope={{ teamId, piId }}
           close={close}
           saved={() => {
             close();
@@ -355,15 +366,9 @@ function Board({
           }}
         />
       )}
-      {tracker && (
-        <EditExternalDependencyModal
-          externalDependencyId={tracker}
-          trainId={board.team.trainId}
-          sprints={board.sprints.map((c) => ({
-            id: c.iterationId,
-            name: c.name,
-          }))}
-          timeZone={tz}
+      {dependency && (
+        <EditDependencyDialog
+          dependency={dependency}
           close={() => edit(undefined)}
           saved={reload}
         />

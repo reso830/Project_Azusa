@@ -4,7 +4,12 @@ import {
 } from '../pi-board/placement-store';
 import { externalDependencies } from '@/persistence/schema/dependencies';
 import { buffers } from '@/persistence/schema/pi-board';
-import { and, asc, eq, exists, or } from 'drizzle-orm';
+import { and, asc, eq, exists, isNull, or } from 'drizzle-orm';
+import { guardPiBriefReferences } from '../pi-brief/brief-guards';
+import {
+  reconcileDatedExternalLandingSprintsForArtInTx,
+  reconcileUndatedExternalLandingSprintsInTx,
+} from '../dependencies/external-placement-reconcile';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { resolveActor } from '../../domain/audit/actor';
 import {
@@ -39,6 +44,7 @@ import { guardWorkItemReferences } from '../work-items/work-item-store';
 import {
   ConflictError,
   type OrganizationOptions,
+  type OrganizationTransaction,
   requireActive,
   requireRecord,
   validate,
@@ -48,6 +54,29 @@ import {
 
 type Pi = typeof pis.$inferSelect;
 type Iteration = typeof iterations.$inferSelect;
+
+async function reconcileCadence(
+  tx: OrganizationTransaction,
+  trainId: string,
+  actor: string,
+) {
+  await reconcileDatedExternalLandingSprintsForArtInTx(tx, trainId, actor);
+  const rows = await tx
+    .select({ id: externalDependencies.id })
+    .from(externalDependencies)
+    .where(
+      and(
+        eq(externalDependencies.trainId, trainId),
+        isNull(externalDependencies.expectedDate),
+        eq(externalDependencies.landingSprintManual, false),
+      ),
+    );
+  await reconcileUndatedExternalLandingSprintsInTx(
+    tx,
+    rows.map((row) => row.id),
+    actor,
+  );
+}
 
 async function getPi(db: PgliteDatabase, id: string) {
   return requireRecord(await db.select().from(pis).where(eq(pis.id, id)), 'PI');
@@ -232,7 +261,7 @@ export async function updatePi(
           [{ id, name }],
         );
       }
-      return requireRecord(
+      const updated = requireRecord(
         await tx
           .update(pis)
           .set({ ...data, updatedBy: resolveActor(options.actor) })
@@ -240,6 +269,9 @@ export async function updatePi(
           .returning(),
         'PI',
       );
+      if (updated.recordStatus !== pi.recordStatus)
+        await reconcileCadence(tx, pi.trainId, updated.updatedBy);
+      return updated;
     },
     'A PI with this name already exists in this ART.',
   );
@@ -255,6 +287,7 @@ export async function deletePi(
     db,
     async (tx) => {
       await guardWorkItemReferences(tx, eq(workItems.piId, id), 'PI');
+      await guardPiBriefReferences(tx, { piId: id });
       if (await tx.$count(features, eq(features.piId, id)))
         throw new ConflictError(
           'Reassign or remove this PI’s Features before deleting it.',
@@ -366,13 +399,19 @@ export async function createIteration(
       const pi = await getPi(tx, id);
       requireActive(pi, 'PI');
       await validateIteration(tx, data, pi);
-      return requireRecord(
+      const created = requireRecord(
         await tx
           .insert(iterations)
           .values({ ...data, piId: id, createdBy: actor, updatedBy: actor })
           .returning(),
         'Iteration',
       );
+      await reconcileDatedExternalLandingSprintsForArtInTx(
+        tx,
+        pi.trainId,
+        actor,
+      );
+      return created;
     },
     'An Iteration with this name already exists in this PI.',
   );
@@ -429,7 +468,7 @@ export async function updateIteration(
             );
         }
       }
-      return requireRecord(
+      const updated = requireRecord(
         await tx
           .update(iterations)
           .set({ ...data, updatedBy: resolveActor(options.actor) })
@@ -437,6 +476,13 @@ export async function updateIteration(
           .returning(),
         'Iteration',
       );
+      if (
+        updated.recordStatus !== iteration.recordStatus ||
+        updated.startDate !== iteration.startDate ||
+        updated.endDate !== iteration.endDate
+      )
+        await reconcileCadence(tx, pi.trainId, updated.updatedBy);
+      return updated;
     },
     'An Iteration with this name already exists in this PI.',
   );
@@ -446,6 +492,7 @@ export async function deleteIteration(db: PgliteDatabase, iterationId: string) {
   const { id } = validate(IdPathSchema, { id: iterationId });
   return writeOrganization(db, async (tx) => {
     await guardBufferReferences(tx, eq(buffers.iterationId, id), 'Sprint');
+    await guardPiBriefReferences(tx, { iterationId: id });
     await guardExternalDependencyReferences(
       tx,
       eq(externalDependencies.landingSprintId, id),
@@ -461,10 +508,17 @@ export async function deleteIteration(db: PgliteDatabase, iterationId: string) {
       throw new ConflictError('This Iteration has overhead deductions.');
     if (await tx.$count(sprintCeremonies, eq(sprintCeremonies.iterationId, id)))
       throw new ConflictError('This Iteration has Sprint ceremonies.');
-    return requireRecord(
+    const deleted = requireRecord(
       await tx.delete(iterations).where(eq(iterations.id, id)).returning(),
       'Iteration',
     );
+    const pi = await getPi(tx, deleted.piId);
+    await reconcileDatedExternalLandingSprintsForArtInTx(
+      tx,
+      pi.trainId,
+      resolveActor(),
+    );
+    return deleted;
   });
 }
 

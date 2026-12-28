@@ -21,7 +21,7 @@ import { EXTERNAL_DEPENDENCIES_LANE } from '@/domain/pi-board/buffers';
 import { copyMigrationsThrough } from '../support/backup-fixture';
 
 const baseline = '0013_optional_buffer_holder';
-const latest = '0014_dependencies_delivery_flow';
+const latest = '0015_team_pi_brief';
 
 async function snapshot(client: PGlite) {
   const { rows } = await client.query<{ tablename: string }>(
@@ -130,7 +130,7 @@ it('preserves populated 0013, upgrades constraints and restores all dependency r
     const { client, db } = await getDbContext(options);
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       latestTag: latest,
-      count: 15,
+      count: 16,
       applied: true,
     });
     expect(await snapshot(client)).toEqual({
@@ -138,6 +138,14 @@ it('preserves populated 0013, upgrades constraints and restores all dependency r
       external_dependencies: [],
       work_item_dependencies: [],
       work_item_external_dependencies: [],
+      confidence_votes: [],
+      pi_objective_features: [],
+      pi_objectives: [],
+      risk_history_events: [],
+      risk_key_counters: [],
+      risk_links: [],
+      risks: [],
+      vote_comments: [],
     });
     await db.insert(workItemDependencies).values({
       fromWorkItemId: 'api',

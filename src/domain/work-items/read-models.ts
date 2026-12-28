@@ -1,3 +1,4 @@
+import type { FeatureLinkedRiskSummary } from '../pi-brief/read-models';
 import type { FeatureColorToken } from '../registry/feature-palette';
 import type {
   ChecklistKind,
@@ -155,8 +156,18 @@ interface WorkItemPickerOptions {
   milestones: readonly (PickerOption & { date: string })[];
 }
 
+type AffectedRiskLinks = readonly {
+  riskId: string;
+  riskKey: string;
+  title: string;
+  roamStatus: FeatureLinkedRiskSummary['roamStatus'];
+  linkTypes: ('work_item' | 'internal_dependency' | 'external_dependency')[];
+}[];
+
 export interface WorkItemDetail extends WorkItemSummary {
   dependencies: import('../dependencies').WorkItemDependenciesView;
+  affectedRiskLinksOnDelete: AffectedRiskLinks;
+  affectedRiskLinksOnTeamMove: AffectedRiskLinks;
   mutationVersion: number;
   createdByDuplicate: boolean;
   closeActionLabel: string;

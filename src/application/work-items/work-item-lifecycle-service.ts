@@ -1,6 +1,17 @@
 import { invalidateWorkItemBoardPlacementsInTx } from '../pi-board/placement-store';
 import {
+  linkedExternalIdsInTx,
+  reconcileUndatedExternalLandingSprintsInTx,
+} from '../dependencies/external-placement-reconcile';
+import {
+  affectedWorkItemRisksInTx,
+  reconcileIrrelevantDependencyRiskLinksInTx,
+  reconcileRiskLinksForTargetsInTx,
+} from '../pi-brief/brief-guards';
+import {
   copyWorkItemDependenciesInTx,
+  lockCounterparts,
+  lockedExternals,
   prepareDependencyDeletion,
 } from '../dependencies/dependency-service';
 import { asc, eq } from 'drizzle-orm';
@@ -11,6 +22,7 @@ import {
   ChangeTypeSchema,
   CloseWorkItemSchema,
   deriveWorkItemLayout,
+  DeleteWorkItemSchema,
   DuplicateWorkItemSchema,
   findIncompleteCloseItems,
   isRemovedReasonForType,
@@ -34,6 +46,7 @@ import {
 } from '@/persistence/schema';
 import {
   ConflictError,
+  PreviewConflict,
   requireActive,
   requireRecord,
   validate,
@@ -52,6 +65,7 @@ import {
   getCategory,
   getWorkflow,
   insertWorkItem,
+  linkedInternalIdsInTx,
   lockEditableWorkItem,
   lockItemWithTeamLock,
   lockWorkItem,
@@ -249,6 +263,44 @@ export async function restoreWorkItem(
   });
 }
 
+type Confirmation = typeof DeleteWorkItemSchema._output;
+
+async function verifyWorkItemImpact(
+  tx: OrganizationTransaction,
+  item: WorkItem,
+  operation: 'delete' | 'move',
+  confirmation: Confirmation,
+) {
+  const { expectedMutationVersion, expectedAffectedRiskIds: ids } =
+    confirmation;
+  const stale =
+    expectedMutationVersion !== undefined &&
+    item.mutationVersion !== expectedMutationVersion;
+  if (!stale && !ids) return;
+  // Lock order: work items, external dependencies, risks.
+  if (operation === 'delete') await lockCounterparts(tx, item.id);
+  const external = await lockedExternals(tx, item.id);
+  const currentAffectedRisks = await affectedWorkItemRisksInTx(
+    tx,
+    [item.id],
+    await linkedInternalIdsInTx(tx, item.id),
+    external.map((e) => e.id),
+    operation,
+  );
+  if (
+    stale ||
+    (ids &&
+      (new Set(ids).size !== currentAffectedRisks.length ||
+        currentAffectedRisks.some((r) => !ids.includes(r.riskId))))
+  )
+    throw new PreviewConflict(
+      'Work item changed since preview; refresh ' +
+        (operation === 'move' ? 'Move' : 'Delete') +
+        ' dialog before confirming',
+      { currentAffectedRisks },
+    );
+}
+
 async function deleteLockedItem(
   tx: OrganizationTransaction,
   item: WorkItem,
@@ -260,19 +312,55 @@ async function deleteLockedItem(
     throw new ConflictError('In a PI or Sprint commitment: use Remove.');
   await invalidateWorkItemBoardPlacementsInTx(tx, [item.id]);
   await prepareDependencyDeletion(tx, item.id, actor);
+  const external = await linkedExternalIdsInTx(tx, item.id);
+  const summary = 'Work item ' + item.workItemKey + ' deleted';
+  await reconcileRiskLinksForTargetsInTx(
+    tx,
+    'internal_dependency',
+    await linkedInternalIdsInTx(tx, item.id),
+    actor,
+    summary,
+  );
+  await reconcileIrrelevantDependencyRiskLinksInTx(
+    tx,
+    [],
+    external,
+    actor,
+    summary,
+    item.id,
+  );
+  await reconcileRiskLinksForTargetsInTx(
+    tx,
+    'work_item',
+    [item.id],
+    actor,
+    summary,
+  );
+  await reconcileUndatedExternalLandingSprintsInTx(
+    tx,
+    external,
+    actor,
+    item.id,
+  );
   await tx.delete(workItems).where(eq(workItems.id, item.id));
   return { id: item.id, workItemKey: item.workItemKey };
 }
 
-export function deleteWorkItem(
+export async function deleteWorkItem(
   db: PgliteDatabase,
   id: string,
+  input: unknown = {},
   options: WorkItemOptions = {},
 ) {
-  return workItemWrite(db, async (tx, actor) => ({
-    deleted: true as const,
-    ...(await deleteLockedItem(tx, await lockWorkItem(tx, id), options, actor)),
-  }));
+  const confirmation = validate(DeleteWorkItemSchema, input);
+  return workItemWrite(db, async (tx, actor) => {
+    const item = await lockWorkItem(tx, id);
+    await verifyWorkItemImpact(tx, item, 'delete', confirmation);
+    return {
+      deleted: true as const,
+      ...(await deleteLockedItem(tx, item, options, actor)),
+    };
+  });
 }
 
 export function undoDuplicateWorkItem(
@@ -405,10 +493,7 @@ export async function moveWorkItemTeam(
   return workItemWrite(db, async (tx, actor) => {
     const item = await lockItemWithTeamLock(tx, id, data.targetTeamId);
     await assertWorkItemEditable(tx, item);
-    if (item.mutationVersion !== data.expectedMutationVersion)
-      throw new ConflictError(
-        'Work item changed since preview; refresh Move dialog before confirming',
-      );
+    await verifyWorkItemImpact(tx, item, 'move', data);
     if (item.teamId === data.targetTeamId)
       throw new ValidationError('Choose a different Team.');
     const train = requireRecord(

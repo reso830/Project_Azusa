@@ -23,7 +23,10 @@ export function ExternalTrackerCard({
       <button className="nodrag" onClick={open} aria-label={'Edit ' + c.title}>
         {c.title}
       </button>
-      <For items={c.consumingWorkItems} />
+      <For
+        items={c.consumingWorkItems}
+        label={c.direction === 'successor' ? 'Waits on' : undefined}
+      />
     </article>
   );
 }

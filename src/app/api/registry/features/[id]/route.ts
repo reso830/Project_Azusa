@@ -3,7 +3,11 @@ import {
   getFeatureDetail,
   updateFeatureWithImpact,
 } from '@/application/registry/registry-service';
-import { UpdateFeatureSchema } from '@/domain/registry/schemas';
+import {
+  DeleteFeatureSchema,
+  UpdateFeatureSchema,
+} from '@/domain/registry/schemas';
+import { itemBodyHandler } from '@/app/api/work-items/http';
 import {
   organizationDb,
   organizationResponse,
@@ -31,10 +35,6 @@ export function PATCH(request: Request, context: OrganizationRouteContext) {
   });
 }
 
-export function DELETE(request: Request, context: OrganizationRouteContext) {
-  return organizationResponse(async () => {
-    requireNoQuery(request);
-    const id = await readId(context);
-    return deleteFeature(await organizationDb(), id);
-  });
-}
+export const DELETE = itemBodyHandler(DeleteFeatureSchema, deleteFeature, {
+  optional: true,
+});

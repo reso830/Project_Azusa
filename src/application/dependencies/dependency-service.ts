@@ -2,6 +2,8 @@ import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import type { PgliteDatabase as Db } from 'drizzle-orm/pglite';
 import {
   workItems as w,
+  boardPlacements,
+  features,
   workItemDependencies as edges,
   externalDependencies as ext,
   workItemExternalDependencies as links,
@@ -11,11 +13,13 @@ import {
   validateInternalDependency,
   CreateInternalDependencySchema,
   UpdateInternalDependencySchema,
+  DeleteInternalDependencySchema,
   DependencyCandidatesQuerySchema,
   evaluateInternalDependencyTiming,
 } from '@/domain/dependencies';
 import {
   ConflictError,
+  PreviewConflict,
   ValidationError,
   requireRecord,
   validate,
@@ -27,6 +31,13 @@ import {
   type WorkItemOptions,
 } from '../work-items/work-item-store';
 import { readEndpoints, describeEdge } from './dependency-read-service';
+import { isWorkItemInTeamPi } from '@/domain/pi-brief';
+import {
+  listRisksLinkedToTargetInTx,
+  reconcileIrrelevantDependencyRiskLinksInTx,
+  reconcileRiskLinksForTargetsInTx,
+} from '../pi-brief/brief-guards';
+import { reconcileUndatedExternalLandingSprintsInTx } from './external-placement-reconcile';
 
 type Edge = typeof edges.$inferSelect;
 type Item = Awaited<ReturnType<typeof readEndpoints>>[number];
@@ -45,9 +56,10 @@ async function history(
   to: Item,
   event: 'dependency_added' | 'dependency_updated' | 'dependency_removed',
   deletedId?: string,
+  skipIds: readonly string[] = [],
 ) {
   for (const item of [from, to]) {
-    if (item.id === deletedId) continue;
+    if (item.id === deletedId || skipIds.includes(item.id)) continue;
     const other = item === from ? to : from;
     const action =
       event === 'dependency_added'
@@ -126,42 +138,111 @@ export async function createInternalDependency(
   _options?: WorkItemOptions,
 ) {
   void _options; // Internal timing depends only on Sprint bounds, independent of today.
-  const data = validate(CreateInternalDependencySchema, input);
+  const { briefContext, ...data } = validate(
+    CreateInternalDependencySchema,
+    input,
+  );
   return workItemWrite(db, async (tx, actor) => {
     await lockGraph(tx);
     const { from, to } = await endpoints(tx, data);
-    if (from.isRemoved || to.isRemoved)
-      throw new ConflictError('Cannot link a Removed work item.');
-    const error = validateInternalDependency(
-      await tx
-        .select({
-          fromWorkItemId: edges.fromWorkItemId,
-          toWorkItemId: edges.toWorkItemId,
-        })
-        .from(edges),
-      data,
-    );
-    if (error?.code === 'self')
-      throw new ValidationError('A work item cannot depend on itself.');
-    if (error?.code === 'duplicate')
-      throw new ConflictError('This dependency already exists.');
-    if (error?.code === 'cycle') {
-      const keys = new Map(
-        (
-          await tx
-            .select({ id: w.id, key: w.workItemKey })
-            .from(w)
-            .where(inArray(w.id, error.path))
-        ).map((r) => [r.id, r.key]),
+    if (
+      briefContext &&
+      ![from, to].some((i) =>
+        isWorkItemInTeamPi(i, briefContext.teamId, briefContext.piId),
+      )
+    )
+      throw new ValidationError(
+        'Select a work item in the selected Team and PI.',
       );
-      const path = error.path.map((id) => keys.get(id));
-      throw new ConflictError(
-        'This would create a circular dependency (' + path.join(' → ') + ').',
-        [{ code: 'CYCLE_DETECTED', path }],
-      );
-    }
+    await assertValidPair(tx, from, to);
     return insertEdge(tx, actor, data, from, to);
   });
+}
+
+function graphEdges(tx: Tx, excludeId?: string) {
+  return tx
+    .select({
+      fromWorkItemId: edges.fromWorkItemId,
+      toWorkItemId: edges.toWorkItemId,
+    })
+    .from(edges)
+    .where(excludeId ? ne(edges.id, excludeId) : undefined);
+}
+
+async function assertValidPair(
+  tx: Tx,
+  from: Item,
+  to: Item,
+  excludeId?: string,
+) {
+  if (from.isRemoved || to.isRemoved)
+    throw new ConflictError('Cannot link a Removed work item.');
+  const error = validateInternalDependency(await graphEdges(tx, excludeId), {
+    fromWorkItemId: from.id,
+    toWorkItemId: to.id,
+  });
+  if (error?.code === 'self')
+    throw new ValidationError('A work item cannot depend on itself.');
+  if (error?.code === 'duplicate')
+    throw new ConflictError('This dependency already exists.');
+  if (error?.code === 'cycle') {
+    const keys = new Map(
+      (
+        await tx
+          .select({ id: w.id, key: w.workItemKey })
+          .from(w)
+          .where(inArray(w.id, error.path))
+      ).map((r) => [r.id, r.key]),
+    );
+    const path = error.path.map((id) => keys.get(id));
+    throw new ConflictError(
+      'This would create a circular dependency (' + path.join(' → ') + ').',
+      [{ code: 'CYCLE_DETECTED', path }],
+    );
+  }
+}
+
+async function lockedDependency(
+  tx: Tx,
+  id: string,
+  expected: {
+    expectedFromWorkItemId: string;
+    expectedToWorkItemId: string;
+    expectedLinkedRiskIds?: string[];
+  },
+) {
+  await lockGraph(tx);
+  const edge = requireRecord(
+    await tx.select().from(edges).where(eq(edges.id, id)).for('update'),
+    'Dependency',
+  );
+  const currentLinkedRisks = expected.expectedLinkedRiskIds
+    ? await listRisksLinkedToTargetInTx(tx, 'internal_dependency', id)
+    : undefined;
+  const riskIds = new Set(expected.expectedLinkedRiskIds);
+  if (
+    edge.fromWorkItemId !== expected.expectedFromWorkItemId ||
+    edge.toWorkItemId !== expected.expectedToWorkItemId ||
+    (currentLinkedRisks &&
+      (riskIds.size !== currentLinkedRisks.length ||
+        currentLinkedRisks.some((r) => !riskIds.has(r.id))))
+  )
+    throw new PreviewConflict('Dependency changed. Refresh and try again.', {
+      currentFromWorkItemId: edge.fromWorkItemId,
+      currentToWorkItemId: edge.toWorkItemId,
+      currentLinkedRisks,
+    });
+  return edge;
+}
+async function invalidateMirrors(tx: Tx, ids: string[]) {
+  await tx
+    .delete(boardPlacements)
+    .where(
+      and(
+        eq(boardPlacements.subjectType, 'cross_team_mirror'),
+        inArray(boardPlacements.subjectId, ids),
+      ),
+    );
 }
 
 export async function updateInternalDependency(
@@ -171,27 +252,72 @@ export async function updateInternalDependency(
 ) {
   const data = validate(UpdateInternalDependencySchema, input);
   return workItemWrite(db, async (tx, actor) => {
+    const previous = await lockedDependency(tx, id, data);
+    const fromWorkItemId = data.fromWorkItemId ?? previous.fromWorkItemId;
+    const toWorkItemId = data.toWorkItemId ?? previous.toWorkItemId;
+    const { from, to } = await endpoints(tx, { fromWorkItemId, toWorkItemId });
+    await assertValidPair(tx, from, to, id);
     const edge = requireRecord(
       await tx
         .update(edges)
-        .set({ ...data, updatedBy: actor })
+        .set({
+          fromWorkItemId,
+          toWorkItemId,
+          name: data.name,
+          note: data.note,
+          updatedBy: actor,
+        })
         .where(eq(edges.id, id))
         .returning(),
       'Dependency',
     );
-    const { from, to } = await endpoints(tx, edge);
+    if (
+      previous.fromWorkItemId !== from.id ||
+      previous.toWorkItemId !== to.id
+    ) {
+      const old = await endpoints(tx, previous);
+      await history(
+        tx,
+        actor,
+        previous,
+        old.from,
+        old.to,
+        'dependency_removed',
+        undefined,
+        [from.id, to.id],
+      );
+      await reconcileIrrelevantDependencyRiskLinksInTx(
+        tx,
+        [id],
+        [],
+        actor,
+        'Dependency endpoints changed.',
+      );
+      await invalidateMirrors(tx, [previous.fromWorkItemId, from.id]);
+    }
     await history(tx, actor, edge, from, to, 'dependency_updated');
     return result(edge, from, to);
   });
 }
-export async function deleteInternalDependency(db: Db, id: string) {
+export async function deleteInternalDependency(
+  db: Db,
+  id: string,
+  input: unknown,
+) {
+  const data = validate(DeleteInternalDependencySchema, input);
   return workItemWrite(db, async (tx, actor) => {
-    const edge = requireRecord(
-      await tx.delete(edges).where(eq(edges.id, id)).returning(),
-      'Dependency',
-    );
+    const edge = await lockedDependency(tx, id, data);
     const { from, to } = await endpoints(tx, edge);
+    await reconcileRiskLinksForTargetsInTx(
+      tx,
+      'internal_dependency',
+      [id],
+      actor,
+      'Dependency deleted.',
+    );
     await history(tx, actor, edge, from, to, 'dependency_removed');
+    await tx.delete(edges).where(eq(edges.id, id));
+    await invalidateMirrors(tx, [from.id]);
     return { deletedId: id };
   });
 }
@@ -202,44 +328,60 @@ export async function searchDependencyCandidates(
   _options?: WorkItemOptions,
 ) {
   void _options; // Internal timing depends only on Sprint bounds, independent of today.
-  const { workItemId, direction, q, limit } = validate(
-    DependencyCandidatesQuerySchema,
-    input,
-  );
+  const {
+    workItemId,
+    direction: legacy,
+    role,
+    excludeDependencyId,
+    teamId,
+    piId,
+    q,
+    limit,
+  } = validate(DependencyCandidatesQuerySchema, input);
   return db.transaction(
     async (tx) => {
-      const current = requireRecord(
-        await readEndpoints(tx, eq(w.id, workItemId)),
-        'Work item',
+      const direction = role
+        ? role === 'predecessor'
+          ? 'needs'
+          : 'needed_by'
+        : legacy;
+      const current = workItemId
+        ? requireRecord(
+            await readEndpoints(tx, eq(w.id, workItemId)),
+            'Work item',
+          )
+        : null;
+      const graph =
+        current && direction ? await graphEdges(tx, excludeDependencyId) : [];
+      const preferred = and(
+        teamId ? eq(w.teamId, teamId) : undefined,
+        piId ? sql`coalesce(${w.piId},${features.piId})=${piId}` : undefined,
       );
-      const graph = await tx
-        .select({
-          fromWorkItemId: edges.fromWorkItemId,
-          toWorkItemId: edges.toWorkItemId,
-        })
-        .from(edges);
       const matches = await readEndpoints(
         tx,
         and(
-          ne(w.id, current.id),
+          current ? ne(w.id, current.id) : undefined,
           eq(w.isRemoved, false),
           q
             ? sql`(strpos(lower(${w.title}),lower(${q}))>0 or lower(${w.workItemKey})=lower(${q}))`
             : undefined,
         )!,
         limit,
+        preferred ? sql`case when ${preferred} then 0 else 1 end` : undefined,
       );
       return {
         candidates: matches.map((item) => {
-          const pair = normalizeDirectedDependency(
-            current.id,
-            item.id,
-            direction,
-          );
-          const error = validateInternalDependency(graph, pair);
+          const error =
+            current && direction
+              ? validateInternalDependency(
+                  graph,
+                  normalizeDirectedDependency(current.id, item.id, direction),
+                )
+              : undefined;
           const [p, s] =
             direction === 'needs' ? [item, current] : [current, item];
-          const timingPreview = evaluateInternalDependencyTiming(p, s);
+          const timingPreview =
+            p && s && direction ? evaluateInternalDependencyTiming(p, s) : null;
           const {
             id,
             workItemKey,
@@ -255,6 +397,11 @@ export async function searchDependencyCandidates(
           } = item;
           return {
             id,
+            featureId: item.featureId,
+            featureKey: item.featureKey,
+            featureName: item.featureName,
+            featureColorToken: item.featureColorToken,
+            piId: item.piId ?? item.featurePiId,
             workItemKey,
             itemType,
             title,
@@ -269,7 +416,7 @@ export async function searchDependencyCandidates(
             wouldCreateCycle: error?.code === 'cycle',
             timingPreview,
             timingAdvisory:
-              timingPreview === 'late'
+              timingPreview === 'late' && p && s
                 ? s.workItemKey +
                   ' (' +
                   s.sprintName +
@@ -287,7 +434,23 @@ export async function searchDependencyCandidates(
   );
 }
 
-async function lockedExternals(tx: Tx, id: string) {
+// Deleting an item writes history on its counterparts: lock them before externals.
+export async function lockCounterparts(tx: Tx, id: string) {
+  const pairs = await tx.select().from(edges).where(touching(id));
+  if (!pairs.length) return;
+  await tx
+    .select({ id: w.id })
+    .from(w)
+    .where(
+      inArray(
+        w.id,
+        pairs.flatMap((e) => [e.fromWorkItemId, e.toWorkItemId]),
+      ),
+    )
+    .orderBy(w.id)
+    .for('update');
+}
+export async function lockedExternals(tx: Tx, id: string) {
   return tx
     .select()
     .from(ext)
@@ -363,6 +526,7 @@ export async function copyWorkItemDependenciesInTx(
       createdBy: actor,
     });
     await bumpExternal(tx, e.id, actor);
+    await reconcileUndatedExternalLandingSprintsInTx(tx, [e.id], actor);
     await recordHistory(
       tx,
       copyId,

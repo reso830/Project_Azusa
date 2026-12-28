@@ -9,9 +9,15 @@ import type {
 } from './timing';
 
 type Item = { id: string; workItemKey: string; title: string };
-type RelatedItem = Item & { teamName: string; sprintName: string | null };
+type RelatedItem = Item & {
+  teamName: string;
+  sprintName: string | null;
+  isDone: boolean;
+};
+export type LinkedRisk = { id: string; riskKey: string; title: string };
 type InternalLink = {
   dependencyId: string;
+  linkedRisks: LinkedRisk[];
   displayName: string;
   timingStatus: DependencyTimingStatus;
 };
@@ -31,6 +37,10 @@ type WorkItemLink = InternalLink & {
 };
 type ExternalSummary = {
   externalDependencyId: string;
+  direction: 'predecessor' | 'successor';
+  landingSprintManual: boolean;
+  lastArrivedAt: Date | null;
+  linkedRisks: LinkedRisk[];
   title: string;
   provider: string;
   expectedDate: string | null;
@@ -87,20 +97,24 @@ export type PiBoardExternalTrackerCard = LaneCard &
   ExternalDetail & { landingSprintId: string; landingSprintName: string };
 export type PiBoardDependencyLine = {
   id: string;
+  dependencyId: string;
   fromNodeId: string;
-  toWorkItemId: string;
+  toNodeId: string;
+  toWorkItemId?: string;
   featureId: string | null;
   featureSwatchColor: string | null;
   style: 'same_feature' | 'cross_scope' | 'late';
 } & (
   | {
       kind: 'internal';
+      toNodeType: 'work_item';
       fromNodeType: 'work_item' | 'cross_team_mirror';
       timingStatus: DependencyTimingStatus;
     }
   | {
       kind: 'external';
-      fromNodeType: 'external_dependency';
+      fromNodeType: 'external_dependency' | 'work_item';
+      toNodeType: 'external_dependency' | 'work_item';
       timingStatus: ExternalTiming['sprintTimingStatus'];
     }
 );

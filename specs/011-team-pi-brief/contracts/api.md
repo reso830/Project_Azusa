@@ -116,6 +116,7 @@ Read-only aggregated read model for all six live cards of `/pi-brief`.
       items: {
         kind: 'internal' | 'external';
         dependencyId: string;
+        trainId: string; // the record's own ART, for `EditDependencyDialog`
         direction: 'in' | 'out';
         displayName: string;
         workItem: { id: string; workItemKey: string; title: string };
@@ -277,7 +278,7 @@ Every write endpoint under `/api/pi-brief/*` (`POST`/`PATCH`/`DELETE /api/pi-bri
 - **Body**: `{ expectedMutationVersion: int>=1, title?, provider?, contact?, expectedDate?, direction?: 'predecessor' | 'successor', status?: 'upcoming' | 'arrived', unlinkWorkItemIds?: uuid[], expectedLinkedWorkItemIds?: uuid[] }`.
 - **Rules**:
   - `status: 'arrived'` on an outgoing record (or combined with `direction: 'successor'`) returns `409 CONFLICT`.
-  - When `direction` changes: requires `expectedMutationVersion` AND exact `expectedLinkedWorkItemIds` set equality under lock (`409` on drift — matching `POST /api/external-dependencies/[id]/links`); sets `status = 'upcoming'` (preserving `lastArrivedAt`); invalidates tracker placements on all boards; if `expectedDate IS NULL && !landingSprintManual`, re-derives `landingSprintId` under the **new** direction (`D-Q1`, after applying any staged `unlinkWorkItemIds`).
+  - When `direction` changes: requires `expectedMutationVersion` AND exact `expectedLinkedWorkItemIds` set equality under lock (`409` with `{ currentLinkedWorkItems }` on drift — matching `POST /api/external-dependencies/[id]/links`); sets `status = 'upcoming'` (preserving `lastArrivedAt`); invalidates tracker placements on all boards; if `expectedDate IS NULL && !landingSprintManual`, re-derives `landingSprintId` under the **new** direction (`D-Q1`, after applying any staged `unlinkWorkItemIds`).
   - When `status` transitions to `'arrived'` (incoming only): sets `lastArrivedAt = now()`.
   - When `expectedDate` is explicitly provided:
     - Non-null → derives `landingSprintId` via `deriveLandingSprintIdAcrossArt` (`D-Q2`) and sets `landingSprintManual = false`.
@@ -290,7 +291,7 @@ Every write endpoint under `/api/pi-brief/*` (`POST`/`PATCH`/`DELETE /api/pi-bri
 - **`POST /api/external-dependencies/[id]/links`**:
   - Body: `{ workItemId: uuid, briefContext?: { teamId: uuid, piId: uuid }, flipDirectionConfirmed?: boolean, expectedMutationVersion?: int>=1, expectedLinkedWorkItemIds?: uuid[] }`.
   - When `briefContext` is provided (e.g., reusing an existing external dependency from `/pi-brief`), validates that `workItemId` satisfies `isWorkItemInTeamPi(workItem, briefContext.teamId, briefContext.piId)` (`400` otherwise).
-  - When `flipDirectionConfirmed === true` (board line-draw **Swap** on an outside-Azusa tracker): **requires** `expectedMutationVersion` AND exact `expectedLinkedWorkItemIds` set equality under lock (`409` on drift — identical to `PATCH /api/external-dependencies/[id]`), reverses `direction` atomically (`status = 'upcoming'`, preserving `lastArrivedAt`), and adds the new link in one transaction (`research.md §3`).
+  - When `flipDirectionConfirmed === true` (board line-draw **Swap** on an outside-Azusa tracker): **requires** `expectedMutationVersion` AND exact `expectedLinkedWorkItemIds` set equality under lock (`409` with `{ currentLinkedWorkItems }` on drift — identical to `PATCH /api/external-dependencies/[id]`), reverses `direction` atomically (`status = 'upcoming'`, preserving `lastArrivedAt`), and adds the new link in one transaction (`research.md §3`).
   - Triggers direction-aware `reconcileUndatedExternalLandingSprintsInTx` (`D-Q1`) whenever `expectedDate IS NULL && !landingSprintManual`.
 - **`POST /api/external-dependencies/[id]/move-sprint`**: retains locked `OD1` source tracker check (for both incoming and outgoing trackers), updates `landingSprintId = targetIterationId` AND sets **`landingSprintManual = true`** (`A2`), preserving `expectedDate` and `status`.
 

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { seedBacklog } from '../support/backlog-browser-fixture';
 import { workItemRequest } from '../support/work-items-browser-fixture';
 
@@ -8,7 +8,7 @@ const fits = async (page: Page, width: number) =>
     width,
   );
 
-test('F010 dependency surfaces: board lane, lines, menus, checks, dialogs and sections', async ({
+test('Dependency surfaces: board lane, lines, menus, checks, dialogs and sections', async ({
   page,
   request,
 }, info) => {
@@ -122,12 +122,39 @@ test('F010 dependency surfaces: board lane, lines, menus, checks, dialogs and se
     await snap('plan-checks');
     await page.keyboard.press('Escape');
 
-    await button('+ Work item').click();
-    await expect(
-      page.getByRole('menuitem', { name: 'External dependency' }),
-    ).toBeVisible();
-    await snap('add-menu');
-    await page.keyboard.press('Escape');
+    // Board 1g: one ink + New button with a 280px menu of three rows.
+    await expect(button('+ New')).toHaveCSS(
+      'background-color',
+      'rgb(26, 27, 34)',
+    );
+    const menu = page.getByRole('menu', { name: 'New' });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await button('+ New').click();
+      await expect(menu.getByRole('menuitem')).toHaveText([
+        'Work item',
+        'Buffer',
+        'Dependency',
+      ]);
+      await expect(menu).toHaveCSS('width', '280px');
+      await expect(menu.getByRole('menuitem').first()).toHaveCSS(
+        'height',
+        '46px',
+      );
+      const [a, b] = [
+        (await button('+ New').boundingBox())!,
+        (await menu.boundingBox())!,
+      ];
+      expect(b.x + b.width).toBeCloseTo(a.x + a.width, 0);
+      await snap('add-menu-' + width);
+      await page.getByRole('heading', { name: 'Team PI board' }).click();
+      await expect(menu).toBeHidden();
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator('[data-line-hit]').first()).toHaveCSS(
+      'stroke-width',
+      '12px',
+    );
 
     const from = card(f.story.workItemKey);
     await from.scrollIntoViewIfNeeded();
@@ -143,14 +170,19 @@ test('F010 dependency surfaces: board lane, lines, menus, checks, dialogs and se
     await page.mouse.up();
     const confirm = page.getByRole('dialog', { name: 'Add dependency?' });
     await expect(confirm).toBeVisible();
-    await expect(confirm).toHaveCSS('width', '520px');
     await expect(
       confirm.getByText(f.feature.featureKey, { exact: false }).first(),
     ).toBeVisible();
     await expect(
       confirm.getByRole('button', { name: /Swap/ }).locator('svg'),
     ).toBeVisible();
-    await snap('add-dependency-confirm');
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(confirm).toHaveCSS('width', '520px');
+      await fits(page, width);
+      await snap('add-dependency-confirm-' + width);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await confirm.getByRole('button', { name: 'Cancel' }).click();
 
     await workItemRequest(request, 'dependencies', 'POST', {
@@ -173,6 +205,9 @@ test('F010 dependency surfaces: board lane, lines, menus, checks, dialogs and se
       await expect(
         section.getByText('Successors', { exact: true }),
       ).toBeVisible();
+      await expect(
+        section.getByText('External', { exact: true }),
+      ).toBeVisible();
       const rows = section.getByRole('group');
       await expect(section.locator('small')).toHaveCount(0);
       await expect(
@@ -181,16 +216,13 @@ test('F010 dependency surfaces: board lane, lines, menus, checks, dialogs and se
           exact: true,
         }),
       ).toHaveCSS('white-space', 'nowrap');
-      await expect(
-        rows.getByRole('button', { name: /Edit dependency/ }),
-      ).toHaveCount(0);
-      await expect(
-        rows.getByRole('button', { name: /Remove dependency/ }),
-      ).toHaveCount(2);
+      // One ID link and one name button per row: no pencil and no ×.
+      await expect(rows.getByRole('link')).toHaveCount(2);
+      await expect(rows.getByRole('button')).toHaveCount(2);
       const titles = await rows
-        .getByRole('link')
-        .evaluateAll((links) =>
-          links.map((a) => a.getBoundingClientRect().left),
+        .getByRole('button')
+        .evaluateAll((names) =>
+          names.map((a) => a.getBoundingClientRect().left),
         );
       expect(titles[0]).toEqual(titles[1]);
       await snap('work-item-' + width);
@@ -200,13 +232,88 @@ test('F010 dependency surfaces: board lane, lines, menus, checks, dialogs and se
       'min-height',
       '34px',
     );
+    // Boards 1.4, 1.4.1 and 1.4.2.
+    const swapName = 'Swap predecessor and successor';
+    async function shape(dialog: Locator, name: string, wide = 520) {
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(dialog).toHaveCSS('width', wide + 'px');
+        await expect(dialog).toHaveCSS('border-radius', '16px');
+        await expect(dialog).toHaveCSS('padding', '22px 24px');
+        await expect(dialog.getByRole('heading')).toHaveCSS(
+          'font-size',
+          '20px',
+        );
+        await expect(dialog.locator('footer button').last()).toHaveCSS(
+          'height',
+          '44px',
+        );
+        expect(
+          await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        await fits(page, width);
+        await snap(name + '-' + width);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
     await button('+ Add link').click();
     const add = page.getByRole('dialog', { name: 'Add dependency' });
-    await expect(add).toHaveCSS('width', '560px');
-    await snap('add-dependency-dialog');
+    const search = add.getByRole('searchbox');
+    await expect(search.locator('..')).toHaveCSS('height', '40px');
+    await search.fill('Improve order');
+    await expect(add.getByRole('option').first()).toBeVisible();
+    await shape(add, 'add-search');
+    await search.fill(f.lite.workItemKey);
+    await add.getByRole('option').click();
+    await expect(
+      add.getByRole('button', { name: 'Add dependency' }),
+    ).toBeEnabled();
+    await shape(add, 'add-picked');
     await add.getByRole('radio', { name: 'External' }).click();
-    await snap('add-dependency-external');
+    await expect(add.getByRole('radiogroup')).toHaveCSS('width', '266px');
+    await shape(add, 'add-external');
+    await add.getByRole('button', { name: 'New outside need' }).click();
+    await add.getByLabel(/needed$/).fill('Wallet sandbox merchant ID');
+    await expect(add.getByLabel('Provider')).toHaveCSS('height', '40px');
+    // Before the story's Sprint once swapped, so the note shows.
+    await add.getByLabel('Provider').fill('Acquirer');
+    await add.getByLabel(/^Expected/).fill(f.day(16));
+    await expect(
+      add.getByText(/^The predecessor finishes after/),
+    ).toBeVisible();
+    await shape(add, 'add-new-need');
+    await add.getByRole('button', { name: swapName }).click();
+    await shape(add, 'add-swapped');
     await page.keyboard.press('Escape');
+
+    const edit = page.getByRole('dialog', { name: /^Edit dependency/ });
+    await section
+      .getByRole('button', { name: 'Card network certification', exact: true })
+      .click();
+    await expect(edit.getByRole('button', { name: 'Mark arrived' })).toHaveCSS(
+      'height',
+      '36px',
+    );
+    await shape(edit, 'edit-external');
+    await edit.getByRole('button', { name: swapName }).click();
+    await shape(edit, 'edit-external-swapped');
+    await edit.getByRole('button', { name: swapName }).click();
+    await edit.getByRole('button', { name: 'Delete dependency' }).click();
+    const remove = page.getByRole('dialog', {
+      name: 'Delete this dependency?',
+    });
+    await shape(remove, 'delete', 460);
+    await remove.getByRole('button', { name: 'Cancel' }).click();
+    await edit.getByRole('button', { name: 'Cancel' }).click();
+    await section
+      .getByRole('button', { name: f.upcoming.title, exact: true })
+      .click();
+    await expect(edit.getByLabel(/^Display name/)).toBeVisible();
+    await expect(
+      edit.getByText(/^The predecessor finishes after/),
+    ).toBeVisible();
+    await shape(edit, 'edit-internal');
+    await edit.getByRole('button', { name: 'Cancel' }).click();
 
     await page.goto('/features/' + f.feature.id);
     await expect(page.getByRole('heading', { name: 'Linked' })).toBeVisible();
@@ -222,6 +329,7 @@ test('F010 dependency surfaces: board lane, lines, menus, checks, dialogs and se
           id: string;
           mutationVersion: number;
           linkedWorkItems: { id: string }[];
+          linkedRisks: { id: string }[];
         }[];
       }>(request, 'external-dependencies?trainId=' + f.train.id);
       for (const e of externalDependencies)
@@ -232,6 +340,7 @@ test('F010 dependency surfaces: board lane, lines, menus, checks, dialogs and se
           {
             expectedMutationVersion: e.mutationVersion,
             expectedLinkedWorkItemIds: e.linkedWorkItems.map((i) => i.id),
+            expectedLinkedRiskIds: e.linkedRisks.map((r) => r.id),
             confirmed: true,
           },
         );

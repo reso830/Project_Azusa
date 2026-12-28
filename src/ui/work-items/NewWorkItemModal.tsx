@@ -126,6 +126,8 @@ function draftDetail(
   return {
     id: '',
     workItemKey: '',
+    affectedRiskLinksOnDelete: [],
+    affectedRiskLinksOnTeamMove: [],
     dependencies: { predecessors: [], successors: [], external: [] },
     itemType,
     layout,

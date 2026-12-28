@@ -78,3 +78,19 @@ export function resolveNormalizedVelocity({
         totalActualDevDays,
       };
 }
+
+export function velocityLabel(velocity: ResolvedVelocity) {
+  switch (velocity.source) {
+    case 'manual_seed':
+      return 'Manual seed';
+    case 'pi_override':
+      return 'PI override';
+    case 'sprint_override':
+      return 'Sprint override';
+    case 'rolling_window':
+    case 'rolling_partial':
+      return `${velocity.sprintCountUsed}-Sprint rolling`;
+    case 'unset':
+      return 'Unset';
+  }
+}

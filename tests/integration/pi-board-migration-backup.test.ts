@@ -21,7 +21,7 @@ import {
 import { copyMigrationsThrough } from '../support/backup-fixture';
 
 const baseline = '0011_team_backlog_ranking';
-const latest = '0014_dependencies_delivery_flow';
+const latest = '0015_team_pi_brief';
 const newTables = [
   'board_instances',
   'board_lane_layouts',
@@ -123,7 +123,7 @@ it('upgrades populated 0011 and restores every original and F009 row through the
     const { client, db } = await getDbContext(options);
     expect((await getFoundationHealth(options)).migrations).toMatchObject({
       latestTag: latest,
-      count: 15,
+      count: 16,
       applied: true,
     });
     expect(await snapshot(client)).toEqual({
@@ -131,6 +131,14 @@ it('upgrades populated 0011 and restores every original and F009 row through the
       external_dependencies: [],
       work_item_dependencies: [],
       work_item_external_dependencies: [],
+      confidence_votes: [],
+      pi_objective_features: [],
+      pi_objectives: [],
+      risk_history_events: [],
+      risk_key_counters: [],
+      risk_links: [],
+      risks: [],
+      vote_comments: [],
       ...Object.fromEntries(newTables.map((name) => [name, []])),
     });
 

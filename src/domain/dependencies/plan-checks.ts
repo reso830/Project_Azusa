@@ -27,6 +27,7 @@ type Internal = {
   toWorkItemId: string;
 };
 type External = {
+  direction?: 'predecessor' | 'successor';
   id: string;
   trainId: string;
   provider: string;
@@ -45,21 +46,18 @@ function issue(
   dependencyId: string,
   label: string,
   sprintName: string,
+  direction: External['direction'] = 'predecessor',
 ) {
+  const target = `${item.workItemKey} (${item.sprint!.name})`;
   return {
     dependencyId,
     targetWorkItemId: item.id,
     targetWorkItemKey: item.workItemKey,
     sprintIndex: item.sprintIndex,
     message:
-      item.workItemKey +
-      ' (' +
-      item.sprint!.name +
-      ') depends on ' +
-      label +
-      ', which is delivered in a later Sprint (' +
-      sprintName +
-      ').',
+      direction === 'successor'
+        ? `${target} is needed by ${label} in an earlier Sprint (${sprintName}).`
+        : `${target} depends on ${label}, which is delivered in a later Sprint (${sprintName}).`,
   };
 }
 
@@ -111,7 +109,13 @@ export function evaluateDependencyPlanChecks(
       continue;
     const predecessorLabel = external.provider + ' · ' + external.title;
     issues.push({
-      ...issue(s, external.id, predecessorLabel, external.landingSprint.name),
+      ...issue(
+        s,
+        external.id,
+        predecessorLabel,
+        external.landingSprint.name,
+        external.direction,
+      ),
       kind: 'cross_team',
       sourceKind: 'external_dependency',
       predecessorLabel,

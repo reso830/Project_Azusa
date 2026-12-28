@@ -76,7 +76,7 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     await expect(
       page.getByRole('separator', { name: 'Resize External dependencies' }),
     ).toBeVisible();
-    await button('+ Work item').click();
+    await button('+ New').click();
     await page
       .getByRole('menuitem', { name: 'Work item', exact: true })
       .click();
@@ -285,7 +285,8 @@ test('board planning, drag persistence, checks, Filters, resizing and Buffer lif
     await page.reload();
     await expect(grip).toHaveAttribute('aria-valuenow', String(start + 48));
     const before = (await read()).sprints[1]!.plannedSp;
-    await button('+ Buffer').click();
+    await button('+ New').click();
+    await page.getByRole('menuitem', { name: 'Buffer', exact: true }).click();
     await expect(dialog.getByLabel('Title')).toBeFocused();
     await expect(dialog.getByLabel('Title')).toHaveValue('Bugfix buffer');
     await expect(dialog.getByLabel('Held by')).toHaveValue('');
@@ -409,7 +410,8 @@ test('Team buffers lane supports keyboard resize and feeds live Planned SP', asy
       .getByRole('main')
       .getByRole('link', { name: 'Projects & features' });
     await expect(projects).toHaveAttribute('href', '/projects');
-    await page.getByRole('button', { name: '+ Buffer' }).click();
+    await page.getByRole('button', { name: '+ New', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Buffer', exact: true }).click();
     await page
       .getByRole('dialog')
       .getByLabel('Story Points', { exact: true })

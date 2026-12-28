@@ -2,6 +2,35 @@
 
 Application release history is independent of Azusa's internal PI Plan Versioning.
 
+## [0.14.0] - 2026-12-28
+
+### Added
+
+- **Team PI brief** (`/pi-brief`) shows the selected Team's current PI plan on one page of six cards:
+  - **PI objectives** are committed or uncommitted, carry planned business value, and link to any number of Features. The card totals planned value for each group.
+  - **Confidence vote** records anonymous tallies from 1 to 5, keeps replaced tallies as history, and accepts anonymous comments.
+  - **Features this PI** shows status, planned SP, and a span across the PI's actual Sprints.
+  - **Capacity** switches between **Development** (planned points against forecast and category budgets, including archived categories that still hold planned work), **Raw** (use of FTE-adjusted member-days, or Available capacity when there is no forecast), and **Sprints** (Committed and Buffer points together, with Stretch hatched).
+  - **Dependencies** lists cross-Team and external dependencies in both directions. Sprint timing and expected dates are evaluated separately, and completed predecessors show a `Done` cue.
+  - **Risks** records Team risks with ROAM status, owner, due Sprint or date, plan, linked items, outcome, and history. Only a title is required. Keys such as `R-01` are never reused, and **Delete risk** asks for confirmation.
+- Feature pages list linked PI objectives and directly linked risks under **Linked**.
+- External dependencies can be outgoing, for parties that wait on your work.
+- Migration `0015_team_pi_brief.sql` adds the PI brief tables, and the direction, manual placement, and last arrival fields for external dependencies. Existing Landing Sprints are kept as manual placements. `npm run db:seed` includes sample brief data.
+
+### Changed
+
+- **Add**, **Edit**, and **Delete dependency** use the same dialogs on work items, Feature pages, the Team PI board, and the brief. Dependency names, lines, and trackers open the edit dialog. Internal dependencies can have an optional Display name.
+- An external dependency's Landing Sprint now follows its expected date. A date between two Sprints of the same PI uses the earlier Sprint. Without a date, it follows the earliest linked Sprint for incoming dependencies and the latest for outgoing ones. Dragging a tracker sets the Sprint manually until the expected date changes.
+- Swapping an external dependency's direction applies to every linked work item and resets its status to Upcoming.
+- The Team PI board has one **+ New** menu for work items, Buffers, and dependencies. It replaces **+ Work item** and **+ Buffer**.
+- Moving or deleting Features, work items, and dependencies removes PI objective and risk links that no longer apply. Confirmations list the affected objectives and risks. Changing a work item's PI removes its risk links; moving it between Sprints of the same PI keeps them.
+- ARTs, Teams, and PIs with PI brief records cannot be deleted. Neither can Sprints used by a risk.
+- The Glossary links directly to the Team PI brief.
+
+### Fixed
+
+- Dependency lists sort work item keys numerically, so `WI-94` comes before `WI-102`.
+
 ## [0.13.0] - 2026-12-24
 
 ### Added

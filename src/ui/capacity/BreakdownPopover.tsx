@@ -3,9 +3,9 @@ import type {
   CapacityWarning,
   IterationCapacitySummary,
   MemberIterationBreakdown,
-  ResolvedVelocity,
   TeamPiCapacityView,
 } from '../../domain/capacity/types';
+import { velocityLabel } from '../../domain/capacity/velocity';
 import styles from './capacity.module.css';
 
 export const capacityWarnings: Record<
@@ -33,22 +33,6 @@ export const capacityDates = (start: string, end: string) =>
     new Date(`${start}T00:00:00Z`),
     new Date(`${end}T00:00:00Z`),
   );
-
-export function velocityLabel(velocity: ResolvedVelocity) {
-  switch (velocity.source) {
-    case 'manual_seed':
-      return 'Manual seed';
-    case 'pi_override':
-      return 'PI override';
-    case 'sprint_override':
-      return 'Sprint override';
-    case 'rolling_window':
-    case 'rolling_partial':
-      return `${velocity.sprintCountUsed}-Sprint rolling`;
-    case 'unset':
-      return 'Unset';
-  }
-}
 
 export function BreakdownPopover({
   label,

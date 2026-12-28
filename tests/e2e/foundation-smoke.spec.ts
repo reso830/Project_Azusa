@@ -159,6 +159,16 @@ test('keyboard-only shell navigation reaches all ten destinations', async ({
       await expect(page.getByRole('main')).not.toContainText(
         'This feature is not yet implemented.',
       );
+    } else if (destination.href === '/pi-brief') {
+      const main = page.getByRole('main');
+      await expect(
+        main
+          .getByText('Select a Team and PI to view the brief.')
+          .or(main.getByRole('heading', { name: 'PI objectives' })),
+      ).toBeVisible();
+      await expect(main).not.toContainText(
+        'This feature is not yet implemented.',
+      );
     } else if (destination.href === '/backlog') {
       const main = page.getByRole('main');
       await expect(

@@ -5,12 +5,11 @@ import { useState } from 'react';
 import type { WorkItemDetail } from '@/domain/work-items/read-models';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { KumikoIcon } from '../icons/KumikoIcon';
-import { api } from '../organization/controls';
-import { useOrganizationContext } from '../shell/OrganizationContext';
-import w from '../work-items/work-items.module.css';
 import { AddDependencyDialog } from './AddDependencyDialog';
-import { EditExternalDependencyModal } from './EditExternalDependencyModal';
+import { EditDependencyDialog } from './EditDependencyDialog';
+import { timingPills } from './dependency-timing';
 import s from './dependencies.module.css';
+import type { DependencyRef } from './types';
 
 type Dep = WorkItemDetail['dependencies']['predecessors'][number];
 
@@ -23,30 +22,9 @@ export function WorkItemDependenciesSection({
   busy: boolean;
   refresh: () => void;
 }) {
-  const { timeZone } = useOrganizationContext();
-  const [dialog, setDialog] = useState<
-    'add' | { external: string; trainId: string }
-  >();
-  const [error, setError] = useState('');
+  const [dialog, setDialog] = useState<'add' | DependencyRef>();
   const { predecessors, successors, external } = detail.dependencies;
-  const sprints = detail.pickerOptions.sprints.map(({ id, name }) => ({
-    id,
-    name,
-  }));
-  async function remove(path: string) {
-    setError('');
-    try {
-      await api(path, undefined, 'DELETE');
-      refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Remove failed.');
-    }
-  }
-  const done = () => {
-    setDialog(undefined);
-    refresh();
-  };
-  const internal = (label: string, rows: Dep[]) =>
+  const internal = (label: 'Predecessor' | 'Successor', rows: Dep[]) =>
     rows.length > 0 && (
       <>
         <span className={s.group}>
@@ -60,14 +38,29 @@ export function WorkItemDependenciesSection({
             aria-label={label}
             data-removed={d.workItem.isRemoved}
           >
-            <span className={s.key}>{d.workItem.workItemKey}</span>
+            <span className={s.key}>
+              <Link href={`/work-items/${d.workItem.id}`}>
+                {d.workItem.workItemKey}
+              </Link>
+            </span>
             <span className={s.title}>
-              <Link
-                href={`/work-items/${d.workItem.id}`}
+              <button
+                type="button"
                 title={[d.displayName, d.note].filter(Boolean).join(' · ')}
+                disabled={busy}
+                onClick={() =>
+                  setDialog({
+                    kind: 'internal',
+                    id: d.dependencyId,
+                    fromWorkItemId:
+                      label === 'Predecessor' ? d.workItem.id : detail.id,
+                    toWorkItemId:
+                      label === 'Predecessor' ? detail.id : d.workItem.id,
+                  })
+                }
               >
                 {d.workItem.title}
-              </Link>
+              </button>
             </span>
             {d.workItem.isRemoved ? (
               <span className={s.pill} data-tone="muted">
@@ -82,18 +75,6 @@ export function WorkItemDependenciesSection({
                 {d.workItem.stateName}
               </span>
             )}
-            <span className={s.actions}>
-              <button
-                type="button"
-                aria-label={`Remove dependency ${d.displayName}`}
-                disabled={busy}
-                onClick={() =>
-                  void remove(`/api/dependencies/${d.dependencyId}`)
-                }
-              >
-                <KumikoIcon name="close" size={14} />
-              </button>
-            </span>
           </div>
         ))}
       </>
@@ -119,75 +100,69 @@ export function WorkItemDependenciesSection({
       {internal('Predecessor', predecessors)}
       {internal('Successor', successors)}
       {external.length > 0 && (
-        <>
-          {external.map((e) => (
-            <div className={s.row} key={e.externalDependencyId}>
-              <span className={s.key}>
-                <KumikoIcon
-                  name="dependency-external"
-                  size={20}
-                  label="Outside Azusa"
-                />
-              </span>
-              <span className={s.title}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDialog({
-                      external: e.externalDependencyId,
-                      trainId: e.trainId,
-                    })
-                  }
-                >
-                  {e.title}
-                </button>
-              </span>
-              <span className={s.pill} data-tone={e.calendarStatus.tone}>
-                {e.calendarStatus.label}
-              </span>
-              <span className={s.actions}>
-                <button
-                  type="button"
-                  aria-label={`Unlink ${e.title}`}
-                  disabled={busy}
-                  onClick={() =>
-                    void remove(
-                      `/api/external-dependencies/${e.externalDependencyId}/links/${detail.id}`,
-                    )
-                  }
-                >
-                  <KumikoIcon name="close" size={14} />
-                </button>
-              </span>
-            </div>
-          ))}
-        </>
+        <span className={s.group}>
+          <GlossaryTerm termId="external-dependency">External</GlossaryTerm>
+        </span>
       )}
-      {error && (
-        <p role="alert" className={w.error}>
-          {error}
-        </p>
-      )}
+      {external.map((e) => {
+        const outgoing = e.direction === 'successor';
+        const [label, tone] = outgoing
+          ? timingPills[e.sprintTimingStatus]
+          : [e.calendarStatus.label, e.calendarStatus.tone];
+        return (
+          <div className={s.row} key={e.externalDependencyId}>
+            <span className={s.key}>
+              <KumikoIcon
+                name="dependency-external"
+                size={20}
+                label="Outside Azusa"
+              />
+            </span>
+            <span className={s.title}>
+              <button
+                type="button"
+                title={
+                  outgoing
+                    ? `Outgoing: ${e.provider} depends on us`
+                    : `Incoming: we depend on ${e.provider}`
+                }
+                disabled={busy}
+                onClick={() =>
+                  setDialog({
+                    kind: 'external',
+                    id: e.externalDependencyId,
+                    trainId: e.trainId,
+                  })
+                }
+              >
+                {e.title}
+              </button>
+            </span>
+            <span className={s.pill} data-tone={tone}>
+              {label}
+            </span>
+          </div>
+        );
+      })}
       {dialog === 'add' && (
         <AddDependencyDialog
-          mode="work_item"
           trainId={detail.trainId}
-          piId={detail.piId}
-          workItemId={detail.id}
-          workItemKey={detail.workItemKey}
-          sprints={sprints}
-          timeZone={timeZone}
+          thisItem={detail}
+          scope={
+            detail.piId
+              ? { teamId: detail.teamId, piId: detail.piId }
+              : undefined
+          }
           close={() => setDialog(undefined)}
-          saved={done}
+          saved={() => {
+            setDialog(undefined);
+            refresh();
+          }}
         />
       )}
       {typeof dialog === 'object' && (
-        <EditExternalDependencyModal
-          externalDependencyId={dialog.external}
-          trainId={dialog.trainId}
-          // A record kept from a previous ART (OD2) only offers its current Sprint.
-          sprints={dialog.trainId === detail.trainId ? sprints : []}
-          timeZone={timeZone}
+        <EditDependencyDialog
+          dependency={dialog}
           close={() => setDialog(undefined)}
           saved={refresh}
         />

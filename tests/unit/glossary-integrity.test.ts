@@ -80,7 +80,7 @@ it('keeps registry estimates distinct from Story roll-ups and retains older name
   expect(getTermById('estimate-history')?.def).toContain('read-only');
 });
 it('links only shipped screens', () => {
-  expect(Object.keys(routes)).toHaveLength(18);
+  expect(Object.keys(routes)).toHaveLength(19);
   expect(destinations['team-pi-board']).toMatchObject({
     implemented: true,
     route: '/',
@@ -98,9 +98,8 @@ it('links only shipped screens', () => {
       continue;
     }
     expect(d.route).toBe(routes[key as keyof typeof routes]);
-    expect(readFileSync('src/app' + d.route + '/page.tsx', 'utf8')).not.toMatch(
-      /\bredirect\s*\(|PlaceholderScreen/,
-    );
+    const page = readFileSync('src/app' + d.route + '/page.tsx', 'utf8');
+    expect(page).not.toMatch(/\bredirect\s*\(|PlaceholderScreen/);
   }
 });
 it('links work-item terminology to Settings and the work item lookup', () => {

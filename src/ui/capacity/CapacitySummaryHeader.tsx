@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import type { TeamPiCapacityView } from '../../domain/capacity/types';
 import type { CapacityMutation } from './CapacityPlannerWorkspace';
-import { capacityNumber, velocityLabel } from './BreakdownPopover';
+import { velocityLabel } from '../../domain/capacity/velocity';
+import { capacityNumber } from './BreakdownPopover';
 import styles from './capacity.module.css';
 
 import { calculateLoad } from '@/domain/capacity/load';

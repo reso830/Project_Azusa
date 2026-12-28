@@ -5,6 +5,7 @@ import type { RegistryView } from '@/domain/registry/read-models';
 import type { WorkItemDetail } from '@/domain/work-items/read-models';
 import { deriveWorkItemTypeFromCategory } from '@/domain/work-items/layout';
 import { api, ApiRequestError } from '../organization/controls';
+import { AffectedBriefItems } from '../pi-brief/BriefImpact';
 import { WorkItemSelect } from '../registry/WorkItemPickers';
 import {
   readDevelopmentCategories,
@@ -116,6 +117,8 @@ export function MoveTeamDialog({
                 targetTrainId,
                 targetTeamId,
                 expectedMutationVersion: current.mutationVersion,
+                expectedAffectedRiskIds:
+                  current.affectedRiskLinksOnTeamMove.map((r) => r.riskId),
                 ...(cross ? { targetProjectId, targetCategoryId } : {}),
               },
             ),
@@ -211,6 +214,7 @@ export function MoveTeamDialog({
         )}
         <li>Checklists, tags, discussion, and History move with the item.</li>
       </ul>
+      <AffectedBriefItems risks={current.affectedRiskLinksOnTeamMove} />
       {readRequired && (
         <button
           type="button"

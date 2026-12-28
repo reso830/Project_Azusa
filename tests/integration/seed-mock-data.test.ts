@@ -9,6 +9,7 @@ import {
   getWorkItemDetail,
   listWorkItems,
 } from '@/application/work-items/work-item-service';
+import { getTeamPiBrief } from '@/application/pi-brief/pi-brief-read-service';
 import { seedMockData } from '../../scripts/db/mock-data';
 
 // A Sunday: the week must still start on the preceding Monday.
@@ -40,7 +41,55 @@ it('seeds work items in every layout and key state', async () => {
     expect(stories.planChecks.map((c) => c.kind)).toEqual(
       expect.arrayContaining(['order', 'cross_team']),
     );
-    expect(stories.externalTrackers[0]?.consumingWorkItems).toHaveLength(2);
+    expect(
+      stories.externalTrackers
+        .map((t) => [t.direction, t.consumingWorkItems.length])
+        .sort(),
+    ).toEqual([
+      ['predecessor', 2],
+      ['successor', 1],
+    ]);
+    const brief = await getTeamPiBrief(
+      db,
+      { teamId: kestrel!.id, piId: pi!.id },
+      { today: '2027-01-03' },
+    );
+    expect(brief.objectives).toMatchObject({
+      committedBvTotal: 31,
+      uncommittedBvTotal: 9,
+    });
+    expect(
+      new Set(brief.objectives.items.map((o) => o.features.length)),
+    ).toEqual(new Set([0, 1, 2]));
+    expect(brief.confidenceVote).toMatchObject({
+      current: { voteCount: 8, average: 3.9 },
+      historyCount: 1,
+    });
+    expect(
+      brief.confidenceVote.comments.map((comment) => comment.score),
+    ).toEqual([3, null]);
+    expect(
+      brief.risks.items.map((r) => [r.riskKey, r.roamStatus, r.outcome]),
+    ).toEqual([
+      ['R-01', 'unroamed', null],
+      ['R-02', 'owned', null],
+      ['R-03', 'mitigated', 'avoided'],
+      ['R-04', 'accepted', 'happened'],
+      ['R-05', 'resolved', null],
+    ]);
+    expect(
+      new Set(
+        brief.risks.items.flatMap((r) => r.links.map((l) => l.targetType)),
+      ).size,
+    ).toBe(5);
+    expect(brief.risks.items.every((r) => r.history.length > 0)).toBe(true);
+    expect(
+      new Set(
+        brief.dependencies.items
+          .filter((d) => d.kind === 'external')
+          .map((d) => d.direction),
+      ),
+    ).toEqual(new Set(['in', 'out']));
     expect(
       stories.crossTeamMirrors.some(
         (m) => m.sourceTrainId !== kestrel!.trainId,
