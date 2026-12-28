@@ -623,6 +623,25 @@ Verified commit `9f235e2e2998a67629e026e9185f75e15bf5f30d` on `2026-12-28`. The 
 
 The production build ran as part of both browser suites. The browser walkthrough was not repeated.
 
+### PR #20 Review Follow-up
+
+Verified commit `3875fdab26cb503b45eee5075f5c15ade8e61a23` on `2026-12-28`. This is the latest verified source; later commits only change this record.
+
+- **Feature links**: objective and risk links stay on the Feature page and explain why when the Team or PI is archived or unavailable.
+- **Objective delete**: keyboard focus moves into the confirmation and returns to the edit form on Cancel.
+- **Risk due date**: a date outside the PI is kept and blocks Save until it is corrected or cleared.
+- **Forms and hints**: the four brief forms also check for blocked or repeated submits, and hints have a fallback position in browsers without CSS anchor support.
+
+| Check | Result |
+|---|---|
+| CI: lint, typecheck, test, build | PASS |
+| CI: Playwright (full E2E and visual suites) | PASS |
+| Local affected Playwright tests (reported in the PR) | PASS, `12/12` in a serial rerun. The first parallel run had one connection reset during fixture cleanup. |
+| Local PI brief service tests | PASS, `23/23` |
+| Local type checking and lint | PASS |
+
+Not checked: the browser walkthrough was not repeated after `a554761`, and the hint fallback was not tested outside Chromium. During UAT, try an archived-PI link, the objective delete confirmation, and an out-of-range risk due date.
+
 ### Skipped Checks
 
 - None. Every mandatory quality gate (`T042–T046`) and Tier 2 visual inspection was executed against commit `a5547615379bf2f3e23817b3a612077c677ad762`. `docs/feature-roadmap.md` F011 completion checkbox remains unchecked pending explicit operator UAT acceptance.
