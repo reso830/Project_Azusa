@@ -298,7 +298,11 @@ export function cardJourneys() {
       );
       const row = (title: string) =>
         card.getByRole('row').filter({ hasText: title });
-      await expect(row('Finished delivery')).toContainText('Done');
+      const done = row('Finished delivery').getByRole('img', {
+        name: 'Done. The predecessor is already done',
+      });
+      await done.focus();
+      await expect(done.locator('[popover]')).toBeVisible();
       await expect(row('Outgoing')).toContainText('Out');
       await expect(row('Later sprint')).toContainText('In');
       const later = row('Later sprint').getByRole('note');

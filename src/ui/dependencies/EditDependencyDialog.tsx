@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { WorkItemDetail } from '@/domain/work-items/read-models';
+import { BlockedButton } from '../hint/Hint';
 import { api, ApiRequestError, MutationDialog } from '../organization/controls';
 import { useOrganizationContext } from '../shell/OrganizationContext';
 import w from '../work-items/work-items.module.css';
@@ -286,15 +287,14 @@ function Frame({
             </p>
           )}
           <footer className={w.dialogFooter}>
-            <button
+            <BlockedButton
               type="button"
               className={s.delete}
-              disabled={dirty}
-              title={dirty ? unsaved : undefined}
+              blocked={dirty ? unsaved : null}
               onClick={remove}
             >
               Delete dependency
-            </button>
+            </BlockedButton>
             <button
               type="button"
               ref={cancel}
@@ -303,14 +303,14 @@ function Frame({
             >
               Cancel
             </button>
-            <button
+            <BlockedButton
               type="submit"
               className={w.primary}
-              disabled={!!blocked || checking}
-              title={blocked ?? undefined}
+              blocked={blocked}
+              waiting={checking}
             >
               {busy ? 'Saving…' : 'Save'}
-            </button>
+            </BlockedButton>
           </footer>
         </fieldset>
       </form>
@@ -485,15 +485,14 @@ function ExternalForm({
       action={
         outside === 'predecessor' &&
         !swapped && (
-          <button
+          <BlockedButton
             type="button"
             className={s.status}
-            disabled={dirty}
-            title={dirty ? unsaved : undefined}
+            blocked={dirty ? unsaved : null}
             onClick={() => setStatus(arrived ? 'upcoming' : 'arrived')}
           >
             {arrived ? 'Reopen as upcoming' : 'Mark arrived'}
-          </button>
+          </BlockedButton>
         )
       }
     >

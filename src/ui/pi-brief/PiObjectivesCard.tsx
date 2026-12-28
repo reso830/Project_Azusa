@@ -54,7 +54,10 @@ export function PiObjectivesCard(props: CardProps) {
           <>
             <i aria-hidden="true">·</i>
             <small>
-              <b>{objectives.uncommittedBvTotal}</b> uncommitted
+              <b>{objectives.uncommittedBvTotal}</b>{' '}
+              <GlossaryTerm termId="uncommitted-objective">
+                uncommitted
+              </GlossaryTerm>
             </small>
           </>
         )}

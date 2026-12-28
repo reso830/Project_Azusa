@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { PiBriefView } from '@/domain/pi-brief';
 import d from '../dependencies/dependencies.module.css';
+import { BlockedButton } from '../hint/Hint';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import type { KumikoIconName } from '../icons/kumiko-icons';
 import { ApiRequestError } from '../organization/controls';
@@ -89,14 +90,13 @@ export function Actions({
         <button type="button" className={w.quiet} onClick={close}>
           Cancel
         </button>
-        <button
+        <BlockedButton
           type="submit"
           className={danger ? w.danger : w.primary}
-          disabled={!!blocked}
-          title={blocked ?? undefined}
+          blocked={blocked}
         >
           {busy ? 'Saving…' : label}
-        </button>
+        </BlockedButton>
       </footer>
     </>
   );

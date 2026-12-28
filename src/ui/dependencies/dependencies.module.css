@@ -481,7 +481,7 @@
   color: var(--color-status-red-text);
   cursor: pointer;
 }
-.dialog footer .delete:disabled {
+.dialog footer .delete:is(:disabled, [aria-disabled='true']) {
   background: transparent;
 }
 .status {
@@ -497,7 +497,7 @@
   color: var(--color-ink);
   cursor: pointer;
 }
-.status:disabled {
+.status:is(:disabled, [aria-disabled='true']) {
   color: var(--color-muted);
   cursor: default;
 }

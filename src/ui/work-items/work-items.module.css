@@ -982,7 +982,7 @@
   font: 600 13px var(--font-sans);
   cursor: pointer;
 }
-.dialogFooter button:disabled {
+.dialogFooter button:is(:disabled, [aria-disabled='true']) {
   background: #e6e2dc;
   color: #67635c;
   cursor: default;

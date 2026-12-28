@@ -4,6 +4,7 @@ import {
   getFeaturePastel,
   type FeatureColorToken,
 } from '@/domain/registry/feature-palette';
+import { hintAnchor, HintPanel, useHint } from '../hint/Hint';
 import { Status } from '../pi-board/WorkItemBoardCard';
 import { Swatch } from './PiObjectivesCard';
 import s from './pi-brief.module.css';
@@ -13,6 +14,67 @@ const statusLabels = {
   in_progress: 'In progress',
   done: 'Done',
 };
+
+type Features = PiBriefView['features'];
+
+function FeatureRow({
+  feature: f,
+  sprints,
+}: {
+  feature: Features['items'][number];
+  sprints: Features['sprints'];
+}) {
+  const { panel, anchor } = useHint();
+  const { spanStartIndex: start, spanEndIndex: end } = f;
+  const planned = start !== null && end !== null;
+  const span = !planned
+    ? 'Not scheduled'
+    : start === end
+      ? sprints[start]?.name
+      : `${sprints[start]?.name} to ${sprints[end]?.name}`;
+  return (
+    <Link
+      href={'/features/' + f.id}
+      className={`${s.featureRow} ${hintAnchor}`}
+      {...anchor}
+    >
+      <Swatch token={f.colorToken} />
+      <span className={s.featureName}>
+        <Status state={f.rollupStatus} label={statusLabels[f.rollupStatus]} />
+        <span>
+          <b>{f.featureKey}</b> {f.name}
+        </span>
+      </span>
+      <span role="img" aria-label={span} className={s.span}>
+        {sprints.map((sprint, index) => {
+          const filled = planned && index >= start && index <= end;
+          return (
+            <i
+              key={sprint.id}
+              data-filled={filled || undefined}
+              style={
+                filled
+                  ? {
+                      background: getFeaturePastel(
+                        f.colorToken as FeatureColorToken,
+                      ).swatch,
+                    }
+                  : undefined
+              }
+            />
+          );
+        })}
+        <HintPanel panel={panel}>
+          <span>
+            {f.featureKey} {f.name}
+          </span>
+          <span>{span}</span>
+        </HintPanel>
+      </span>
+      <span>{f.totalSp} SP</span>
+    </Link>
+  );
+}
 
 export function FeaturesThisPiCard({
   features: { items, sprints },
@@ -35,58 +97,11 @@ export function FeaturesThisPiCard({
             <span>Size</span>
           </div>
           <ul aria-label="Features" className={s.features}>
-            {items.map((f) => {
-              const { spanStartIndex: start, spanEndIndex: end } = f;
-              const planned = start !== null && end !== null;
-              const span = !planned
-                ? 'Not scheduled'
-                : start === end
-                  ? sprints[start]?.name
-                  : `${sprints[start]?.name} to ${sprints[end]?.name}`;
-              return (
-                <li key={f.id}>
-                  <Link href={'/features/' + f.id} className={s.featureRow}>
-                    <Swatch token={f.colorToken} />
-                    <span className={s.featureName}>
-                      <Status
-                        state={f.rollupStatus}
-                        label={statusLabels[f.rollupStatus]}
-                      />
-                      <span title={f.name}>
-                        <b>{f.featureKey}</b> {f.name}
-                      </span>
-                    </span>
-                    <span
-                      role="img"
-                      aria-label={span}
-                      title={span}
-                      className={s.span}
-                    >
-                      {sprints.map((sprint, index) => (
-                        <i
-                          key={sprint.id}
-                          data-filled={
-                            planned && index >= start && index <= end
-                              ? true
-                              : undefined
-                          }
-                          style={
-                            planned && index >= start && index <= end
-                              ? {
-                                  background: getFeaturePastel(
-                                    f.colorToken as FeatureColorToken,
-                                  ).swatch,
-                                }
-                              : undefined
-                          }
-                        />
-                      ))}
-                    </span>
-                    <span>{f.totalSp} SP</span>
-                  </Link>
-                </li>
-              );
-            })}
+            {items.map((f) => (
+              <li key={f.id}>
+                <FeatureRow feature={f} sprints={sprints} />
+              </li>
+            ))}
           </ul>
         </>
       )}

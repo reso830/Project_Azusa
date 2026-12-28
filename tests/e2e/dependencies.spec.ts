@@ -122,7 +122,13 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
       dialog.getByRole('button', { name: 'Clear predecessor' }),
     ).toHaveCount(0);
     await expect(add()).toBeDisabled();
-    await expect(add()).toHaveAttribute('title', 'Choose a successor');
+    await expect(add()).toHaveAccessibleDescription('Choose a successor');
+    // The reason is reachable from the keyboard, and Enter does nothing yet.
+    await add().focus();
+    await expect(add().locator('[popover]')).toBeVisible();
+    await add().press('Enter');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
     // Planned after the story, so this way round clashes but is still allowed.
     await pickItem(dialog, 'successor', f.story);
     await expect(
@@ -558,8 +564,7 @@ test('Team PI board dependencies: lines, External lane, menus, plan checks and d
     await add.getByRole('radio', { name: 'External' }).click();
     await expect(
       add.getByRole('button', { name: 'Add dependency' }),
-    ).toHaveAttribute(
-      'title',
+    ).toHaveAccessibleDescription(
       'Pick or add an outside need, and choose a successor',
     );
     await newNeed(add, 'Merchant certificates', 'Bank partner');

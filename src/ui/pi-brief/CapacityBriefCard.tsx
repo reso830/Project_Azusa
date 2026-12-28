@@ -159,7 +159,7 @@ function CategoryName({ color, name }: { color: string; name: string }) {
         className={s.swatch}
         style={{ background: color }}
       />
-      <span title={name}>{name}</span>
+      <span>{name}</span>
     </span>
   );
 }
@@ -285,7 +285,7 @@ function Sprints({ view }: { view: PiBriefCapacityView['sprints'] }) {
           <th scope="col">Sprint</th>
           <th scope="col">Dev days</th>
           <th scope="col">
-            Forecast{' '}
+            <GlossaryTerm termId="forecast-sp">Forecast</GlossaryTerm>{' '}
             <BriefTooltip
               label={`${formula}. ${velocity.label}`}
               className={s.infoTip}
@@ -300,7 +300,9 @@ function Sprints({ view }: { view: PiBriefCapacityView['sprints'] }) {
             </BriefTooltip>
           </th>
           <th scope="col">Planned</th>
-          <th scope="col">Load</th>
+          <th scope="col">
+            <GlossaryTerm termId="load">Load</GlossaryTerm>
+          </th>
         </tr>
       </thead>
       <tbody>

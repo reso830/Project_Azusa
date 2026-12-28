@@ -151,13 +151,14 @@ export function DependenciesBriefCard({ view, reload, saved }: CardProps) {
                       </span>
                     )}
                     {row.predecessorIsDone && (
-                      <span
+                      <BriefTooltip
                         className={s.done}
-                        title="The predecessor is already done"
+                        label="Done. The predecessor is already done"
+                        tip="The predecessor is already done"
                       >
                         <KumikoIcon name="check" size={12} />
                         Done
-                      </span>
+                      </BriefTooltip>
                     )}
                   </span>
                 </div>

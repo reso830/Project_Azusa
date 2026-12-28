@@ -577,9 +577,8 @@ a.featureRow:focus-visible {
   height: 10px;
 }
 .category span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .note {
   margin: 0;
@@ -620,32 +619,7 @@ a.featureRow:focus-visible {
   padding-right: 0;
 }
 .tooltip {
-  anchor-name: --brief-tip;
-  anchor-scope: --brief-tip;
   cursor: help;
-}
-.tooltip > [popover]:popover-open {
-  position: fixed;
-  position-anchor: --brief-tip;
-  position-try-fallbacks:
-    flip-block,
-    flip-inline,
-    flip-block flip-inline;
-  inset: anchor(bottom) anchor(right) auto auto;
-  margin: 0;
-  border: 0;
-  display: grid;
-  gap: 2px;
-  width: max-content;
-  max-width: 240px;
-  padding: 8px 11px;
-  border-radius: 8px;
-  background: var(--color-ink);
-  font: 400 11.5px/1.4 var(--font-sans);
-  letter-spacing: 0;
-  text-transform: none;
-  white-space: normal;
-  color: var(--color-surface);
 }
 .infoTip {
   display: inline-flex;

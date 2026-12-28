@@ -178,7 +178,7 @@ See the [F010 package](../specs/010-dependencies-delivery-flow/) and [ADR 0012](
 | Brief rules | [Brief domain](../src/domain/pi-brief/) for schemas, objective and vote totals, ROAM labels, risk keys, and the shared Team/PI membership rule. [Raw capacity](../src/domain/capacity/raw.ts) for the member-day breakdown. |
 | Requests | [Brief routes](../src/app/api/pi-brief/) and [brief services](../src/application/pi-brief/) for the page read model and writes. `brief-guards.ts` holds deletion guards and link cleanup that other services call. |
 | External placement | [Placement reconciliation](../src/application/dependencies/external-placement-reconcile.ts) updates automatic Landing Sprints after dependency, scheduling, and cadence changes. |
-| Screens | [Brief route](../src/app/pi-brief/) and [brief components](../src/ui/pi-brief/) for the six cards and their dialogs. [Feature components](../src/ui/features/) show linked objectives and risks. |
+| Screens | [Brief route](../src/app/pi-brief/) and [brief components](../src/ui/pi-brief/) for the six cards and their dialogs. [Feature components](../src/ui/features/) show linked objectives and risks. [Shared hints](../src/ui/hint/Hint.tsx) explain blocked buttons and icons on hover and focus. |
 | Storage | [Brief schema](../src/persistence/schema/pi-brief.ts) and [migration 0015](../src/persistence/migrations/0015_team_pi_brief.sql). |
 
 See the [F011 package](../specs/011-team-pi-brief/) and [ADR 0013](architecture/decisions/0013-team-pi-brief.md).

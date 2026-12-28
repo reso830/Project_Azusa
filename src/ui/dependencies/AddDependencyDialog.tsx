@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { BlockedButton } from '../hint/Hint';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import { api, ApiRequestError, MutationDialog } from '../organization/controls';
 import w from '../work-items/work-items.module.css';
@@ -379,14 +380,14 @@ export function AddDependencyDialog({
             <button type="button" className={w.quiet} onClick={close}>
               Cancel
             </button>
-            <button
+            <BlockedButton
               type="submit"
               className={w.primary}
-              disabled={!!blocked || pair.checking}
-              title={blocked ?? undefined}
+              blocked={blocked}
+              waiting={pair.checking}
             >
               {busy ? 'Saving…' : 'Add dependency'}
-            </button>
+            </BlockedButton>
           </footer>
         </fieldset>
       </form>
