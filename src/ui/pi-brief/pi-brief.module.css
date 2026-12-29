@@ -485,6 +485,11 @@ a.featureRow:focus-visible {
   font-weight: 600;
   color: var(--color-surface);
 }
+.capacityBody {
+  --gauge-height: 219px;
+  height: var(--gauge-height);
+  overflow: auto;
+}
 .gaugeLayout {
   display: flex;
   align-items: center;
@@ -493,7 +498,7 @@ a.featureRow:focus-visible {
 .gauge {
   flex: none;
   width: 267px;
-  height: 219px;
+  height: var(--gauge-height);
   fill: none;
 }
 .gauge line {
@@ -969,8 +974,6 @@ a.featureRow:focus-visible {
   gap: 10px;
   min-height: 40px;
   padding: 0 4px 0 12px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 9px;
   font-size: 13px;
 }
 .picked b {
@@ -1417,6 +1420,9 @@ a.featureRow:focus-visible {
   }
 }
 @media (max-width: 640px) {
+  .capacityBody {
+    height: calc(var(--gauge-height) + 200px);
+  }
   .gaugeLayout {
     flex-direction: column;
     gap: 12px;

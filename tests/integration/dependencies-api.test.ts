@@ -295,6 +295,17 @@ it('validates ART scope and atomic delete, link and unlink', async () => {
     201,
   );
   const context = ctx(e.id);
+  const byKey = await check(
+    list(
+      req('GET', undefined, {
+        trainId: saved.trainId,
+        q: a!.workItemKey.toLowerCase(),
+      }),
+    ),
+  );
+  expect(byKey.externalDependencies).toContainEqual(
+    expect.objectContaining({ id: e.id }),
+  );
   await check(
     PATCH(
       req('PATCH', {

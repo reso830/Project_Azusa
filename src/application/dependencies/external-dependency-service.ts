@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import type { PgliteDatabase as Db } from 'drizzle-orm/pglite';
 import {
   workItems as w,
@@ -274,7 +274,18 @@ export async function listArtExternalDependencies(
         eq(ext.trainId, trainId),
         direction ? eq(ext.direction, direction) : undefined,
         q
-          ? sql`(strpos(lower(${ext.title}),lower(${q}))>0 or strpos(lower(${ext.provider}),lower(${q}))>0)`
+          ? or(
+              sql`strpos(lower(${ext.title}),lower(${q}))>0`,
+              sql`strpos(lower(${ext.provider}),lower(${q}))>0`,
+              inArray(
+                ext.id,
+                tx
+                  .select({ id: links.externalDependencyId })
+                  .from(links)
+                  .innerJoin(w, eq(w.id, links.workItemId))
+                  .where(eq(w.workItemKey, q.toUpperCase())),
+              ),
+            )
           : undefined,
       )!;
       return {

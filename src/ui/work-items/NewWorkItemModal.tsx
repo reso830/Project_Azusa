@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { input } from 'zod';
 import type { RegistryView } from '@/domain/registry/read-models';
 import type {
@@ -574,7 +575,7 @@ export function NewWorkItemModal({
       </MutationDialog>
     );
 
-  return (
+  return createPortal(
     <MutationDialog
       title="New work item details"
       busy={busy}
@@ -660,6 +661,7 @@ export function NewWorkItemModal({
           Create
         </button>
       </footer>
-    </MutationDialog>
+    </MutationDialog>,
+    document.body,
   );
 }

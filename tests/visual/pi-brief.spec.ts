@@ -318,10 +318,32 @@ test('Team PI brief cards, palettes and dialogs at all three widths', async ({
       await page.evaluate(() => document.fonts.ready);
       for (const width of widths) {
         await page.setViewportSize({ width, height: 900 });
+        const layout = () =>
+          cards.evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const { top, height } = node.getBoundingClientRect();
+              return [top + window.scrollY, height];
+            }),
+          );
+        let initial;
         for (const tab of ['Development', 'Raw', 'Sprints']) {
           await button(tab).click();
           await expect(button(tab)).toHaveAttribute('aria-pressed', 'true');
           await checkCards(cards, width);
+          if (tab === 'Development') initial = await layout();
+          else expect(await layout()).toEqual(initial);
+          if (tab === 'Sprints' && view.capacity.sprints.rows.length) {
+            const table = page.getByRole('table', {
+              name: 'Capacity by Sprint',
+            });
+            expect(
+              await table.evaluate(
+                (el) =>
+                  el.getBoundingClientRect().top -
+                  el.parentElement!.getBoundingClientRect().top,
+              ),
+            ).toBe(0);
+          }
           if (state === 'empty' && tab !== 'Sprints')
             await expect(cards.locator('svg[data-band="none"]')).toBeVisible();
           await capture([width, state, tab].join('-'));

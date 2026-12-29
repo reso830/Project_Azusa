@@ -369,9 +369,11 @@ export function cardJourneys() {
       await row('Later sprint')
         .getByRole('button', { name: f.story.workItemKey })
         .click();
-      await expect(
-        page.getByRole('dialog', { name: 'Work item details' }),
-      ).toBeVisible();
+      const details = page.getByRole('dialog', { name: 'Work item details' });
+      await expect(details.locator('article > header')).toHaveCSS(
+        'display',
+        'grid',
+      );
       await page.keyboard.press('Escape');
       await card.getByRole('button', { name: '+ Dependency' }).click();
       const dialog = page.getByRole('dialog', { name: 'Add dependency' });

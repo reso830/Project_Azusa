@@ -267,15 +267,23 @@
   outline: 2px solid var(--color-orange-text);
   outline-offset: 2px;
 }
+.reverse input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.reverse {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .results {
   display: grid;
   gap: 2px;
   max-height: 220px;
   overflow: auto;
-  padding: 6px;
-  border: 1px solid var(--color-hairline-soft);
-  border-radius: 12px;
-  background: #faf8f5;
 }
 .dialog .results button {
   display: grid;
@@ -400,12 +408,6 @@
 }
 .picked > button:hover {
   background: var(--color-page-bg);
-}
-.thisItem {
-  flex: none;
-  padding-right: 8px;
-  font-size: 12px;
-  color: var(--color-muted);
 }
 .need {
   display: grid;

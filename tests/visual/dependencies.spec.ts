@@ -260,6 +260,33 @@ test('Dependency surfaces: board lane, lines, menus, checks, dialogs and section
     const add = page.getByRole('dialog', { name: 'Add dependency' });
     const search = add.getByRole('searchbox');
     await expect(search.locator('..')).toHaveCSS('height', '40px');
+    const restingHeight = await add.evaluate((dialog) => dialog.clientHeight);
+    await search.fill('a');
+    const results = add.getByRole('listbox', { name: 'Matching work items' });
+    await expect(results).toBeVisible();
+    await expect(results.locator('..')).toHaveCSS('position', 'fixed');
+    expect(await add.evaluate((dialog) => dialog.clientHeight)).toEqual(
+      restingHeight,
+    );
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(async () => {
+          const field = await search.locator('..').boundingBox();
+          const menu = await results.locator('..').boundingBox();
+          return (
+            field &&
+            menu &&
+            Math.max(
+              Math.abs(menu.x - field.x),
+              Math.abs(menu.width - field.width),
+              Math.abs(menu.y - (field.y + field.height + 4)),
+            )
+          );
+        })
+        .toBeLessThan(1);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await search.fill('Improve order');
     await expect(add.getByRole('option').first()).toBeVisible();
     await shape(add, 'add-search');

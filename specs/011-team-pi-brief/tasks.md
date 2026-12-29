@@ -644,4 +644,8 @@ Not checked: the browser walkthrough was not repeated after `a554761`, and the h
 
 ### Skipped Checks
 
-- None. Every mandatory quality gate (`T042–T046`) and Tier 2 visual inspection was executed against commit `a5547615379bf2f3e23817b3a612077c677ad762`. `docs/feature-roadmap.md` F011 completion checkbox remains unchecked pending explicit operator UAT acceptance.
+- None. Every mandatory quality gate (`T042–T046`) and Tier 2 visual inspection was executed against commit `a5547615379bf2f3e23817b3a612077c677ad762`. `docs/feature-roadmap.md` F011 completion checkbox was unchecked at that time.
+
+### Operator UAT acceptance (2026-12-29)
+
+The operator accepted F011 after the dependency picker, board placement, objective ordering, capacity card and work item layout fixes. All 61 focused integration tests and 19 dependency and brief browser checks passed. The final header alignment check also passed in Chromium with an assigned owner.

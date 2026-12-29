@@ -124,6 +124,32 @@ describe('context', () => {
 });
 
 describe('PI objectives', () => {
+  it('groups committed objectives first and sorts both groups by descending BV after edits', async () => {
+    const { scope } = await createBriefFixture(db);
+    const add = async (commitment: string, bvPlanned: number) =>
+      (
+        await createPiObjective(db, {
+          ...scope,
+          text: commitment + bvPlanned,
+          commitment,
+          bvPlanned,
+        })
+      ).objective.id;
+    const low = await add('uncommitted', 3);
+    const first = await add('committed', 4);
+    const high = await add('uncommitted', 10);
+    const second = await add('committed', 8);
+    const order = async () =>
+      (await read(scope)).objectives.items.map((o) => o.id);
+    expect(await order()).toEqual([second, first, high, low]);
+    await updatePiObjective(db, low, {
+      expectedMutationVersion: 1,
+      commitment: 'committed',
+      bvPlanned: 7,
+    });
+    expect(await order()).toEqual([second, low, first, high]);
+  });
+
   it('creates, edits and deletes objectives with zero, one or many Features', async () => {
     const one = await f.feature('Saved cards');
     const two = await f.feature('Autofill');

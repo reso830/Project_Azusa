@@ -117,7 +117,7 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
     const sideOf = (name: string) =>
       dialog.getByRole('group', { name, exact: true });
     await expect(sideOf('Predecessor')).toContainText(f.upcoming.workItemKey);
-    await expect(sideOf('Predecessor')).toContainText('This item');
+    await expect(dialog.getByText('This item')).toHaveCount(0);
     await expect(
       dialog.getByRole('button', { name: 'Clear predecessor' }),
     ).toHaveCount(0);
@@ -137,7 +137,8 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
     await expect(add()).toBeEnabled();
     await axe(page);
     await dialog.getByRole('button', { name: swapName }).click();
-    await expect(sideOf('Successor')).toContainText('This item');
+    await expect(sideOf('Successor')).toContainText(f.upcoming.workItemKey);
+    await expect(dialog.getByText('This item')).toHaveCount(0);
     await expect(sideOf('Predecessor')).toContainText(f.story.workItemKey);
     await expect(
       dialog.getByText('The predecessor finishes after the successor starts.'),
@@ -201,7 +202,8 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
     await expect(itemRadio).toBeChecked();
     await expect(itemRadio).toBeFocused();
     await dialog.getByRole('radio', { name: 'External' }).click();
-    await expect(sideOf('Successor')).toContainText('This item');
+    await expect(sideOf('Successor')).toContainText(f.upcoming.workItemKey);
+    await expect(dialog.getByText('This item')).toHaveCount(0);
     await newNeed(dialog, '3DS sandbox access', 'Acquirer', f.day(16));
     await dialog.getByRole('button', { name: swapName }).click();
     await expect(
@@ -223,14 +225,18 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
     await expect(need).toBeVisible();
     await axe(page);
 
-    // Reuse: only needs facing the same way are offered, and Swap clears the pick.
+    // Reusing an opposite-direction need requires explicit confirmation.
     await page.goto('/work-items/' + f.story.id);
     await button('+ Add link').click();
     dialog = page.getByRole('dialog', { name: 'Add dependency' });
     await dialog.getByRole('radio', { name: 'External' }).click();
+    // A WI key finds the need linked to it as well as the work item itself.
     await dialog
       .getByRole('searchbox', { name: 'Search outside needs' })
-      .fill('sandbox');
+      .fill(f.upcoming.workItemKey);
+    await expect(dialog.getByRole('option', { name: /^WI-/ })).toContainText(
+      'Would create a cycle',
+    );
     await dialog.getByRole('option', { name: /3DS sandbox access/ }).click();
     await expect(dialog.getByLabel(/^Expected by/)).toBeDisabled();
     await expect(dialog.getByLabel(/^Expected by/)).toHaveValue(f.day(16));
@@ -268,7 +274,18 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
     await dialog
       .getByRole('searchbox', { name: 'Search outside needs' })
       .fill('sandbox');
-    await expect(dialog.getByText('No matches.')).toBeVisible();
+    const opposite = dialog.getByRole('option', { name: /3DS sandbox access/ });
+    await expect(opposite).toContainText('Reverses direction');
+    await opposite.click();
+    await expect(add()).toBeDisabled();
+    const reverse = dialog.getByRole('checkbox', {
+      name: /Reverse this dependency/,
+    });
+    await expect(reverse).toHaveAccessibleName(
+      new RegExp(f.upcoming.workItemKey),
+    );
+    await reverse.check();
+    await expect(add()).toBeEnabled();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
 
@@ -332,7 +349,17 @@ test('Work Item dependencies: add, cycle guard, external lifecycle, remove and D
       name: new RegExp(remote.workItemKey),
     });
     await expect(found).toContainText('Remote');
+    await page.keyboard.press('Escape');
+    await expect(found).toBeHidden();
+    await externalRadio.click();
+    await dialog
+      .getByRole('searchbox', { name: 'Search outside needs' })
+      .fill(remote.workItemKey);
+    await expect(found).toContainText('Work item');
     await found.click();
+    await expect(itemRadio).toBeChecked();
+    await expect(sideOf('Predecessor')).toContainText(remote.workItemKey);
+    await expect(sideOf('Successor')).toContainText(f.upcoming.workItemKey);
     await add().click();
     await expect(dialog).toBeHidden();
     await expect(section.getByText(remote.workItemKey)).toBeVisible();
@@ -561,7 +588,26 @@ test('Team PI board dependencies: lines, External lane, menus, plan checks and d
     await boardMenu(page, 'Dependency');
     const add = page.getByRole('dialog', { name: 'Add dependency' });
     await expect(add.getByRole('searchbox')).toHaveCount(2);
+    const predecessor = add.getByRole('searchbox', {
+      name: /^Search predecessor/,
+    });
+    const swap = add.getByRole('button', { name: swapName });
+    const resting = await add.boundingBox();
+    const divider = await swap.boundingBox();
+    await predecessor.dblclick();
+    await expect(add.getByRole('option').first()).toBeVisible();
+    await predecessor.fill('a');
+    await expect(add.getByRole('option').first()).toBeVisible();
+    expect(await add.boundingBox()).toEqual(resting);
+    expect(await swap.boundingBox()).toEqual(divider);
+    await predecessor.press('Escape');
     await add.getByRole('radio', { name: 'External' }).click();
+    const outsideSearch = add.getByRole('searchbox', {
+      name: 'Search outside needs',
+    });
+    await outsideSearch.dblclick();
+    await expect(add.getByRole('option').first()).toBeVisible();
+    await outsideSearch.press('Escape');
     await expect(
       add.getByRole('button', { name: 'Add dependency' }),
     ).toHaveAccessibleDescription(
@@ -588,19 +634,20 @@ test('Team PI board dependencies: lines, External lane, menus, plan checks and d
     ).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    // Tracker drag into another Sprint calls move-sprint directly.
+    // Dragging from the tracker title also works, without opening the editor.
     const tracker = page
       .locator('[data-tracker]')
       .filter({ hasText: 'Merchant certificates' });
     await tracker.scrollIntoViewIfNeeded();
     const box = (await tracker.boundingBox())!;
     const moved = page.waitForRequest((r) => r.url().includes('/move-sprint'));
-    await page.mouse.move(box.x + 60, box.y + 12);
+    await page.mouse.move(box.x + 60, box.y + 44);
     await page.mouse.down();
-    await page.mouse.move(box.x + 300, box.y + 14, { steps: 8 });
-    await page.mouse.move(box.x + 600, box.y + 14, { steps: 8 });
+    await page.mouse.move(box.x + 300, box.y + 44, { steps: 8 });
+    await page.mouse.move(box.x + 600, box.y + 44, { steps: 8 });
     await page.mouse.up();
     await moved;
+    await expect(trackerModal).toBeHidden();
     await expect
       .poll(
         async () =>
@@ -734,10 +781,28 @@ test('Team PI board dependencies: lines, External lane, menus, plan checks and d
       )
       .toBe(f.ended.id);
 
-    // Cross-Team mirror: read-only, opens the source item.
+    // Cross-Team mirror: local layout only. Clicking still opens the source.
     const mirror = page.locator('[data-key="' + remote.workItemKey + '"]');
     await expect(mirror).toContainText(/Planned on .*Adjacent's board/);
-    await expect(mirror.locator('..')).not.toHaveClass(/draggable/);
+    const readMirror = async () =>
+      (await read()).crossTeamMirrors.find((m) => m.id === remote.id)!;
+    const before = await readMirror();
+    const label = mirror.getByRole('button');
+    await expect(label).toHaveCSS('cursor', 'grab');
+    await label.scrollIntoViewIfNeeded();
+    const bounds = (await label.boundingBox())!;
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + (before.placement.xPx < 150 ? 24 : -24), y, {
+      steps: 6,
+    });
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await readMirror()).placement.xPx)
+      .not.toBe(before.placement.xPx);
+    expect((await readMirror()).sourceSprintId).toBe(f.sprint.id);
     await mirror.getByRole('button').click();
     const modal = page.getByRole('dialog', { name: 'Work item details' });
     await expect(modal).toBeVisible();

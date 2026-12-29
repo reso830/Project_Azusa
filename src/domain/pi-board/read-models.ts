@@ -162,7 +162,12 @@ export type TeamPiBoardView = {
 export type SaveBoardPlacementResult = {
   placement: Position & {
     boardInstanceId: string;
-    subjectType: 'work_item' | 'feature' | 'buffer' | 'external_dependency';
+    subjectType:
+      | 'work_item'
+      | 'feature'
+      | 'buffer'
+      | 'external_dependency'
+      | 'cross_team_mirror';
     subjectId: string;
   };
 };

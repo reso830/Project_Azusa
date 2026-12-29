@@ -168,6 +168,43 @@ test('Glossary opens the live brief, context changes reset drafts, and retry res
   ).toBeVisible();
 });
 
+test('Saving an objective sorts by commitment and descending BV immediately and on return', async ({
+  page,
+  request,
+  brief: f,
+}) => {
+  for (const [text, commitment, bvPlanned] of [
+    ['Later', 'uncommitted', 4],
+    ['First', 'committed', 7],
+    ['Stretch', 'uncommitted', 10],
+  ] as const) {
+    await workItemRequest(request, 'pi-brief/objectives', 'POST', {
+      teamId: f.team.id,
+      piId: f.pi.id,
+      text,
+      commitment,
+      bvPlanned,
+      featureIds: [],
+    });
+  }
+  await page.goto('/pi-brief');
+  await button(page, '+ Objective').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Objective' }).fill('New priority');
+  await radio(dialog, '9').click();
+  await button(dialog, 'Add objective').click();
+  const rows = page
+    .getByRole('list', { name: 'PI objective rows' })
+    .getByRole('listitem');
+  const order = ['New priority', 'First', 'Stretch', 'Later'];
+  await expect(rows).toHaveCount(4);
+  await expect(rows).toContainText(order);
+  await page.goto('/glossary');
+  await page.goto('/pi-brief');
+  await expect(rows).toHaveCount(4);
+  await expect(rows).toContainText(order);
+});
+
 test('Objectives cover featureless and multi-feature plans, cancel, reload and confirmed deletion', async ({
   page,
   request,
@@ -241,6 +278,12 @@ test('Objectives cover featureless and multi-feature plans, cancel, reload and c
         .getByRole('list', { name: 'Linked features' })
         .getByRole('listitem'),
     ).toHaveCount(2);
+    await expect(
+      dialog
+        .getByRole('list', { name: 'Linked features' })
+        .getByRole('listitem')
+        .first(),
+    ).toHaveCSS('border-top-width', '0px');
     await button(dialog, 'Save').click();
     await expect(rows).toContainText('Uncommitted');
     await expect(totals).toHaveText(/0\s*BV committed\s*·\s*10 uncommitted/);

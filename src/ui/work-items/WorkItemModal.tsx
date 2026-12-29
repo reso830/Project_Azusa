@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { WorkItemRecord } from './WorkItemPageClient';
 import styles from './work-items.module.css';
 
@@ -23,7 +24,8 @@ export function WorkItemModal({
     dialog.current?.close();
     onClose?.();
   }
-  return (
+  // showModal puts the dialog on top but leaves host page selectors in scope.
+  return createPortal(
     <dialog
       ref={dialog}
       aria-label="Work item details"
@@ -43,6 +45,7 @@ export function WorkItemModal({
         close={close}
         onMutated={onMutated}
       />
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

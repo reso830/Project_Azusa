@@ -19,23 +19,24 @@ export const GetPiBoardQuerySchema = z.strictObject({
   tz: BacklogTimezoneSchema.optional(),
 });
 const subject = { ...scope, subjectId: uuid, ...coordinates };
+const externalLaneCard = {
+  ...subject,
+  view: z.literal('stories'),
+  visualLaneKey: z.literal(EXTERNAL_DEPENDENCIES_LANE),
+  xPx: z
+    .int()
+    .min(0)
+    .max(SPRINT_COL_WIDTH - CARD_WIDTH),
+};
 export const SaveBoardPlacementSchema = z.discriminatedUnion('subjectType', [
   z.strictObject({
-    ...subject,
-    view: z.literal('stories'),
+    ...externalLaneCard,
     subjectType: z.literal('external_dependency'),
-    visualLaneKey: z.literal(EXTERNAL_DEPENDENCIES_LANE),
     iterationId: uuid,
-    xPx: z
-      .int()
-      .min(0)
-      .max(SPRINT_COL_WIDTH - CARD_WIDTH),
   }),
   z.strictObject({
-    ...subject,
-    view: z.literal('stories'),
+    ...externalLaneCard,
     subjectType: z.literal('cross_team_mirror'),
-    visualLaneKey: z.literal(EXTERNAL_DEPENDENCIES_LANE),
     iterationId: uuid.optional(),
   }),
   z.strictObject({

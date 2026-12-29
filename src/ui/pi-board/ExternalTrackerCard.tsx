@@ -20,7 +20,7 @@ export function ExternalTrackerCard({
         />
         <span>{c.provider}</span>
       </header>
-      <button className="nodrag" onClick={open} aria-label={'Edit ' + c.title}>
+      <button onClick={open} aria-label={'Edit ' + c.title}>
         {c.title}
       </button>
       <For

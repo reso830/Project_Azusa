@@ -5,6 +5,7 @@ import { getFeaturePastel } from '@/domain/registry/feature-palette';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import { api } from '../organization/controls';
+import { Floating } from '../pi-brief/BriefFields';
 import s from './dependencies.module.css';
 import type { Candidate, Direction, Endpoint, NewNeed } from './types';
 
@@ -135,7 +136,7 @@ export function PickedCard({
     <div className={s.picked}>
       {children}
       <span className={s.sprint}>{end}</span>
-      {clear ? (
+      {clear && (
         <button
           type="button"
           aria-label={clearLabel}
@@ -145,8 +146,6 @@ export function PickedCard({
         >
           <KumikoIcon name="close" size={14} />
         </button>
-      ) : (
-        <span className={s.thisItem}>This item</span>
       )}
     </div>
   );
@@ -173,35 +172,163 @@ export function ItemCard({
   );
 }
 
-export function SearchInput({
+export function SearchInput<T>({
+  browse,
   value,
   label,
   placeholder,
   autoFocus,
   change,
+  search,
+  children,
+  resultsLabel,
 }: {
   value: string;
   label: string;
   placeholder: string;
   autoFocus?: boolean;
   change: (value: string) => void;
+  search?: ReturnType<typeof useSearch<T>>;
+  browse?: () => void;
+  children?: (row: T) => ReactNode;
+  resultsLabel?: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   return (
-    <label className={s.search}>
-      <KumikoIcon name="search" size={15} color="#67635C" />
-      <input
-        type="search"
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        autoFocus={autoFocus}
-        onChange={(e) => change(e.target.value)}
-        onKeyDown={(e) => {
-          // Enter must not submit the form around a search.
-          if (e.key === 'Enter') e.preventDefault();
-        }}
-      />
-    </label>
+    <div
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (
+          e.key === 'Escape' &&
+          open &&
+          (value || search?.rows || search?.failed)
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          input.current?.focus();
+          setOpen(false);
+        }
+      }}
+    >
+      <label className={s.search}>
+        <KumikoIcon name="search" size={15} color="#67635C" />
+        <input
+          ref={input}
+          type="search"
+          aria-label={label}
+          placeholder={placeholder}
+          value={value}
+          autoFocus={autoFocus}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onDoubleClick={() => {
+            if (!value.trim()) {
+              browse?.();
+              setOpen(true);
+            }
+          }}
+          onChange={(e) => {
+            setOpen(true);
+            change(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            // Enter must not submit the form around a search.
+            if (e.key === 'Enter') e.preventDefault();
+          }}
+        />
+      </label>
+      {open && search && children && (search.rows || search.failed) && (
+        <Floating onMouseDown={(event) => event.preventDefault()}>
+          {search.failed ? (
+            <p className={s.empty} role="alert">
+              Search failed.{' '}
+              <button
+                type="button"
+                className={s.textButton}
+                onClick={() => {
+                  input.current?.focus();
+                  search.retry();
+                }}
+              >
+                Try again
+              </button>
+            </p>
+          ) : search.rows?.length ? (
+            <div role="listbox" aria-label={resultsLabel} className={s.results}>
+              {search.rows.map(children)}
+            </div>
+          ) : (
+            <p className={s.empty} role="status">
+              No matches.
+            </p>
+          )}
+        </Floating>
+      )}
+    </div>
+  );
+}
+
+export function useCandidates(
+  query: string | null,
+  side: Direction,
+  other?: Endpoint | null,
+  scope?: { teamId: string; piId: string },
+  excludeDependencyId?: string,
+) {
+  return useSearch<Candidate>(
+    query !== null
+      ? '/api/dependencies/candidates?' +
+          new URLSearchParams({
+            q: query,
+            ...scope,
+            ...(other && { workItemId: other.id, role: side }),
+            ...(excludeDependencyId && { excludeDependencyId }),
+          })
+      : null,
+  );
+}
+
+export function CandidateOption({
+  candidate: c,
+  trainId,
+  pick,
+  showTeam,
+}: {
+  candidate: Candidate;
+  trainId?: string;
+  pick: (item: Endpoint) => void;
+  showTeam?: boolean;
+}) {
+  const reason = c.alreadyLinked
+    ? 'Already linked'
+    : c.wouldCreateCycle
+      ? 'Would create a cycle'
+      : trainId && c.trainId !== trainId
+        ? 'In another ART'
+        : null;
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={false}
+      disabled={Boolean(reason)}
+      title={c.teamName}
+      onClick={() => pick(c)}
+    >
+      <span className={s.mono}>{c.workItemKey}</span>
+      <span className={s.resultText}>
+        <span>{c.title}</span>
+        {showTeam ? (
+          <small>Work item · {c.teamName}</small>
+        ) : (
+          <FeatureChip item={c} />
+        )}
+      </span>
+      <span>{reason ?? c.sprintName ?? 'Backlog'}</span>
+    </button>
   );
 }
 
@@ -226,27 +353,22 @@ export function WorkItemSide({
   scope?: { teamId: string; piId: string };
   change: (item: Endpoint | null) => void;
 }) {
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState<string | null>(null);
   const touched = useRef(false);
   // Only a pick or a clear moves focus, not a card that swaps sides later.
   useEffect(() => {
     touched.current = false;
   }, [item]);
-  const query = q.trim();
-  const search = useSearch<Candidate>(
-    query && !item
-      ? '/api/dependencies/candidates?' +
-          new URLSearchParams({
-            q: query,
-            ...scope,
-            ...(other && { workItemId: other.id, role: side }),
-            ...(excludeDependencyId && { excludeDependencyId }),
-          })
-      : null,
+  const search = useCandidates(
+    item ? null : (q?.trim() ?? null),
+    side,
+    other,
+    scope,
+    excludeDependencyId,
   );
   const pick = (next: Endpoint | null) => {
     touched.current = true;
-    setQ('');
+    setQ(null);
     change(next);
   };
   return (
@@ -262,77 +384,28 @@ export function WorkItemSide({
       ) : (
         <>
           <SearchInput
-            value={q}
+            value={q ?? ''}
             label={'Search ' + side + ' by ID or title'}
             placeholder="Search by ID or title"
             // eslint-disable-next-line react-hooks/refs -- Only read when the input mounts, to keep focus in this field.
             autoFocus={touched.current}
-            change={setQ}
-          />
-          <Results label="Matching work items" search={search}>
-            {(c) => {
-              const reason = c.alreadyLinked
-                ? 'Already linked'
-                : c.wouldCreateCycle
-                  ? 'Would create a cycle'
-                  : trainId && c.trainId !== trainId
-                    ? 'In another ART'
-                    : null;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="option"
-                  aria-selected={false}
-                  disabled={Boolean(reason)}
-                  title={c.teamName}
-                  onClick={() => pick(c)}
-                >
-                  <span className={s.mono}>{c.workItemKey}</span>
-                  <span className={s.resultText}>
-                    <span>{c.title}</span>
-                    <FeatureChip item={c} />
-                  </span>
-                  <span>{reason ?? c.sprintName ?? 'Backlog'}</span>
-                </button>
-              );
-            }}
-          </Results>
+            change={(text) => setQ(text || null)}
+            browse={() => setQ('')}
+            resultsLabel="Matching work items"
+            search={search}
+          >
+            {(c) => (
+              <CandidateOption
+                key={c.id}
+                candidate={c}
+                trainId={trainId}
+                pick={pick}
+              />
+            )}
+          </SearchInput>
         </>
       )}
     </Side>
-  );
-}
-
-export function Results<T>({
-  label,
-  search: { rows, failed, retry },
-  children,
-}: {
-  label: string;
-  search: ReturnType<typeof useSearch<T>>;
-  children: (row: T) => ReactNode;
-}) {
-  if (failed)
-    return (
-      <p className={s.empty} role="alert">
-        Search failed.{' '}
-        <button type="button" className={s.textButton} onClick={retry}>
-          Try again
-        </button>
-      </p>
-    );
-  if (!rows) return null;
-  if (!rows.length)
-    return (
-      <p className={s.empty} role="status">
-        No matches.
-      </p>
-    );
-  return (
-    <div role="listbox" aria-label={label} className={s.results}>
-      {rows.map(children)}
-    </div>
   );
 }
 

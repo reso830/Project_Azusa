@@ -175,7 +175,6 @@ export function PiBoardCanvas({
     h: number,
     feature?: string | null,
     party?: Party,
-    draggable = true,
   ) {
     const active = drag?.id === id;
     const position = active ? drag.position : origin;
@@ -213,7 +212,6 @@ export function PiBoardCanvas({
       type: 'default',
       measured: { width: w, height: h },
       className: s.node + (id === link?.target ? ' ' + s.target : ''),
-      draggable,
       style: {
         width: w,
         height: h,
@@ -318,7 +316,6 @@ export function PiBoardCanvas({
           title: m.title,
           sprintIndex: m.sprintIndex,
         },
-        false,
       );
     for (const x of b.externalTrackers)
       add(
@@ -386,13 +383,20 @@ export function PiBoardCanvas({
           fromWorkItemId: l.fromNodeId,
           toWorkItemId: l.toNodeId,
         });
-  const height_ = (c: object) =>
-    'landingSprintId' in c ? 92 : 'isBlocked' in c && c.isBlocked ? 162 : 126;
+  const cardHeight = (c: object) =>
+    'landingSprintId' in c || 'sourceWorkItemId' in c
+      ? 92
+      : 'isBlocked' in c && c.isBlocked
+        ? 162
+        : 126;
   function preview({ id, position }: Node): Preview {
     const f = b.features.find((x) => x.id === id);
-    const tracker = b.externalTrackers.find((x) => x.id === id);
+    const tracker =
+      b.externalTrackers.find((x) => x.id === id) ??
+      b.crossTeamMirrors.find((x) => x.id === id);
     const c = [...b.workItems, ...b.buffers].find((x) => x.id === id);
-    const h = f ? 58 : height_(tracker ?? c!);
+    const work = c && 'workItemKey' in c;
+    const h = f ? 58 : cardHeight(tracker ?? c!);
     const source = lane(
       f?.projectId ?? (tracker ?? c)!.placement.visualLaneKey,
     );
@@ -402,7 +406,6 @@ export function PiBoardCanvas({
           position.y + h / 2 >= l.top &&
           position.y + h / 2 < l.top + l.effectiveHeightPx,
       ) ?? source;
-    const work = c && 'workItemKey' in c;
     const target = f || work ? source : hover;
     const yPx = clampLaneRelativeY(
       Math.round(position.y - target.top),
@@ -439,31 +442,38 @@ export function PiBoardCanvas({
       const r = classifyBoardDrop(x, b.sprints, 'external_dependency')!;
       const dest = b.sprints[r.sprintIndex]!;
       const point = { x: displayX(r.sprintIndex * 530 + r.xPx), y };
-      return r.sprintIndex === tracker.sprintIndex
-        ? {
-            id,
-            position: point,
-            placement: {
-              ...base,
-              subjectType: 'external_dependency',
-              iterationId: dest.iterationId,
-              xPx: r.xPx,
-            },
-          }
-        : {
-            id,
-            position: point,
-            move: {
-              path: `/api/external-dependencies/${id}/move-sprint`,
-              body: {
-                ...scope,
-                targetIterationId: dest.iterationId,
-                xPx: r.xPx,
-                yPx,
-                expectedMutationVersion: tracker.mutationVersion,
-              },
-            },
-          };
+      const mirror = 'sourceWorkItemId' in tracker;
+      if (r.sprintIndex === tracker.sprintIndex)
+        return {
+          id,
+          position: point,
+          placement: {
+            ...base,
+            subjectType: mirror ? 'cross_team_mirror' : 'external_dependency',
+            iterationId: dest.iterationId,
+            xPx: r.xPx,
+          },
+        };
+      if (mirror)
+        return {
+          id,
+          position,
+          blocked: 'Only the providing Team can change this Sprint.',
+        };
+      return {
+        id,
+        position: point,
+        move: {
+          path: `/api/external-dependencies/${id}/move-sprint`,
+          body: {
+            ...scope,
+            targetIterationId: dest.iterationId,
+            xPx: r.xPx,
+            yPx,
+            expectedMutationVersion: tracker.mutationVersion,
+          },
+        },
+      };
     }
     if (!c) throw new Error('Missing board subject');
     if (!work && hover.isExternalDependenciesLane)
@@ -615,6 +625,7 @@ export function PiBoardCanvas({
                 ...b.workItems,
                 ...b.buffers,
                 ...b.externalTrackers,
+                ...b.crossTeamMirrors,
               ].find((c) => c.id === drag.id);
               if (!c) return null;
               return (
@@ -626,7 +637,7 @@ export function PiBoardCanvas({
                       (lane(c.placement.visualLaneKey).top + c.placement.yPx) *
                       zoom,
                     width: 232 * zoom,
-                    height: height_(c) * zoom,
+                    height: cardHeight(c) * zoom,
                   }}
                 />
               );

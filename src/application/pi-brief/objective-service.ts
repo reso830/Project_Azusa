@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, type SQL } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import {
   CreatePiObjectiveSchema,
@@ -40,6 +40,8 @@ export async function readPiObjectivesInTx(
     .from(piObjectives)
     .where(filter)
     .orderBy(
+      asc(piObjectives.commitment),
+      desc(piObjectives.bvPlanned),
       asc(piObjectives.sortOrder),
       asc(piObjectives.createdAt),
       asc(piObjectives.id),

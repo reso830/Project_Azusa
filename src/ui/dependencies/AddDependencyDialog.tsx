@@ -11,7 +11,8 @@ import {
   OrderClash,
   otherSide,
   PickedCard,
-  Results,
+  CandidateOption,
+  useCandidates,
   SearchInput,
   Side,
   SwapDivider,
@@ -51,21 +52,33 @@ export function AddDependencyDialog({
   const [record, setRecord] = useState<ExternalRecord | null>(null);
   const [need, setNeed] = useState<typeof noNeed | null>(null);
   const [date, setDate] = useState('');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const reversing = external && record && record.direction !== outside;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const timing = useExternalTiming();
 
-  const query = q.trim();
-  const search = useSearch<ExternalRecord>(
-    external && query && !record && !need
+  const query = external && !record && !need ? (q?.trim() ?? null) : null;
+  const needs = useSearch<ExternalRecord>(
+    query !== null
       ? '/api/external-dependencies?' +
-          new URLSearchParams({ trainId, direction: outside, q: query })
+          new URLSearchParams({ trainId, q: query })
       : null,
   );
   const inside = otherSide(outside);
   const item = items[inside];
+  // Board mirrors are work items, even when they appear in the external lane.
+  const work = useCandidates(query, outside, item, scope);
+  const search = {
+    rows: needs.rows && work.rows ? [...needs.rows, ...work.rows] : undefined,
+    failed: needs.failed || work.failed,
+    retry: () => {
+      needs.retry();
+      work.retry();
+    },
+  };
   const pair = usePairCheck(
     external ? null : items.predecessor,
     external ? null : items.successor,
@@ -129,8 +142,7 @@ export function AddDependencyDialog({
     setItems({ predecessor: items.successor, successor: items.predecessor });
     if (!external) return;
     setOutside(inside);
-    setQ('');
-    // A picked need keeps its own direction, so it cannot be turned round here.
+    setQ(null);
     drop();
   }
   async function submit() {
@@ -149,6 +161,10 @@ export function AddDependencyDialog({
         {
           workItemId: item!.id,
           expectedMutationVersion: record.mutationVersion,
+          ...(reversing && {
+            flipDirectionConfirmed: true,
+            expectedLinkedWorkItemIds: record.linkedWorkItems.map((i) => i.id),
+          }),
           briefContext,
         },
       );
@@ -166,7 +182,10 @@ export function AddDependencyDialog({
     saved();
   }
 
-  const blocked = missing ?? issue ?? null;
+  const blocked =
+    missing ??
+    issue ??
+    (reversing && !confirmed ? 'Confirm the direction change first' : null);
   const outsideSide = (
     <Side side={outside}>
       {record ? (
@@ -203,19 +222,34 @@ export function AddDependencyDialog({
           <button
             type="button"
             className={s.textButton}
-            onClick={() => setNeed({ ...noNeed, title: query })}
+            onClick={() => setNeed({ ...noNeed, title: query ?? '' })}
           >
             <KumikoIcon name="add" size={15} />
             New outside need
           </button>
           <SearchInput
-            value={q}
+            value={q ?? ''}
             label="Search outside needs"
-            placeholder="Search outside needs"
-            change={setQ}
-          />
-          <Results label="Outside needs" search={search}>
+            placeholder="Search outside needs or work items"
+            change={(text) => setQ(text || null)}
+            browse={() => setQ('')}
+            resultsLabel="Outside needs and work items"
+            search={search}
+          >
             {(r) => {
+              if ('workItemKey' in r)
+                return (
+                  <CandidateOption
+                    key={r.id}
+                    candidate={r}
+                    showTeam
+                    pick={(next) => {
+                      choose(false);
+                      setItems({ ...items, [outside]: next });
+                      setQ(null);
+                    }}
+                  />
+                );
               const keys = r.linkedWorkItems.map((i) => i.workItemKey);
               return (
                 <button
@@ -225,6 +259,7 @@ export function AddDependencyDialog({
                   aria-selected={false}
                   disabled={linked(r)}
                   onClick={() => {
+                    setConfirmed(false);
                     setRecord(r);
                     setDate(r.expectedDate ?? '');
                   }}
@@ -248,12 +283,14 @@ export function AddDependencyDialog({
                   <span>
                     {linked(r)
                       ? 'Already linked'
-                      : (r.landingSprintName ?? 'No Sprint')}
+                      : r.direction !== outside
+                        ? 'Reverses direction'
+                        : (r.landingSprintName ?? 'No Sprint')}
                   </span>
                 </button>
               );
             }}
-          </Results>
+          </SearchInput>
         </>
       )}
     </Side>
@@ -363,6 +400,23 @@ export function AddDependencyDialog({
               disabled={!!record}
               change={setDate}
             />
+          )}
+          {reversing && (
+            <label className={s.reverse}>
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(event) => setConfirmed(event.target.checked)}
+              />
+              <span>
+                Reverse this dependency for{' '}
+                {record.linkedWorkItems.map((i) => i.workItemKey).join(', ') ||
+                  'the outside party'}
+                .
+                {record.status === 'arrived' &&
+                  ' It will no longer be marked Arrived.'}
+              </span>
+            </label>
           )}
           {!missing && issue ? (
             <p role="alert" className={w.error}>

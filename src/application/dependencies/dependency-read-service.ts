@@ -593,6 +593,8 @@ export async function readTeamPiBoardDependenciesInTx(
   board.crossTeamMirrors = [...mirrors.values()];
   board.externalTrackers = [...trackers.values()];
   const subjects = [...board.crossTeamMirrors, ...board.externalTrackers];
+  // Previously moved mirrors can have the exact same saved slot as another card.
+  const occupied = new Set<string>();
   const placed = autoPlaceCardsInLane(
     subjects.map((card) => {
       const id =
@@ -600,13 +602,17 @@ export async function readTeamPiBoardDependenciesInTx(
           ? 'cross_team_mirror:'
           : 'external_dependency:') + card.id;
       const saved = placements.get(id);
+      const slot = saved && `${card.sprintIndex}:${saved.xPx}:${saved.yPx}`;
       const placement =
         saved &&
+        slot &&
+        !occupied.has(slot) &&
         saved.visualLaneKey === lane &&
         saved.xPx >= 0 &&
         saved.xPx <= SPRINT_COL_WIDTH - CARD_WIDTH
           ? saved
           : null;
+      if (placement && slot) occupied.add(slot);
       card.placement.isAutoPlaced = !placement;
       return { id, sprintIndex: card.sprintIndex, placement };
     }),

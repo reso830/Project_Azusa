@@ -389,13 +389,15 @@ export function CapacityBriefCard({
           ))}
         </div>
       </header>
-      {tab === 'Development' ? (
-        <Development view={capacity.development} />
-      ) : tab === 'Raw' ? (
-        <Raw view={capacity.raw} />
-      ) : (
-        <Sprints view={capacity.sprints} />
-      )}
+      <div key={tab} className={s.capacityBody}>
+        {tab === 'Development' ? (
+          <Development view={capacity.development} />
+        ) : tab === 'Raw' ? (
+          <Raw view={capacity.raw} />
+        ) : (
+          <Sprints view={capacity.sprints} />
+        )}
+      </div>
     </section>
   );
 }

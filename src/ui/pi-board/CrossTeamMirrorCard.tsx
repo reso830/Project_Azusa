@@ -30,7 +30,7 @@ export function CrossTeamMirrorCard({
         <KumikoIcon name="lock" size={12} />
         <span>Planned on {c.sourceTeamName}&apos;s board</span>
       </header>
-      <button className="nodrag" onClick={open}>
+      <button onClick={open}>
         {c.workItemKey} · {c.title}
       </button>
       <For items={c.consumingWorkItems} />

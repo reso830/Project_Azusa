@@ -439,6 +439,35 @@ it('rechecks visibility before moving, isolates layouts and allows ended Sprint 
     xPx: 18,
     yPx: 20,
   };
+  const mirror = b.crossTeamMirrors.find((m) => m.id === remote.id)!;
+  const local = {
+    ...placement,
+    subjectType: 'cross_team_mirror',
+    subjectId: remote.id,
+    iterationId: b.sprints[mirror.sprintIndex]!.iterationId,
+  };
+  await expect(
+    saveBoardPlacement(
+      db,
+      {
+        ...local,
+        iterationId: b.sprints.find((s) => s.iterationId !== local.iterationId)!
+          .iterationId,
+      },
+      clock,
+    ),
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(
+    saveBoardPlacement(db, { ...local, xPx: 299 }, clock),
+  ).rejects.toMatchObject({ status: 400 });
+  await saveBoardPlacement(db, local, clock);
+  expect(
+    (await board()).crossTeamMirrors.find((m) => m.id === remote.id),
+  ).toMatchObject({
+    sourceSprintId: mirror.sourceSprintId,
+    sprintIndex: mirror.sprintIndex,
+    placement: { xPx: local.xPx, yPx: local.yPx, isAutoPlaced: false },
+  });
   await expect(
     saveBoardPlacement(
       db,
@@ -1192,4 +1221,62 @@ it('lists linked work items in key order past WI-99', async () => {
     'WI-990',
     'WI-9100',
   ]);
+});
+
+it('keeps both mirrors visible after an owner board drop and recovers duplicate saved slots', async () => {
+  const items = await db
+    .select()
+    .from(workItems)
+    .where(eq(workItems.teamId, remote.teamId));
+  const moving = items.find((i) => i.id === remote.id)!;
+  const dest = items.find((i) => i.title === 'Set a default delivery address')!;
+  expect(moving.sprintId).not.toBe(dest.sprintId);
+  const save = (subjectId: string, iterationId: string | null) =>
+    saveBoardPlacement(
+      db,
+      {
+        ...scope,
+        view: 'stories',
+        subjectType: 'cross_team_mirror',
+        visualLaneKey: lane,
+        xPx: 18,
+        yPx: 16,
+        subjectId,
+        iterationId,
+      },
+      clock,
+    );
+  await save(moving.id, moving.sprintId);
+  await save(dest.id, dest.sprintId);
+  await dropBoardWorkItem(
+    db,
+    {
+      teamId: moving.teamId,
+      piId: scope.piId,
+      workItemId: moving.id,
+      targetSprintId: dest.sprintId,
+      action: 'move',
+      xPx: 18,
+      yPx: 50,
+      expectedMutationVersion: moving.mutationVersion,
+    },
+    early,
+  );
+  const positions = async () => {
+    const mirrors = (await board()).crossTeamMirrors;
+    const a = mirrors.find((m) => m.id === moving.id)!;
+    const b = mirrors.find((m) => m.id === dest.id)!;
+    expect(a.sprintIndex).toBe(b.sprintIndex);
+    expect(
+      Math.abs(a.placement.xPx - b.placement.xPx) >= 232 ||
+        Math.abs(a.placement.yPx - b.placement.yPx) >= 92,
+    ).toBe(true);
+    return [a.placement, b.placement];
+  };
+  expect(await positions()).toMatchObject([
+    { isAutoPlaced: true },
+    { isAutoPlaced: false, xPx: 18, yPx: 16 },
+  ]);
+  await save(moving.id, dest.sprintId);
+  await positions();
 });
