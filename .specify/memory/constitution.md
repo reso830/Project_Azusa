@@ -1,6 +1,18 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 → 1.1.0 (Amended 2026-11-24)
+- Version change: 1.1.0 → 1.2.0 (Amended 2026-12-29)
+- Bump rationale: new substantive rule — ASD-STE100 writing style for all agent outputs and UAT procedures.
+- Modified principles:
+  - VI. Documentation as a First-Class Deliverable — require ASD-STE100 (Simplified Technical English)
+    for all agent-authored prose, specifications, plans, tasks, reviews, reports, documentation, and UAT procedures.
+- Implications: future specifications, plans, tasks, reviews, reports, and Operator UAT handoffs must use
+  short active-voice sentences, full articles, and step-by-step procedural instructions without telegraphic shorthand.
+  Existing completed feature packages remain valid without retroactive rewriting.
+- Templates / dependent files:
+  - ✅ .specify/templates/tasks-template.md — Operator UAT Handoff updated to step-by-step ASD-STE100 procedure
+  - ✅ scripts/prompts/agent-01..08 — added Writing Style (ASD-STE100) section and updated agent-07 UAT handoff
+
+Previous: 1.0.0 → 1.1.0 (Amended 2026-11-24)
 - Bump rationale: new substantive rule — prototype fidelity baseline width.
 - Modified principles:
   - II. Specification-Driven Development — prototype fidelity is guaranteed at 1440px only;
@@ -37,9 +49,9 @@ Prior draft history (0.1.0 → 0.2.0):
 
 # Azusa — Project Constitution
 
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Ratified:** 2026-11-08  
-**Last Amended:** 2026-11-24  
+**Last Amended:** 2026-12-29  
 **Repository location:** `.specify/memory/constitution.md`
 
 ## I. Purpose and Scope
@@ -134,6 +146,11 @@ The repository must maintain the following artifacts:
 - Maintain a human-readable CHANGELOG, distinct from Azusa's internal PI Plan Versioning.
 - Avoid duplicating specifications across documents.
 - Prefer updating existing documentation over creating competing sources of truth.
+- Write all agent-authored prose, specifications, plans, tasks, reviews, reports, living documentation, and UAT procedures in **ASD-STE100 (Simplified Technical English)** style:
+  - Use active voice and imperative mood for procedures (`Open`, `Click`, `Select`, `Type`, `Make sure that`).
+  - Keep procedural sentences to one instruction and at most 20 words, and keep descriptive sentences to at most 25 words.
+  - Include full articles (`the`, `a`, `an`) and do not use telegraphic shorthand or slash-compressed lists (`A/B/C`).
+  - Use one clear word per meaning consistently, and preserve exact code identifiers, file paths, command syntax, UI labels, and required verdict keywords unchanged.
 
 Documentation should explain **why, what, and where**. Code and tests should demonstrate **how**.
 
@@ -204,6 +221,6 @@ Constitution versioning follows semantic versioning:
 - **Minor:** New substantive rules or responsibilities.
 - **Patch:** Editorial changes and clarifications.
 
-**Version:** 1.1.0 | **Ratified:** 2026-11-08 | **Last Amended:** 2026-11-24
+**Version:** 1.2.0 | **Ratified:** 2026-11-08 | **Last Amended:** 2026-12-29
 
 **Status:** Ratified by the operator.

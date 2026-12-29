@@ -129,3 +129,13 @@ If there are no blocking findings, state that explicitly.
 - Never downgrade genuine defects because they have survived multiple review rounds.
 
 The operator may explicitly accept documented residual risks. Do not make that decision on the operator's behalf.
+
+## Writing Style (ASD-STE100)
+
+Write all prose outputs (findings, risk explanations, recommendations, and summaries) in **ASD-STE100 (Simplified Technical English)** per Constitution Principle VI:
+
+- Use active voice. Use imperative mood for instructions and procedures (`Open`, `Click`, `Select`, `Type`, `Make sure that`).
+- Put one instruction in each procedural sentence (maximum 20 words). Keep descriptive sentences short (maximum 25 words).
+- Use full articles (`the`, `a`, `an`). Do not use telegraphic shorthand or slash-compressed lists (`A/B/C`).
+- Use one consistent word per meaning (for example, `Make sure that` instead of `verify`/`ensure`, `show` instead of `display`, `use` instead of `utilize`).
+- Keep exact code identifiers, file paths, commands, UI labels, and required verdict keywords (`Pass`, `Needs Changes`) unchanged.
