@@ -64,6 +64,7 @@ import {
 } from '../work-items/work-item-store';
 import {
   getOrCreateBoardInstance,
+  invalidateWorkItemBoardPlacementsInTx,
   materializeUnplacedBoardSubjectsInTx,
   upsertBoardPlacement,
   upsertLaneLayout,
@@ -605,16 +606,22 @@ export async function saveBoardPlacement(
   options: WorkItemOptions = {},
 ) {
   const data = validate(SaveBoardPlacementSchema, input);
-  if (data.subjectType === 'cross_team_mirror')
-    throw new ConflictError(
-      'Cross-team mirrors are read-only and cannot be moved.',
-    );
   return workItemWrite(db, async (tx, actor) => {
     const snapshot = await readBoardInTx(tx, data, options);
     const { board } = snapshot;
     const { subjectType, subjectId, visualLaneKey, xPx, yPx } = data;
     requireLane(board, visualLaneKey);
-    if (subjectType === 'external_dependency') {
+    if (subjectType === 'cross_team_mirror') {
+      const mirror = requireRecord(
+        board.crossTeamMirrors.filter((c) => c.id === subjectId),
+        'Cross-team mirror',
+      );
+      // A foreign ART can map to a different Sprint on this board.
+      if (board.sprints[mirror.sprintIndex]!.iterationId !== data.iterationId)
+        throw new ConflictError(
+          'Only the providing Team can change this Sprint.',
+        );
+    } else if (subjectType === 'external_dependency') {
       const tracker = requireRecord(
         board.externalTrackers.filter((c) => c.id === subjectId),
         'External tracker',
@@ -743,6 +750,9 @@ export async function dropBoardWorkItem(
       },
     );
     const updated = await updateLockedItem(tx, item.id, actor, change.patch);
+    // Mirror coordinates are relative to the old Sprint on each consuming board.
+    if (item.sprintId !== targetSprintId)
+      await invalidateWorkItemBoardPlacementsInTx(tx, [item.id]);
     const placement = { visualLaneKey: item.projectId, xPx, yPx };
     await upsertBoardPlacement(
       tx,

@@ -4,7 +4,15 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq } from 'drizzle-orm';
 import { beforeAll, afterAll, it, expect } from 'vitest';
 import { seedMockData } from '../../scripts/db/mock-data';
-import { features, workItems, appMetadata, pis } from '@/persistence/schema';
+import {
+  features,
+  workItems,
+  appMetadata,
+  pis,
+  riskLinks,
+  risks,
+  riskHistoryEvents,
+} from '@/persistence/schema';
 import type { TeamPiBoardView } from '@/domain/pi-board';
 import { vi, beforeEach, afterEach } from 'vitest';
 import { FoundationError, getDbContext } from '@/persistence/client';
@@ -97,6 +105,44 @@ async function check(result: Promise<Response>, status = 200) {
 const board = (): Promise<TeamPiBoardView> =>
   check(GET(req('GET', undefined, scope)));
 
+async function confirmRiskDrift(
+  targetType: 'internal_dependency' | 'external_dependency',
+  targetId: string,
+  submit: (ids: string[]) => Promise<Response>,
+) {
+  const riskId = crypto.randomUUID();
+  await db.insert(risks).values({
+    ...scope,
+    trainId: saved.trainId,
+    id: riskId,
+    title: 'Delivery risk',
+    riskKey: targetType === 'internal_dependency' ? 'R-91' : 'R-92',
+  });
+  const link = { riskId, targetType, targetId };
+  await db.insert(riskLinks).values(link);
+  expect((await check(submit([]), 409)).error.currentLinkedRisks).toMatchObject(
+    [{ id: riskId }],
+  );
+  await db.delete(riskLinks).where(eq(riskLinks.riskId, riskId));
+  expect((await check(submit([riskId]), 409)).error.currentLinkedRisks).toEqual(
+    [],
+  );
+  await db.insert(riskLinks).values(link);
+  await check(submit([riskId]));
+  expect(
+    await db.select().from(riskLinks).where(eq(riskLinks.riskId, riskId)),
+  ).toEqual([]);
+  expect(
+    await db.select().from(risks).where(eq(risks.id, riskId)),
+  ).toMatchObject([{ mutationVersion: 2 }]);
+  expect(
+    await db
+      .select()
+      .from(riskHistoryEvents)
+      .where(eq(riskHistoryEvents.riskId, riskId)),
+  ).toMatchObject([{ eventType: 'links_changed' }]);
+}
+
 it('validates both directions, live conflict previews and server provenance', async () => {
   const b = await board();
   const from = b.workItems.find(
@@ -128,12 +174,35 @@ it('validates both directions, live conflict previews and server provenance', as
   );
   expect(copy.dependencies.predecessors).toEqual([]);
   const body = { ...pair, toWorkItemId: copy.id };
-  const { dependency } = await check(add(req('POST', body)), 201);
+  await check(
+    add(
+      req('POST', {
+        ...body,
+        briefContext: { ...scope, piId: crypto.randomUUID() },
+      }),
+    ),
+    400,
+  );
+  const { dependency } = await check(
+    add(req('POST', { ...body, briefContext: scope })),
+    201,
+  );
+  const endpoints = {
+    expectedFromWorkItemId: from.id,
+    expectedToWorkItemId: copy.id,
+  };
+  const stale = { ...endpoints, expectedToWorkItemId: to.id };
   expect(dependency.createdBy).toMatch(/^member:/);
   await check(add(req('POST', body)), 409);
   expect(
-    (await check(edit(req('PATCH', { name: 'Blocker' }), ctx(dependency.id))))
-      .dependency.displayName,
+    (
+      await check(
+        edit(
+          req('PATCH', { ...endpoints, name: 'Blocker' }),
+          ctx(dependency.id),
+        ),
+      )
+    ).dependency.displayName,
   ).toBe('Blocker');
   expect(
     (await check(detail(req(), ctx(copy.id)))).dependencies.predecessors[0]
@@ -142,8 +211,52 @@ it('validates both directions, live conflict previews and server provenance', as
   expect(
     (await check(page(req(), ctx(saved.id)))).dependencies.internal,
   ).toContainEqual(expect.objectContaining({ dependencyId: dependency.id }));
-  await check(remove(req('DELETE'), ctx(dependency.id)));
-  await check(remove(req('DELETE'), ctx(dependency.id)), 404);
+  const open = await check(
+    candidates(req('GET', undefined, { ...scope, q: from.workItemKey })),
+  );
+  expect(open.candidates).toContainEqual(
+    expect.objectContaining({ id: from.id, featureKey: saved.featureKey }),
+  );
+  const reselect = await check(
+    candidates(
+      req('GET', undefined, {
+        workItemId: copy.id,
+        role: 'predecessor',
+        q: from.workItemKey,
+        excludeDependencyId: dependency.id,
+      }),
+    ),
+  );
+  expect(reselect.candidates).toContainEqual(
+    expect.objectContaining({
+      id: from.id,
+      alreadyLinked: false,
+      wouldCreateCycle: false,
+    }),
+  );
+  await check(
+    edit(req('PATCH', { ...stale, name: 'Stale' }), ctx(dependency.id)),
+    409,
+  );
+  await check(remove(req('DELETE'), ctx(dependency.id)), 400);
+  const drift = await check(
+    remove(
+      req('DELETE', { ...stale, confirmed: true, expectedLinkedRiskIds: [] }),
+      ctx(dependency.id),
+    ),
+    409,
+  );
+  expect(drift.error).toMatchObject({
+    currentFromWorkItemId: from.id,
+    currentToWorkItemId: copy.id,
+  });
+  const submit = (expectedLinkedRiskIds: string[]) =>
+    remove(
+      req('DELETE', { ...endpoints, confirmed: true, expectedLinkedRiskIds }),
+      ctx(dependency.id),
+    );
+  await confirmRiskDrift('internal_dependency', dependency.id, submit);
+  await check(submit([]), 404);
   await check(
     candidates(req('GET', undefined, { ...search, today: '2027-01-01' })),
     400,
@@ -175,8 +288,24 @@ it('validates ART scope and atomic delete, link and unlink', async () => {
   ])
     await check(create(req('POST', { ...body, ...change })), 400);
   await check(create(req('POST', { ...body, workItemIds: [removed.id] })), 409);
-  const { externalDependency: e } = await check(create(req('POST', body)), 201);
+  const wrongScope = { ...scope, piId: crypto.randomUUID() };
+  await check(create(req('POST', { ...body, briefContext: wrongScope })), 400);
+  const { externalDependency: e } = await check(
+    create(req('POST', { ...body, briefContext: scope })),
+    201,
+  );
   const context = ctx(e.id);
+  const byKey = await check(
+    list(
+      req('GET', undefined, {
+        trainId: saved.trainId,
+        q: a!.workItemKey.toLowerCase(),
+      }),
+    ),
+  );
+  expect(byKey.externalDependencies).toContainEqual(
+    expect.objectContaining({ id: e.id }),
+  );
   await check(
     PATCH(
       req('PATCH', {
@@ -189,9 +318,17 @@ it('validates ART scope and atomic delete, link and unlink', async () => {
   );
   for (const workItemId of [foreign.id, removed.id, a!.id])
     await check(link(req('POST', { workItemId }), context), 409);
-  await check(link(req('POST', { workItemId: c!.id }), context), 201);
+  await check(
+    link(req('POST', { workItemId: c!.id, briefContext: wrongScope }), context),
+    400,
+  );
+  await check(
+    link(req('POST', { workItemId: c!.id, briefContext: scope }), context),
+    201,
+  );
   const confirmation = {
     confirmed: true,
+    expectedLinkedRiskIds: [],
     expectedMutationVersion: 1,
     expectedLinkedWorkItemIds: [a!.id],
   };
@@ -209,16 +346,18 @@ it('validates ART scope and atomic delete, link and unlink', async () => {
     );
     expect(conflict.error.currentLinkedWorkItems).toHaveLength(2);
   }
-  const result = await check(
+  const unlinkC = () =>
     unlink(req('DELETE'), {
       params: Promise.resolve({ id: e.id, workItemId: c!.id }),
-    }),
-  );
+    });
+  const result = await check(unlinkC());
   expect(result.remainingLinkCount).toBe(1);
-  await check(
+  await check(unlinkC(), 404);
+  await confirmRiskDrift('external_dependency', e.id, (expectedLinkedRiskIds) =>
     DELETE(
       req('DELETE', {
         ...confirmation,
+        expectedLinkedRiskIds,
         expectedMutationVersion: result.mutationVersion,
       }),
       context,
@@ -231,6 +370,118 @@ it('validates ART scope and atomic delete, link and unlink', async () => {
     ),
     404,
   );
+});
+it('confirms shared direction changes before linking or staging unlinks', async () => {
+  const [a, b] = (await board()).workItems;
+  const { externalDependency: record } = await check(
+    create(
+      req('POST', {
+        trainId: saved.trainId,
+        provider: 'Partner',
+        title: 'Tracker reversal',
+        workItemIds: [a!.id],
+        direction: 'successor',
+        note: 'Keep this note',
+      }),
+    ),
+    201,
+  );
+  const context = ctx(record.id);
+  const preview = {
+    expectedMutationVersion: record.mutationVersion,
+    expectedLinkedWorkItemIds: [a!.id],
+  };
+  const search = async (direction: string) =>
+    (
+      await check(
+        list(
+          req('GET', undefined, {
+            trainId: saved.trainId,
+            direction,
+            q: 'Tracker reversal',
+          }),
+        ),
+      )
+    ).externalDependencies;
+  expect(await search('predecessor')).toEqual([]);
+  expect(await search('successor')).toMatchObject([
+    { id: record.id, linkedRisks: [], landingSprintManual: false },
+  ]);
+  await check(
+    PATCH(req('PATCH', { ...preview, status: 'arrived' }), context),
+    409,
+  );
+  const flip = { ...preview, flipDirectionConfirmed: true, workItemId: b!.id };
+  await check(
+    link(req('POST', { ...flip, expectedLinkedWorkItemIds: [] }), context),
+    409,
+  );
+  await check(
+    link(
+      req('POST', {
+        ...flip,
+        expectedMutationVersion: record.mutationVersion + 1,
+      }),
+      context,
+    ),
+    409,
+  );
+  await check(link(req('POST', flip), context), 201);
+  // The link above is now drift relative to the original preview.
+  for (const submit of [
+    () => PATCH(req('PATCH', { ...preview, direction: 'successor' }), context),
+    // Someone else already applied the requested direction.
+    () =>
+      PATCH(req('PATCH', { ...preview, direction: 'predecessor' }), context),
+    () => link(req('POST', flip), context),
+  ]) {
+    const { error } = await check(submit(), 409);
+    const current = {
+      currentLinkedWorkItems: expect.arrayContaining(
+        [a!.id, b!.id].map((id) => expect.objectContaining({ id })),
+      ),
+    };
+    expect(error).toMatchObject(current);
+    expect(error.details[0]).toMatchObject(current);
+    expect(error.currentLinkedWorkItems).toHaveLength(2);
+  }
+  const stale = await check(
+    PATCH(
+      req('PATCH', {
+        expectedMutationVersion: record.mutationVersion,
+        title: 'Stale title',
+      }),
+      context,
+    ),
+    409,
+  );
+  expect(stale.error.details).toEqual([]);
+  const [incoming] = await search('predecessor');
+  expect(incoming.linkedWorkItems).toHaveLength(2);
+  const swap = {
+    direction: 'successor',
+    expectedMutationVersion: incoming.mutationVersion,
+    unlinkWorkItemIds: [a!.id],
+  };
+  await check(
+    PATCH(
+      req('PATCH', { ...swap, expectedLinkedWorkItemIds: [b!.id] }),
+      context,
+    ),
+    409,
+  );
+  expect((await search('predecessor'))[0].linkedWorkItems).toHaveLength(2);
+  const changed = await check(
+    PATCH(
+      req('PATCH', { ...swap, expectedLinkedWorkItemIds: [b!.id, a!.id] }),
+      context,
+    ),
+  );
+  expect(changed.externalDependency).toMatchObject({
+    direction: 'successor',
+    linkedWorkItems: [{ id: b!.id }],
+    note: 'Keep this note',
+  });
 });
 it('places trackers only in their current column and moves only from a visible board', async () => {
   const b = await board();

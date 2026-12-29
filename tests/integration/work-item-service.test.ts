@@ -760,7 +760,7 @@ it('guards referenced parent deletes and updates, and reconciles both Feature Pr
   ).toBe(false);
   await expect(deleteFeature(f.db, f.feature)).rejects.toEqual(rejected(409));
   await expect(
-    deleteWorkItem(f.db, story.id, { hasCommitmentHistory: () => true }),
+    deleteWorkItem(f.db, story.id, {}, { hasCommitmentHistory: () => true }),
   ).rejects.toEqual(rejected(409));
 });
 

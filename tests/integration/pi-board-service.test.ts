@@ -682,7 +682,7 @@ it('invalidates positions after external edits, Backlog moves, Team transfer, Re
         { reason: 'Not needed anymore' },
         clock,
       );
-    else await deleteWorkItem(db, card.id, clock);
+    else await deleteWorkItem(db, card.id, {}, clock);
     expect(await placements()).toBe(0);
   }
 });

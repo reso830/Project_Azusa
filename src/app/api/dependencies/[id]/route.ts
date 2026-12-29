@@ -1,6 +1,9 @@
 export const dynamic = 'force-dynamic';
-import { itemBodyHandler, itemHandler } from '@/app/api/work-items/http';
-import { UpdateInternalDependencySchema } from '@/domain/dependencies';
+import { itemBodyHandler } from '@/app/api/work-items/http';
+import {
+  DeleteInternalDependencySchema,
+  UpdateInternalDependencySchema,
+} from '@/domain/dependencies';
 import {
   updateInternalDependency,
   deleteInternalDependency,
@@ -10,4 +13,8 @@ export const PATCH = itemBodyHandler(
   updateInternalDependency,
   { sprintClock: true },
 );
-export const DELETE = itemHandler(deleteInternalDependency, 'DELETE', true);
+export const DELETE = itemBodyHandler(
+  DeleteInternalDependencySchema,
+  deleteInternalDependency,
+  { sprintClock: true },
+);

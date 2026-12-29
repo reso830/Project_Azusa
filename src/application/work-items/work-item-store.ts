@@ -1,4 +1,12 @@
-import { and, asc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, max, or, sql, type SQL } from 'drizzle-orm';
+import {
+  linkedExternalIdsInTx,
+  reconcileUndatedExternalLandingSprintsInTx,
+} from '../dependencies/external-placement-reconcile';
+import {
+  reconcileIrrelevantDependencyRiskLinksInTx,
+  reconcileRiskLinksForTargetsInTx,
+} from '../pi-brief/brief-guards';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import {
   BACKLOG_RANK_STEP,
@@ -14,6 +22,8 @@ import {
 } from '@/domain/work-items';
 import {
   categories,
+  features,
+  workItemDependencies,
   teams,
   workflowStates,
   workflows,
@@ -245,13 +255,40 @@ export function touchFields(actor: string) {
   };
 }
 
+export async function linkedInternalIdsInTx(
+  tx: OrganizationTransaction,
+  id: string,
+) {
+  const rows = await tx
+    .select({ id: workItemDependencies.id })
+    .from(workItemDependencies)
+    .where(
+      or(
+        eq(workItemDependencies.fromWorkItemId, id),
+        eq(workItemDependencies.toWorkItemId, id),
+      ),
+    );
+  return rows.map((row) => row.id);
+}
+
+async function effectivePi(tx: OrganizationTransaction, id: string) {
+  const [row] = await tx
+    .select({ piId: workItems.piId, featurePiId: features.piId })
+    .from(workItems)
+    .leftJoin(features, eq(features.id, workItems.featureId))
+    .where(eq(workItems.id, id));
+  return row?.piId ?? row?.featurePiId ?? null;
+}
+
 export async function updateLockedItem(
   tx: OrganizationTransaction,
   id: string,
   actor: string,
   patch: Partial<WorkItemInsert> = {},
 ) {
-  return requireRecord(
+  const checkPi = patch.piId !== undefined || patch.featureId !== undefined;
+  const previousPi = checkPi ? await effectivePi(tx, id) : null;
+  const item = requireRecord(
     await tx
       .update(workItems)
       .set({ ...patch, ...touchFields(actor) })
@@ -259,6 +296,37 @@ export async function updateLockedItem(
       .returning(),
     'Work item',
   );
+  const moved =
+    patch.teamId !== undefined ||
+    (checkPi &&
+      previousPi !==
+        (item.piId ?? (item.featureId ? await effectivePi(tx, id) : null)));
+  const scheduleChanged =
+    patch.sprintId !== undefined || patch.isRemoved !== undefined;
+  if (moved || scheduleChanged) {
+    const external = await linkedExternalIdsInTx(tx, id);
+    if (scheduleChanged)
+      await reconcileUndatedExternalLandingSprintsInTx(tx, external, actor);
+    if (moved) {
+      const summary = 'Work item ' + item.workItemKey + ' moved out of scope';
+      await reconcileRiskLinksForTargetsInTx(
+        tx,
+        'work_item',
+        [id],
+        actor,
+        summary,
+        'moved',
+      );
+      await reconcileIrrelevantDependencyRiskLinksInTx(
+        tx,
+        await linkedInternalIdsInTx(tx, id),
+        external,
+        actor,
+        summary,
+      );
+    }
+  }
+  return item;
 }
 
 export async function insertWorkItem(

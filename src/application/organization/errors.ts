@@ -36,6 +36,20 @@ export class ConflictError extends OrganizationError {
   }
 }
 
+// A 409 carrying the refreshed preview, in details[0] and as top-level fields.
+export class PreviewConflict<T extends object> extends ConflictError {
+  constructor(
+    message: string,
+    readonly current: T,
+  ) {
+    super(message, [current]);
+  }
+
+  override toJSON() {
+    return { ...super.toJSON(), ...this.current };
+  }
+}
+
 export function validate<T>(schema: ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
   if (!result.success) {

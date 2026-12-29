@@ -26,6 +26,22 @@ export type ResolvedVelocity = {
 };
 export type LoadThresholds = { underMax: number; overMin: number };
 export type LoadBand = 'amber' | 'green' | 'red' | 'none';
+export type PiBriefRawCapacityView = {
+  mode: 'planned_utilization' | 'available_capacity';
+  label: 'Capacity utilization' | 'Available capacity';
+  grossFteDays: number;
+  totalUsedDays: number;
+  utilizationPct: number | null;
+  band: LoadBand;
+  hasOverDeductedWarning: boolean;
+  rows: {
+    key: string;
+    label: string;
+    color: string;
+    days: number;
+    sharePct: number | null;
+  }[];
+};
 export type LoadResult = {
   plannedSp: number;
   forecastSp: number;

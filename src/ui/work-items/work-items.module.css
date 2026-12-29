@@ -236,8 +236,12 @@
 .picker[data-variant='header'],
 .flags {
   display: grid;
-  align-content: start;
+  grid-template-rows: auto 1fr;
+  align-items: center;
   justify-items: start;
+}
+.statusStrip > div > span:first-child {
+  line-height: 16px;
 }
 .picker[data-variant='field'] {
   display: grid;
@@ -982,7 +986,7 @@
   font: 600 13px var(--font-sans);
   cursor: pointer;
 }
-.dialogFooter button:disabled {
+.dialogFooter button:is(:disabled, [aria-disabled='true']) {
   background: #e6e2dc;
   color: #67635c;
   cursor: default;

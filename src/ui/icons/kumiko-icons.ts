@@ -41,6 +41,8 @@ export const kumikoIcons = {
   check: '<path d="M5 12.5L9.5 17L19 7.5"></path>',
   close: '<path d="M6 6L18 18M18 6L6 18"></path>',
   'arrow-right': '<path d="M4 12H19M13.5 6.5L19 12L13.5 17.5"></path>',
+  'direction-in': '<path d="M6 6L18 18M18 8.5V18H8.5"></path>',
+  'direction-out': '<path d="M6 18L18 6M8.5 6H18V15.5"></path>',
   drag: '<path d="M8 4.5H11V7.5H8Z M13 4.5H16V7.5H13Z M8 10.5H11V13.5H8Z M13 10.5H16V13.5H13Z M8 16.5H11V19.5H8Z M13 16.5H16V19.5H13Z" fill="currentColor" stroke="none"></path>',
   legend:
     '<path d="M4 5.5H8V9.5H4Z"></path><path d="M4 14.5H8V18.5H4Z"></path><path d="M11 7.5H20M11 16.5H20"></path>',
@@ -87,6 +89,8 @@ export const kumikoIcons = {
     '<path d="M12 3 L19.79 7.5 L19.79 16.5 L12 21 L4.21 16.5 L4.21 7.5 Z"></path><path d="M12 7V12L15.5 14"></path>',
   members:
     '<path d="M12 4 L15.46 6 L15.46 10 L12 12 L8.54 10 L8.54 6 Z"></path><path d="M4.5 21L6.5 15.5H17.5L19.5 21"></path>',
+  'work-item':
+    '<path d="M3 5H7.5V19H3Z" fill="#E07F24" stroke="none"></path><path d="M3 5H21V19H3Z"></path><path d="M10.5 10H17M10.5 14H15"></path>',
   asanoha:
     '<path d="M12 2.5 L20.23 7.25 L20.23 16.75 L12 21.5 L3.77 16.75 L3.77 7.25 Z"></path><path d="M12 12L12 2.5"></path><path d="M12 12L20.23 7.25"></path><path d="M12 12L20.23 16.75"></path><path d="M12 12L12 21.5"></path><path d="M12 12L3.77 16.75"></path><path d="M12 12L3.77 7.25"></path><path d="M14.74 7.25L12 2.5" stroke="#E07F24"></path><path d="M14.74 7.25L20.23 7.25" stroke="#E07F24"></path><path d="M14.74 7.25L12 12" stroke="#E07F24"></path><path d="M17.48 12L20.23 7.25" stroke="#E07F24"></path><path d="M17.48 12L20.23 16.75" stroke="#E07F24"></path><path d="M17.48 12L12 12" stroke="#E07F24"></path><path d="M14.74 16.75L20.23 16.75" stroke="#E07F24"></path><path d="M14.74 16.75L12 21.5" stroke="#E07F24"></path><path d="M14.74 16.75L12 12" stroke="#E07F24"></path><path d="M9.26 16.75L12 21.5" stroke="#E07F24"></path><path d="M9.26 16.75L3.77 16.75" stroke="#E07F24"></path><path d="M9.26 16.75L12 12" stroke="#E07F24"></path><path d="M6.52 12L3.77 16.75" stroke="#E07F24"></path><path d="M6.52 12L3.77 7.25" stroke="#E07F24"></path><path d="M6.52 12L12 12" stroke="#E07F24"></path><path d="M9.26 7.25L3.77 7.25" stroke="#E07F24"></path><path d="M9.26 7.25L12 2.5" stroke="#E07F24"></path><path d="M9.26 7.25L12 12" stroke="#E07F24"></path>',
 } as const;

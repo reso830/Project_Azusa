@@ -183,6 +183,13 @@ test('grouping, accessible reordering, guarded movement, feature details and mod
     'data-dragging',
     'true',
   );
+  // The keyboard sensor ignores arrow keys until it has measured the row,
+  // which it reports by announcing the row's own position.
+  await expect(
+    page
+      .locator('[role="status"]')
+      .filter({ hasText: `Over ${f.endedA.workItemKey}.` }),
+  ).toBeAttached();
   await handle.press('ArrowUp');
   await expect(
     page

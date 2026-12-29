@@ -96,14 +96,34 @@ export const CreateFeatureCommentSchema = z.strictObject({
 });
 
 export const FeatureImpactQuerySchema = z
-  .strictObject({ projectId: uuid.optional(), piId: uuid.optional() })
-  .refine(hasChanges, 'Provide a target Project or PI');
+  .strictObject({
+    targetProjectId: uuid.optional(),
+    targetPiId: uuid.optional(),
+    targetTeamId: uuid.optional(),
+    action: z.enum(['move', 'delete']).optional(),
+    projectId: uuid.optional(),
+    piId: uuid.optional(),
+  })
+  .transform(({ projectId, piId, ...query }) => ({
+    ...query,
+    targetProjectId: query.targetProjectId ?? projectId,
+    targetPiId: query.targetPiId ?? piId,
+  }))
+  .refine(
+    ({ action, ...targets }) => action === 'delete' || hasChanges(targets),
+    'Provide a target Project, PI or Team',
+  );
+
+const expectedImpactPreviewRevision = z.string().regex(/^[a-f0-9]{64}$/i);
+export const DeleteFeatureSchema = z.strictObject({
+  expectedImpactPreviewRevision: expectedImpactPreviewRevision.optional(),
+});
 
 export const UpdateFeatureSchema = z
   .strictObject({
     ...featureFields,
     featureKey,
-    expectedImpactPreviewRevision: z.string().regex(/^[a-f0-9]{64}$/i),
+    expectedImpactPreviewRevision,
   })
   .partial()
   .refine(

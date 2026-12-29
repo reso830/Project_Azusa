@@ -270,6 +270,7 @@ export function WorkItemRecord({
       {action === 'delete' && (
         <DeleteWorkItemDialog
           detail={detail}
+          clockQuery={clockQuery}
           close={dismissAction}
           deleted={() => {
             onMutated?.();

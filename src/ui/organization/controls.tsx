@@ -44,6 +44,7 @@ export class ApiRequestError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly details: readonly unknown[] = [],
   ) {
     super(message);
   }
@@ -81,6 +82,7 @@ export async function api<T>(
         ? fieldMessages.join('. ')
         : (error?.message ?? 'Organization data is unavailable.'),
       response.status,
+      details,
     );
   }
   return response.json() as Promise<T>;

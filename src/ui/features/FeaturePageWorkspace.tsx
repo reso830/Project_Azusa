@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEventHandler } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { getFeaturePage } from '@/application/registry/registry-service';
@@ -27,6 +27,7 @@ import { WorkItemModal } from '../work-items/WorkItemModal';
 import { FeatureDependenciesSection } from '../dependencies/FeatureDependenciesSection';
 import { NewWorkItemModal } from '../work-items/NewWorkItemModal';
 import { FeatureProgressSection } from './FeatureProgressSection';
+import { FeatureLinkedObjectives, FeatureLinkedRisks } from './FeatureLinked';
 import { FeatureStoriesTable } from './FeatureStoriesTable';
 import { FeatureHistoryTab } from './FeatureHistoryTab';
 import { FeatureDiscussionSection } from './FeatureDiscussionSection';
@@ -47,8 +48,8 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
   const [error, fail] = useState('');
   const [message, notice] = useState('');
   const [busy, pending] = useState(false);
-  const [change, preview] = useState<Change>();
-  const [modal, show] = useState<'story' | 'delete' | 'project' | 'pi'>();
+  const [change, preview] = useState<Change | 'delete'>();
+  const [modal, show] = useState<'story' | 'project' | 'pi'>();
   const [item, open] = useState<string>();
   const [rev, setRev] = useState<EstimateRevisionView | null>();
   const router = useRouter();
@@ -80,10 +81,9 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
         path + (method === 'POST' ? '/comments' : ''),
         undefined,
         method,
-        method === 'DELETE' ? undefined : fields,
+        fields,
       );
-      if (method === 'DELETE') router.push('/projects');
-      else reload();
+      reload();
       return true;
     } catch (e) {
       fail((e as Error).message);
@@ -100,10 +100,18 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
     done: 'Done',
   }[status];
   const add = () => show('story');
+  const select = () => setSelection({ teamId: f.owningTeamId, piId: f.piId });
+  const selectBrief: MouseEventHandler<HTMLAnchorElement> = (event) => {
+    if (select()) return;
+    event.preventDefault();
+    notice(
+      'Cannot open the PI brief. This feature’s Team or PI is archived or unavailable.',
+    );
+  };
   const active = p.pis.filter(
     (x) => x.recordStatus === 'active' || x.id === f.piId,
   );
-  const choose = (value: Change) => {
+  const choose = (value: Change | 'delete') => {
     close();
     preview(value);
   };
@@ -140,11 +148,7 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
         <button className={s.primary} onClick={add}>
           + Story
         </button>
-        <Link
-          href="/"
-          title="Team PI board"
-          onClick={() => setSelection({ teamId: f.owningTeamId, piId: f.piId })}
-        >
+        <Link href="/" title="Team PI board" onClick={select}>
           <KumikoIcon name="team-board" label="Team PI board" />
         </Link>
         <Link href="/projects" title="Projects & features">
@@ -192,7 +196,7 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
                 style={{ color: '#aa251d' }}
                 onClick={() => {
                   dismiss();
-                  show('delete');
+                  choose('delete');
                 }}
               >
                 Delete feature
@@ -224,7 +228,7 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
             (x) => x.recordStatus === 'active' || x.id === f.owningTeamId,
           )}
           disabled={busy}
-          onChange={(owningTeamId) => void save({ owningTeamId })}
+          onChange={(owningTeamId) => choose({ owningTeamId })}
         />
         <WorkItemSelect
           label="PI"
@@ -306,10 +310,20 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
           <aside>
             <FeatureDependenciesSection
               dependencies={data.dependencies}
-              trainId={f.trainId}
-              piId={f.piId}
               open={open}
               reload={reload}
+              objectives={
+                <FeatureLinkedObjectives
+                  objectives={data.linkedObjectives}
+                  select={selectBrief}
+                />
+              }
+              risks={
+                <FeatureLinkedRisks
+                  risks={data.linkedRisks}
+                  select={selectBrief}
+                />
+              }
             />
             <section>
               <h2>
@@ -421,28 +435,15 @@ export function FeaturePageWorkspace({ id }: { id: string }) {
       {change && (
         <FeatureImpactConfirmModal
           id={id}
+          name={f.name}
           change={change}
+          deleted={() => router.push('/projects')}
           close={() => preview(undefined)}
           saved={() => {
             preview(undefined);
             reload();
           }}
         />
-      )}
-      {modal === 'delete' && (
-        <MutationDialog
-          title="Delete feature?"
-          close={close}
-          busy={busy}
-          className={s.confirm}
-        >
-          <p>{f.name}</p>
-          {error && <p role="alert">{error}</p>}
-          <button onClick={close}>Cancel</button>
-          <button disabled={busy} onClick={() => void save({}, 'DELETE')}>
-            Delete feature
-          </button>
-        </MutationDialog>
       )}
       {(modal === 'project' || modal === 'pi') && (
         <MutationDialog

@@ -31,6 +31,35 @@ it('routes along facing normals with the arrow tip on the successor', () => {
   expect(line?.d).toBe('M100 30 C130 30 152 30 182 30');
   expect(line?.head).toBe('M190 30 L181 25 L181 35 Z');
 });
+it('puts the arrow on the tracker for outgoing links and the item for incoming links', () => {
+  const nodes = new Map([
+    ['item', rect],
+    ['tracker', { ...rect, x: 190 }],
+  ]);
+  const outgoing = {
+    id: 'out',
+    fromNodeType: 'work_item',
+    fromNodeId: 'item',
+    toNodeType: 'external_dependency',
+    toNodeId: 'tracker',
+  } as const;
+  const incoming = {
+    id: 'in',
+    fromNodeType: 'external_dependency',
+    fromNodeId: 'tracker',
+    toNodeType: 'work_item',
+    toNodeId: 'item',
+  } as const;
+  expect(routeDependencyConnectors(nodes, [outgoing])[0]?.head).toMatch(
+    /^M190 30 /,
+  );
+  expect(routeDependencyConnectors(nodes, [incoming])[0]?.head).toMatch(
+    /^M100 30 /,
+  );
+  expect(
+    routeDependencyConnectors(nodes, [{ ...outgoing, toNodeId: 'hidden' }]),
+  ).toEqual([]);
+});
 it('spreads shared endpoints and resets usage for each render', () => {
   const nodes = new Map([
     ['a', rect],

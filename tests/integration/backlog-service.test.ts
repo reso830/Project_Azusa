@@ -428,7 +428,7 @@ it('validates scoped and stale anchors, serializes overlapping moves and rebalan
     'fulfilled',
     'rejected',
   ]);
-  await deleteWorkItem(f.db, assigned.id, today);
+  await deleteWorkItem(f.db, assigned.id, {}, today);
   await expect(
     move({ ...b, mutationVersion: result.workItem.mutationVersion }, null, {
       ...anchor,

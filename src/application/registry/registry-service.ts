@@ -4,6 +4,15 @@ import {
   computeFeatureProgress,
   deriveFeatureStatus,
 } from '@/domain/registry/feature-rollup';
+import {
+  affectedWorkItemRisksInTx,
+  listRisksLinkedToTargetInTx,
+  reconcileIrrelevantDependencyRiskLinksInTx,
+  reconcileObjectiveFeaturesForFeatureInTx,
+  reconcileRiskLinksForTargetsInTx,
+} from '../pi-brief/brief-guards';
+import { linkedExternalIdsInTx } from '../dependencies/external-placement-reconcile';
+import type { FeatureLinkedRiskSummary } from '@/domain/pi-brief';
 import { computeTeamIterationSchedule } from '@/domain/organization/cadence';
 import { resolveOperatorToday } from '../backlog/sprint-change';
 import {
@@ -41,6 +50,7 @@ import {
   CreateEstimateRevisionSchema,
   CreateFeatureSchema,
   CreateProjectSchema,
+  DeleteFeatureSchema,
   formatAutoFeatureKey,
   MoveProjectFeaturesSchema,
   normalizeKeyForCompare,
@@ -54,6 +64,8 @@ import {
   featureComments,
   featureHistoryEvents,
   boardPlacements,
+  piObjectiveFeatures,
+  piObjectives,
   members,
   iterations,
   workflowStates,
@@ -83,6 +95,7 @@ import {
 } from '../work-items/actor-resolver';
 import {
   guardWorkItemReferences,
+  linkedInternalIdsInTx,
   reconcileFeatureWorkItems,
 } from '../work-items/work-item-store';
 
@@ -686,9 +699,13 @@ export async function updateFeatureWithImpact(
 
       const changingProject = project.id !== current.projectId;
       const changingPi = data.piId !== undefined && data.piId !== current.piId;
+      const changingTeam =
+        data.owningTeamId !== undefined &&
+        data.owningTeamId !== current.owningTeamId;
+      const leavingBrief = changingPi || changingTeam;
       const snapshot =
-        changingProject || changingPi || expectedImpactPreviewRevision
-          ? await featureSnapshot(tx, current, true)
+        changingProject || leavingBrief || expectedImpactPreviewRevision
+          ? await featureSnapshot(tx, current, leavingBrief, true)
           : null;
       if (
         expectedImpactPreviewRevision &&
@@ -704,6 +721,32 @@ export async function updateFeatureWithImpact(
         .update(features)
         .set({ ...data, updatedBy: actor })
         .where(eq(features.id, id));
+      if (leavingBrief && snapshot) {
+        const summary = 'Feature ' + current.featureKey + ' moved out of scope';
+        await reconcileObjectiveFeaturesForFeatureInTx(tx, id);
+        await reconcileRiskLinksForTargetsInTx(
+          tx,
+          'feature',
+          [id],
+          actor,
+          summary,
+        );
+        await reconcileRiskLinksForTargetsInTx(
+          tx,
+          'work_item',
+          snapshot.inherited.items,
+          actor,
+          summary,
+          'moved',
+        );
+        await reconcileIrrelevantDependencyRiskLinksInTx(
+          tx,
+          snapshot.inherited.internal,
+          snapshot.inherited.external,
+          actor,
+          summary,
+        );
+      }
       const events: (typeof featureHistoryEvents.$inferInsert)[] = [];
       const event = (
         eventType: (typeof featureHistoryEvents.$inferSelect)['eventType'],
@@ -773,17 +816,45 @@ export async function updateFeatureWithImpact(
   );
 }
 
-export async function deleteFeature(db: PgliteDatabase, featureId: string) {
+export async function deleteFeature(
+  db: PgliteDatabase,
+  featureId: string,
+  input: unknown = {},
+) {
   const { id } = validate(IdPathSchema, { id: featureId });
+  const { expectedImpactPreviewRevision } = validate(
+    DeleteFeatureSchema,
+    input,
+  );
   return writeOrganization(
     db,
     async (tx) => {
       const current = requireRecord(
-        await tx.select().from(features).where(eq(features.id, id)),
+        await tx
+          .select()
+          .from(features)
+          .where(eq(features.id, id))
+          .for('update'),
         'Feature',
       );
       await requireActiveArt(tx, current.trainId);
       await guardWorkItemReferences(tx, eq(workItems.featureId, id), 'Feature');
+      const snapshot = await featureSnapshot(tx, current, true, true);
+      if (
+        expectedImpactPreviewRevision
+          ? expectedImpactPreviewRevision !== snapshot.previewRevision
+          : snapshot.affectedObjectives.length || snapshot.affectedRisks.length
+      )
+        throw new ConflictError(
+          'Deleting this Feature affects PI objectives or risks. Review the current impact before confirming.',
+        );
+      await reconcileRiskLinksForTargetsInTx(
+        tx,
+        'feature',
+        [id],
+        await resolveWorkItemActor(tx),
+        'Feature ' + current.featureKey + ' deleted',
+      );
       await invalidateFeatureBoardPlacementsInTx(tx, [id]);
       await tx.delete(features).where(eq(features.id, id));
       return { deletedId: id };
@@ -891,8 +962,80 @@ export async function updateLatestEstimateRevision(
   });
 }
 
-async function featureSnapshot(tx: Tx, feature: Feature, lock = false) {
-  const { id, projectId, piId, updatedAt } = feature;
+function readLinkedObjectives(tx: Tx, featureId: string) {
+  return tx
+    .select({
+      id: piObjectives.id,
+      text: piObjectives.text,
+      commitment: piObjectives.commitment,
+      bvPlanned: piObjectives.bvPlanned,
+    })
+    .from(piObjectiveFeatures)
+    .innerJoin(
+      piObjectives,
+      eq(piObjectives.id, piObjectiveFeatures.objectiveId),
+    )
+    .where(eq(piObjectiveFeatures.featureId, featureId))
+    .orderBy(
+      asc(piObjectives.sortOrder),
+      asc(piObjectives.createdAt),
+      asc(piObjectives.id),
+    );
+}
+
+// Stories without their own PI follow the Feature, so their risk links and
+// those of their dependencies leave the Team PI with it.
+async function readBriefImpact(
+  tx: Tx,
+  featureId: string,
+  items: string[],
+  lock: boolean,
+) {
+  const internal = new Set<string>();
+  const external = new Set<string>();
+  for (const id of items) {
+    for (const dep of await linkedInternalIdsInTx(tx, id)) internal.add(dep);
+    for (const dep of await linkedExternalIdsInTx(tx, id)) external.add(dep);
+  }
+  const inherited = {
+    items,
+    internal: [...internal],
+    external: [...external],
+  };
+  const risks = new Map<string, FeatureLinkedRiskSummary>();
+  for (const risk of await listRisksLinkedToTargetInTx(
+    tx,
+    'feature',
+    featureId,
+  ))
+    risks.set(risk.id, risk);
+  for (const { riskId, riskKey, title, roamStatus } of items.length
+    ? await affectedWorkItemRisksInTx(
+        tx,
+        items,
+        inherited.internal,
+        inherited.external,
+        'move',
+        lock,
+      )
+    : [])
+    risks.set(riskId, { id: riskId, riskKey, title, roamStatus });
+  return {
+    inherited,
+    affectedObjectives: await readLinkedObjectives(tx, featureId),
+    affectedRisks: [...risks.values()].sort((a, b) =>
+      a.id.localeCompare(b.id, 'en'),
+    ),
+  };
+}
+
+async function featureSnapshot(
+  tx: Tx,
+  feature: Feature,
+  leavingBrief: boolean,
+  lock = false,
+) {
+  const { id, projectId, owningTeamId, piId, updatedAt } = feature;
   const childQuery = tx
     .select({
       id: workItems.id,
@@ -937,6 +1080,19 @@ async function featureSnapshot(tx: Tx, feature: Feature, lock = false) {
   const placements = await (lock
     ? placementQuery.for('update')
     : placementQuery);
+  const impact = leavingBrief
+    ? await readBriefImpact(
+        tx,
+        id,
+        children.filter((c) => c.piId === null).map((c) => c.id),
+        lock,
+      )
+    : {
+        inherited: { items: [], internal: [], external: [] },
+        affectedObjectives: [],
+        affectedRisks: [],
+      };
+  const { affectedObjectives, affectedRisks } = impact;
   const revisions = children.map(
     ({ id, projectId, piId, sprintId, isRemoved, mutationVersion }) => ({
       id,
@@ -952,14 +1108,17 @@ async function featureSnapshot(tx: Tx, feature: Feature, lock = false) {
       JSON.stringify({
         id,
         projectId,
+        owningTeamId,
         piId,
         updatedAt,
         children: revisions,
         placements,
+        affectedObjectives,
+        affectedRisks,
       }),
     )
     .digest('hex');
-  return { children, placements, previewRevision };
+  return { children, placements, previewRevision, ...impact };
 }
 
 export async function previewFeatureChangeImpact(
@@ -968,7 +1127,12 @@ export async function previewFeatureChangeImpact(
   input: unknown,
 ) {
   const { id } = validate(IdPathSchema, { id: featureId });
-  const { projectId, piId } = validate(FeatureImpactQuerySchema, input);
+  const {
+    targetProjectId: projectId,
+    targetPiId: piId,
+    targetTeamId: teamId,
+    action,
+  } = validate(FeatureImpactQuerySchema, input);
   return db.transaction(
     async (tx) => {
       const f = requireRecord(
@@ -981,13 +1145,22 @@ export async function previewFeatureChangeImpact(
         tx,
         f.trainId,
         project,
-        f.owningTeamId,
+        teamId ?? f.owningTeamId,
         piId ?? f.piId,
         f,
       );
-      const { children, placements, previewRevision } = await featureSnapshot(
+      const {
+        children,
+        placements,
+        previewRevision,
+        affectedObjectives,
+        affectedRisks,
+      } = await featureSnapshot(
         tx,
         f,
+        action === 'delete' ||
+          (piId !== undefined && piId !== f.piId) ||
+          (teamId !== undefined && teamId !== f.owningTeamId),
       );
       const moved = children.filter((c) => c.projectId !== project.id);
       const removed = moved.filter((c) => c.isRemoved).length;
@@ -1054,6 +1227,8 @@ export async function previewFeatureChangeImpact(
         previewRevision,
         projectChange,
         piChange,
+        affectedObjectives,
+        affectedRisks,
       };
     },
     { accessMode: 'read only' },
@@ -1313,6 +1488,8 @@ export async function getFeaturePage(
       return {
         today,
         dependencies: await readFeatureDependenciesInTx(tx, id, today),
+        linkedObjectives: await readLinkedObjectives(tx, id),
+        linkedRisks: await listRisksLinkedToTargetInTx(tx, 'feature', id),
         feature: {
           ...feature,
           artName: train.name,

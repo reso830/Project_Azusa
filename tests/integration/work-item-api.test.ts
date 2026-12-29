@@ -296,18 +296,26 @@ it('serves strict lookup, lifecycle and editing routes with server-resolved acto
     ),
     200,
   )) as WorkItemDetail;
-  await error(
-    move.POST(
-      request('POST', {
-        targetTrainId: f.art,
-        targetTeamId: f.nextTeam,
-        expectedMutationVersion: 0,
-      }),
-      context,
+  expect(
+    await expectJson(
+      move.POST(
+        request('POST', {
+          targetTrainId: f.art,
+          targetTeamId: f.nextTeam,
+          expectedMutationVersion: 0,
+        }),
+        context,
+      ),
+      409,
     ),
-    409,
-    'CONFLICT',
-  );
+  ).toEqual({
+    error: {
+      code: 'CONFLICT',
+      message: expect.any(String),
+      details: [{ currentAffectedRisks: [] }],
+      currentAffectedRisks: [],
+    },
+  });
   const moved = await expectJson(
     move.POST(
       request('POST', {

@@ -9,16 +9,46 @@ const internalFields = {
   name: z.string().trim().min(1).max(160).nullish(),
   note,
 };
+const briefContext = z.strictObject({ teamId: id, piId: id }).optional();
+const direction = z.enum(['predecessor', 'successor']);
+const expectedEndpoints = {
+  expectedFromWorkItemId: id,
+  expectedToWorkItemId: id,
+};
+const confirmedDelete = {
+  confirmed: z.literal(true),
+  expectedLinkedRiskIds: z.array(id),
+};
 export const CreateInternalDependencySchema = z
-  .strictObject({ fromWorkItemId: id, toWorkItemId: id, ...internalFields })
+  .strictObject({
+    fromWorkItemId: id,
+    toWorkItemId: id,
+    ...internalFields,
+    briefContext,
+  })
   .refine((v) => v.fromWorkItemId !== v.toWorkItemId, {
     message: 'A work item cannot depend on itself.',
   });
+
 export const UpdateInternalDependencySchema = z
-  .strictObject(internalFields)
-  .refine((v) => v.name !== undefined || v.note !== undefined, {
-    message: 'Provide a name or note.',
-  });
+  .strictObject({
+    ...expectedEndpoints,
+    fromWorkItemId: id.optional(),
+    toWorkItemId: id.optional(),
+    ...internalFields,
+  })
+  .refine(
+    (v) =>
+      v.fromWorkItemId !== undefined ||
+      v.toWorkItemId !== undefined ||
+      v.name !== undefined ||
+      v.note !== undefined,
+    { message: 'Provide an endpoint, name or note.' },
+  );
+export const DeleteInternalDependencySchema = z.strictObject({
+  ...expectedEndpoints,
+  ...confirmedDelete,
+});
 
 const search = {
   q: z.string().trim().optional(),
@@ -26,8 +56,12 @@ const search = {
 };
 export const DependencyCandidatesQuerySchema = z.strictObject({
   ...search,
-  workItemId: id,
-  direction: z.enum(['needs', 'needed_by']),
+  workItemId: id.optional(),
+  direction: z.enum(['needs', 'needed_by']).optional(),
+  role: direction.optional(),
+  excludeDependencyId: id.optional(),
+  teamId: id.optional(),
+  piId: id.optional(),
   limit: z
     .union([z.string().regex(/^\d+$/).transform(Number), z.number()])
     .pipe(z.int().min(1).max(50))
@@ -36,6 +70,7 @@ export const DependencyCandidatesQuerySchema = z.strictObject({
 export const ListExternalDependenciesQuerySchema = z.strictObject({
   ...search,
   trainId: id,
+  direction: direction.optional(),
   workItemId: id.optional(),
 });
 const externalFields = {
@@ -43,12 +78,14 @@ const externalFields = {
   provider: z.string().trim().min(1).max(120),
   contact: z.string().trim().max(200).nullish(),
   expectedDate: z.iso.date().nullish(),
-  landingSprintId: id.nullish(),
+  direction: direction.optional(),
   note,
 };
 export const CreateExternalDependencySchema = z
   .strictObject({
     ...externalFields,
+    landingSprintId: id.nullish(),
+    briefContext,
     trainId: id,
     piId: id.nullish(),
     boardTeamId: id.nullish(),
@@ -61,19 +98,42 @@ export const CreateExternalDependencySchema = z
     path: ['workItemIds'],
     message: 'Select a consuming work item.',
   });
+function hasExternalChange(input: Record<string, unknown>) {
+  return Object.entries(input).some(
+    ([key, value]) =>
+      key !== 'expectedMutationVersion' &&
+      key !== 'expectedLinkedWorkItemIds' &&
+      value !== undefined,
+  );
+}
+const expectedLinkedWorkItemIds = z.array(id);
 export const UpdateExternalDependencySchema = z
   .strictObject({ ...externalFields, status: z.enum(['upcoming', 'arrived']) })
   .partial()
-  .extend({ expectedMutationVersion: version })
+  .extend({
+    expectedMutationVersion: version,
+    unlinkWorkItemIds: z.array(id).min(1).optional(),
+    expectedLinkedWorkItemIds: expectedLinkedWorkItemIds.optional(),
+  })
+  .refine(hasExternalChange, 'Provide a field to update.');
+export const LinkExternalDependencySchema = z
+  .strictObject({
+    workItemId: id,
+    briefContext,
+    flipDirectionConfirmed: z.boolean().optional(),
+    expectedMutationVersion: version.optional(),
+    expectedLinkedWorkItemIds: expectedLinkedWorkItemIds.optional(),
+  })
   .refine(
-    (input) =>
-      Object.entries(input).some(
-        ([key, value]) =>
-          key !== 'expectedMutationVersion' && value !== undefined,
-      ),
-    { message: 'Provide a field to update.' },
+    (v) =>
+      !v.flipDirectionConfirmed ||
+      (v.expectedMutationVersion !== undefined &&
+        v.expectedLinkedWorkItemIds !== undefined),
+    {
+      message:
+        'Confirm the current version and linked items before swapping direction.',
+    },
   );
-export const LinkExternalDependencySchema = z.strictObject({ workItemId: id });
 export const MoveExternalDependencySprintSchema = z.strictObject({
   teamId: id,
   piId: id,
@@ -87,6 +147,6 @@ export const MoveExternalDependencySprintSchema = z.strictObject({
 });
 export const DeleteExternalDependencySchema = z.strictObject({
   expectedMutationVersion: version,
-  expectedLinkedWorkItemIds: z.array(id),
-  confirmed: z.literal(true),
+  expectedLinkedWorkItemIds,
+  ...confirmedDelete,
 });

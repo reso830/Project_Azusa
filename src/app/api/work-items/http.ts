@@ -60,7 +60,8 @@ async function readOptionalBody<T>(
   optional: boolean,
   sprintClock = false,
 ) {
-  if (!optional || request.body !== null)
+  // The server gives a DELETE without a body an empty stream, not null.
+  if (!optional || (await request.clone().text()))
     return readBody(
       request,
       schema,

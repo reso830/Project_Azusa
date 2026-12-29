@@ -1,11 +1,13 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   integer,
   pgTable,
   primaryKey,
   text,
+  timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { auditColumns } from './common';
@@ -61,6 +63,13 @@ export const externalDependencies = pgTable(
     status: text('status', { enum: ['upcoming', 'arrived'] })
       .notNull()
       .default('upcoming'),
+    direction: text('direction', { enum: ['predecessor', 'successor'] })
+      .notNull()
+      .default('predecessor'),
+    landingSprintManual: boolean('landing_sprint_manual')
+      .notNull()
+      .default(false),
+    lastArrivedAt: timestamp('last_arrived_at', { withTimezone: true }),
     note: text('note'),
     mutationVersion: integer('mutation_version').notNull().default(1),
   },
@@ -80,6 +89,14 @@ export const externalDependencies = pgTable(
     check(
       'external_dependencies_expected_date_valid',
       sql`${t.expectedDate} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`,
+    ),
+    check(
+      'external_dependencies_direction_valid',
+      sql`${t.direction} in ('predecessor','successor')`,
+    ),
+    check(
+      'external_dependencies_outgoing_status_valid',
+      sql`${t.direction} = 'predecessor' or ${t.status} = 'upcoming'`,
     ),
     check(
       'external_dependencies_status_valid',

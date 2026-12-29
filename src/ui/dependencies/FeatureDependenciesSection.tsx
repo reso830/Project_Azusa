@@ -1,58 +1,42 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { FeatureDependenciesView } from '@/domain/dependencies';
 import { GlossaryTerm } from '../glossary/GlossaryTerm';
 import { KumikoIcon } from '../icons/KumikoIcon';
 import type { KumikoIconName } from '../icons/kumiko-icons';
-import { api } from '../organization/controls';
-import { useOrganizationContext } from '../shell/OrganizationContext';
-import type { SprintOption } from './AddDependencyDialog';
-import { EditExternalDependencyModal } from './EditExternalDependencyModal';
+import { timingPills } from './dependency-timing';
+import { EditDependencyDialog } from './EditDependencyDialog';
 import s from './dependencies.module.css';
-
-const pills = {
-  on_time: ['On time', 'green'],
-  same_sprint: ['Same Sprint', 'amber'],
-  late: ['Late', 'red'],
-  arrived: ['Arrived', 'green'],
-  not_evaluable: ['Not evaluable', 'muted'],
-} as const;
+import type { DependencyRef } from './types';
 
 type Row = {
   key: string;
   icon: KumikoIconName;
   tip: string;
-  text: string;
-  status: keyof typeof pills;
-  open: () => void;
+  name: string;
+  nameTip: string;
+  verb: 'for' | 'waits on';
+  item: { id: string; workItemKey: string };
+  detail: string;
+  status: keyof typeof timingPills;
+  edit: DependencyRef;
 };
 
 export function FeatureDependenciesSection({
   dependencies,
-  trainId,
-  piId,
   open,
   reload,
+  objectives,
+  risks,
 }: {
   dependencies: FeatureDependenciesView;
-  trainId: string;
-  piId: string | null;
   open: (workItemId: string) => void;
   reload: () => void;
+  objectives: ReactNode;
+  risks: ReactNode;
 }) {
-  const { timeZone } = useOrganizationContext();
-  const [external, setExternal] = useState<{ id: string; trainId: string }>();
-  const [sprints, setSprints] = useState<SprintOption[]>([]);
-  useEffect(() => {
-    if (external?.trainId !== trainId || !piId) return;
-    const a = new AbortController();
-    api<SprintOption[]>(`pis/${piId}/iterations`, a.signal).then(
-      (rows) => setSprints(rows.map(({ id, name }) => ({ id, name }))),
-      () => {},
-    );
-    return () => a.abort();
-  }, [external, piId, trainId]);
+  const [editing, setEditing] = useState<DependencyRef>();
   const internal = (
     rows: FeatureDependenciesView['internal'],
     icon: KumikoIconName,
@@ -63,11 +47,18 @@ export function FeatureDependenciesSection({
       key: r.dependencyId,
       icon,
       tip: tip(r),
-      text: `${r.fromWorkItem.title} for ${r.toWorkItem.workItemKey} · ${r[other].teamName} · ${r.fromWorkItem.sprintName ?? 'Backlog'}`,
+      name: r.fromWorkItem.title,
+      nameTip: r.displayName,
+      verb: 'for',
+      item: r.toWorkItem,
+      detail: `${r[other].teamName} · ${r.fromWorkItem.sprintName ?? 'Backlog'}`,
       status: r.timingStatus,
-      // Open the child that belongs to this Feature.
-      open: () =>
-        open(other === 'fromWorkItem' ? r.toWorkItem.id : r.fromWorkItem.id),
+      edit: {
+        kind: 'internal',
+        id: r.dependencyId,
+        fromWorkItemId: r.fromWorkItem.id,
+        toWorkItemId: r.toWorkItem.id,
+      },
     }));
   const rows: Row[] = [
     ...internal(
@@ -91,45 +82,63 @@ export function FeatureDependenciesSection({
     ...dependencies.external.map((e) => ({
       key: e.externalDependencyId + e.consumingWorkItem.id,
       icon: 'dependency-external' as const,
-      tip: `External: we depend on ${e.provider}`,
-      text: `${e.title} for ${e.consumingWorkItem.workItemKey} · ${e.provider} · ${e.landingSprintName ?? e.consumingWorkItem.sprintName ?? 'No Sprint'}`,
+      tip:
+        e.direction === 'successor'
+          ? `Outgoing external: ${e.provider} depends on us`
+          : `External: we depend on ${e.provider}`,
+      name: e.title,
+      nameTip: e.title,
+      verb:
+        e.direction === 'successor' ? ('waits on' as const) : ('for' as const),
+      item: e.consumingWorkItem,
+      detail: `${e.provider} · ${e.landingSprintName ?? e.consumingWorkItem.sprintName ?? 'No Sprint'}`,
       status: e.sprintTimingStatus,
-      open: () =>
-        setExternal({ id: e.externalDependencyId, trainId: e.trainId }),
+      edit: {
+        kind: 'external' as const,
+        id: e.externalDependencyId,
+        trainId: e.trainId,
+      },
     })),
   ];
   return (
     <>
       <section className={s.section} aria-labelledby="feature-dependencies">
         <h2 id="feature-dependencies">Linked</h2>
+        {objectives}
         <span className={s.group}>
           <GlossaryTerm termId="dependency">Dependencies</GlossaryTerm>
         </span>
         {rows.length === 0 && <p className={s.empty}>No dependencies</p>}
         {rows.map((r) => (
-          <button
-            key={r.key}
-            type="button"
-            className={s.featureRow}
-            onClick={r.open}
-          >
+          <div key={r.key} className={s.featureRow}>
             <span title={r.tip}>
               <KumikoIcon name={r.icon} size={18} label={r.tip} />
             </span>
-            <span>{r.text}</span>
-            <span className={s.tint} data-tone={pills[r.status][1]}>
-              {pills[r.status][0]}
+            <span className={s.featureText}>
+              <button
+                type="button"
+                title={r.nameTip}
+                onClick={() => setEditing(r.edit)}
+              >
+                {r.name}
+              </button>
+              <span>{r.verb}</span>
+              <button type="button" onClick={() => open(r.item.id)}>
+                {r.item.workItemKey}
+              </button>
+              <span title={r.detail}>· {r.detail}</span>
             </span>
-          </button>
+            <span className={s.tint} data-tone={timingPills[r.status][1]}>
+              {timingPills[r.status][0]}
+            </span>
+          </div>
         ))}
+        {risks}
       </section>
-      {external && (
-        <EditExternalDependencyModal
-          externalDependencyId={external.id}
-          trainId={external.trainId}
-          sprints={external.trainId === trainId ? sprints : []}
-          timeZone={timeZone}
-          close={() => setExternal(undefined)}
+      {editing && (
+        <EditDependencyDialog
+          dependency={editing}
+          close={() => setEditing(undefined)}
           saved={reload}
         />
       )}

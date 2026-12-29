@@ -3,10 +3,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { kumikoIcons } from '../../src/ui/icons/kumiko-icons';
 import { KumikoIcon } from '../../src/ui/icons/KumikoIcon';
-it('preserves all 51 icons and their common SVG geometry', () => {
-  expect(Object.keys(kumikoIcons)).toHaveLength(51);
+it('preserves all 54 icons and their common SVG geometry', () => {
+  expect(Object.keys(kumikoIcons)).toHaveLength(54);
   expect(Object.keys(kumikoIcons).sort()).toEqual(
-    'projects,team-board,art-board,pi-brief,capacity,backlog,sprint-plan,iteration,dashboard,settings,search,add,filter,export,present,refresh,chevron,expand,copy-link,more,edit,close-item,check,close,arrow-right,drag,legend,dependency,dependency-external,delivery-flow,objective,risk,warning,velocity,calendar,info,lock,unlock,flag-missed,flag-aging,flag-blocked,status-not-started,status-in-progress,status-done,commit-committed,commit-stretch,commit-buffer,location,clock,members,asanoha'
+    'projects,team-board,art-board,pi-brief,capacity,backlog,sprint-plan,iteration,dashboard,settings,search,add,filter,export,present,refresh,chevron,expand,copy-link,more,edit,close-item,check,close,arrow-right,direction-in,direction-out,drag,legend,dependency,dependency-external,delivery-flow,objective,risk,warning,velocity,calendar,info,lock,unlock,flag-missed,flag-aging,flag-blocked,status-not-started,status-in-progress,status-done,commit-committed,commit-stretch,commit-buffer,location,clock,members,work-item,asanoha'
       .split(',')
       .sort(),
   );

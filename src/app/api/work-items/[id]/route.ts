@@ -3,8 +3,9 @@ import {
   updateWorkItem,
 } from '@/application/work-items/work-item-service';
 import { deleteWorkItem } from '@/application/work-items/work-item-lifecycle-service';
+import { DeleteWorkItemSchema } from '@/domain/work-items';
 import {
-  itemHandler,
+  itemBodyHandler,
   readSprintClock,
   sprintClockQuery,
 } from '@/app/api/work-items/http';
@@ -34,5 +35,7 @@ export const PATCH = (request: Request, context: OrganizationRouteContext) =>
     const body = await readBody(request, z.unknown(), sprintClockQuery);
     return updateWorkItem(await organizationDb(), id, body, options);
   });
-export const DELETE = itemHandler(deleteWorkItem, 'DELETE');
+export const DELETE = itemBodyHandler(DeleteWorkItemSchema, deleteWorkItem, {
+  optional: true,
+});
 import { z } from 'zod';

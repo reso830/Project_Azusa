@@ -175,7 +175,13 @@ export const MoveTeamSchema = z.strictObject({
   targetProjectId: uuid.optional(),
   targetCategoryId: uuid.optional(),
   expectedMutationVersion: z.number().int().nonnegative(),
+  expectedAffectedRiskIds: z.array(uuid).optional(),
 });
+
+export const DeleteWorkItemSchema = MoveTeamSchema.pick({
+  expectedMutationVersion: true,
+  expectedAffectedRiskIds: true,
+}).partial();
 
 export const DuplicateWorkItemSchema = z.strictObject({
   copyDependencies: z.boolean().default(false),

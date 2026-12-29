@@ -98,6 +98,8 @@ export function FeatureDetailModal({
     if (!feature || action.busy || value === feature[field]) return;
     if (value && field === 'projectId') return preview({ projectId: value });
     if (value && field === 'piId') return preview({ piId: value });
+    if (value && field === 'owningTeamId')
+      return preview({ owningTeamId: value });
     setSaving(field);
     const result = await action.run(() =>
       api<{ feature: FeatureDetail }>(path, undefined, 'PATCH', {

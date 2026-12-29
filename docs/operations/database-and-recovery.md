@@ -1,6 +1,6 @@
 # Database and recovery runbook
 
-F010 / 0.13.0. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
+F011 / 0.14.0. Run commands from the repository root. Defaults are active `.azusa/data/db` and backups `.azusa/data/backups`. Substitute configured `AZUSA_DB_DIR` / `AZUSA_BACKUP_DIR` paths consistently. Keep database, backups, and sibling restore targets disjoint. [Architecture](../architecture/overview.md) explains startup. The [dictionary](../architecture/data-dictionary.md) describes files and fields.
 
 ## Initialize and migrate
 
@@ -33,7 +33,9 @@ F010 / 0.13.0. Run commands from the repository root. Defaults are active `.azus
 
 [Migration 0014](../../src/persistence/migrations/0014_dependencies_delivery_flow.sql) upgrades an 0013 cluster by adding three empty dependency tables and widening the board placement subject check. Existing work items and placements are unchanged. Physical backups taken after migration include internal links, external dependencies, their links, and tracker and mirror placements. After restoring to a sibling directory, check the latest migration tag and open a Team PI board with dependencies to confirm lines and trackers. External dependencies block deletion of their ART or Landing Sprint until they are deleted or moved.
 
-After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.13.0`) in `.azusa-last-healthy.json`.
+[Migration 0015](../../src/persistence/migrations/0015_team_pi_brief.sql) upgrades an 0014 cluster by adding eight empty PI brief tables and three columns on `external_dependencies`. Existing external dependencies become incoming, and any Landing Sprint already set is marked manual so it stays in place. Past arrival times are not backfilled. Physical backups taken after migration include objectives, votes, comments, and risks. After restoring to a sibling directory, check the latest migration tag and open `/pi-brief` for a populated Team and PI. ARTs, Teams, and PIs with brief records cannot be deleted, and neither can Sprints that a risk uses.
+
+After SQL migration, `runMigrations()` seeds default Locations and Absence Types and fills missing holiday years. For the F005 palette, it updates only colours that still match the previous seeded values. Category catalogs start empty. Fresh clusters record `APP_VERSION` in `foundation.init`. Upgrades retain the original row and its `0000_foundation_init` label. Successful migration and restore stamp the running version (`0.14.0`) in `.azusa-last-healthy.json`.
 
 For schema work, edit `src/persistence/schema/`, run `npx drizzle-kit generate --name <description>`, review the generated SQL plus journal/snapshot, and test fresh/upgrade paths before applying to valued data. Commit generation metadata with SQL; do not hand-edit migration timestamps or discard the baseline snapshot. The low-level runner does not arrange ownership or backups: use `db:migrate` for operational migration.
 

@@ -83,6 +83,10 @@ Provide:
 7. Skipped checks or residual risks.
 8. Remaining work for subsequent phases.
 
-Include the attribution line:
+End the report with these attribution lines. When asked to commit, also put them at the very end of the commit message, after a blank line and with no blank lines between them, so GitHub shows all three as co-authors:
 
-`Co-developed by OpenAI Codex`
+```text
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: Codex <noreply@openai.com>
+Co-authored-by: Antigravity <antigravity@google.com>
+```

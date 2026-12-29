@@ -1,6 +1,6 @@
 # Architecture overview
 
-Azusa 0.13.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
+Azusa 0.14.0 runs as one local Next.js 16 App Router application with React 19, strict TypeScript, and embedded PGlite with Drizzle. It serves on `127.0.0.1`, without a hosted backend, runtime font service, or authentication layer. [ADR 0001](decisions/0001-local-first-nextjs-pglite-foundation.md) records the foundation and bundler decisions.
 
 ## Components and flow
 
@@ -8,7 +8,7 @@ Azusa 0.13.0 runs as one local Next.js 16 App Router application with React 19, 
 
 Pages load initial health server-side. Settings → Backup and data shows database health, schema, and snapshot history. `POST /api/health/check` validates a strict body, upserts `diagnostic.last_check`, increments its count in SQL, and returns 201. Unknown body fields, including actor, are rejected. Reload reads the persisted record. Structured failures carry stage/message/recovery hint and use non-success HTTP status with `Cache-Control: no-store`. Cached initialization and lock-loss errors take precedence over a later closed-client query failure.
 
-The shell provides local fonts, 47 Kumiko icons, disclosure navigation, and profile access to Settings, Preferences, and About. `/api/about` supplies live version, build, database path, and backup metadata. Search supports expansion, focus, and dismissal. The Today widget sits immediately before Search and uses the linked Member’s saved home zone for date, ISO week, and primary clock. It can also display two additional clocks. The browser’s zone drives the widget when the operator is unlinked.
+The shell provides local fonts, 54 Kumiko icons, disclosure navigation, and profile access to Settings, Preferences, and About. `/api/about` supplies live version, build, database path, and backup metadata. Search supports expansion, focus, and dismissal. The Today widget sits immediately before Search and uses the linked Member’s saved home zone for date, ISO week, and primary clock. It can also display two additional clocks. The browser’s zone drives the widget when the operator is unlinked.
 
 `/preferences` serves Profile, Time and calendar, and Start-up. In `AppShell`, `PreferencesContextProvider` wraps `OrganizationContextProvider` so navigation, the profile menu, and Team context use the same saved state. The Preferences provider refreshes on navigation and menu open and serializes profile and preference writes through one queue. The server reads the binding from `app_metadata` and stores per-Member choices in `member_preferences`. `StartupRedirect` applies the launch choice once per tab when opened at `/`. [ADR 0006](decisions/0006-local-operator-preferences.md) and the [F021 API contract](../../specs/021-preferences/contracts/api.md) describe the boundaries.
 
@@ -45,6 +45,12 @@ The [Feature page](../../src/ui/features/) at `/features/[id]` uses the registry
 Pure rules in [`src/domain/dependencies/`](../../src/domain/dependencies/) cover graph, timing, classification, and plan checks without React, React Flow, or database imports. [Dependency services](../../src/application/dependencies/) validate and write links in transactions. Each internal link insert first takes the transaction-scoped advisory lock `pg_advisory_xact_lock(hashtext('azusa:dependencies:graph'))`, so two concurrent inserts cannot each pass the cycle check and together commit a cycle. [Dependency routes](../../src/app/api/dependencies/) and [external dependency routes](../../src/app/api/external-dependencies/) expose them. The Team PI board read model adds lines, mirrors, trackers, and plan issues.
 
 The board draws dependency lines as an SVG layer in the canvas, not as React Flow edges. The lines follow live card positions and stay below the cards. [Dependency components](../../src/ui/dependencies/) share the add, edit, and delete dialogs across Work Item pages, Feature pages, and the board. [ADR 0012](decisions/0012-dependencies-delivery-flow.md) records the decisions. [Migration 0014](../../src/persistence/migrations/0014_dependencies_delivery_flow.sql) adds three tables.
+
+## F011 Team PI brief
+
+The [`/pi-brief` page](../../src/ui/pi-brief/) shows six cards for the Team and PI selected in the shell. The [brief services](../../src/application/pi-brief/) build one read model from stored objectives, votes, and risks, plus the live Feature, capacity, and dependency services. The brief never stores derived figures. The [brief domain](../../src/domain/pi-brief/) holds the rules, and [Raw capacity](../../src/domain/capacity/raw.ts) extends the capacity engine. [Brief routes](../../src/app/api/pi-brief/) expose the reads and writes.
+
+Risk links can point to five kinds of record, so the database cannot enforce them with foreign keys. Services that move or delete those records remove invalid links in the same transaction through [`brief-guards.ts`](../../src/application/pi-brief/brief-guards.ts). In the same way, dependency, scheduling, and cadence changes update automatic Landing Sprints. [ADR 0013](decisions/0013-team-pi-brief.md) records the decisions. [Migration 0015](../../src/persistence/migrations/0015_team_pi_brief.sql) adds eight tables.
 
 ## Exclusive ownership
 

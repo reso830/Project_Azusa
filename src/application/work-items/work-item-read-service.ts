@@ -38,11 +38,14 @@ import {
   requireRecord,
   type OrganizationTransaction,
 } from '../organization/errors';
+import { linkedExternalIdsInTx } from '../dependencies/external-placement-reconcile';
+import { affectedWorkItemRisksInTx } from '../pi-brief/brief-guards';
 import { formatActorDisplay } from './actor-resolver';
 import {
   bugFields,
   getWorkflow,
   itemToday,
+  linkedInternalIdsInTx,
   readChecklists,
   userStoryFields,
   type WorkItemOptions,
@@ -525,6 +528,17 @@ export async function readWorkItemDetail(
         .from(workItems)
         .where(eq(workItems.id, item.relatedSourceItemId))
     : [];
+  const internalIds = await linkedInternalIdsInTx(tx, id);
+  const externalIds = await linkedExternalIdsInTx(tx, id);
+  const affectedRisks = (operation: 'delete' | 'move') =>
+    affectedWorkItemRisksInTx(
+      tx,
+      [id],
+      internalIds,
+      externalIds,
+      operation,
+      false,
+    );
   const committed = (await options.hasCommitmentHistory?.(tx, id)) ?? false;
   const transferred = pickerOptions.members.find(
     ({ id }) => id === item.ownerId,
@@ -536,6 +550,8 @@ export async function readWorkItemDetail(
       id,
       (await resolveOperatorToday(tx, options.tz, options)).today,
     ),
+    affectedRiskLinksOnDelete: await affectedRisks('delete'),
+    affectedRiskLinksOnTeamMove: await affectedRisks('move'),
     ownerName:
       transferred && row.owner?.recordStatus === 'active'
         ? `${summary.ownerName} (Transferred)`

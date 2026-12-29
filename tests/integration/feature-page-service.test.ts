@@ -3,6 +3,16 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq } from 'drizzle-orm';
 import { beforeAll, afterAll, it, expect } from 'vitest';
+import { createBriefFixture } from '../support/pi-brief-fixture';
+import { createInternalDependency } from '@/application/dependencies/dependency-service';
+import { createExternalDependency } from '@/application/dependencies/external-dependency-service';
+import { createPiObjective } from '@/application/pi-brief/objective-service';
+import { getTeamPiBrief } from '@/application/pi-brief/pi-brief-read-service';
+import { createTeamRisk } from '@/application/pi-brief/risk-service';
+import {
+  removeWorkItem,
+  restoreWorkItem,
+} from '@/application/work-items/work-item-lifecycle-service';
 import { seedMockData } from '../../scripts/db/mock-data';
 import { features, workItems, boardPlacements } from '@/persistence/schema';
 import {
@@ -11,6 +21,8 @@ import {
 } from '@/application/pi-board/pi-board-service';
 import {
   addFeatureEstimateRevision,
+  createProject,
+  deleteFeature,
   getFeaturePage,
   previewFeatureChangeImpact,
   updateFeatureWithImpact,
@@ -198,4 +210,181 @@ it('detects PI-only mismatch changes and preserves Story Sprints and placements 
   expect((await page()).stories.map((s) => s.sprintId)).toEqual(
     p.stories.map((s) => s.sprintId),
   );
+});
+
+async function briefFeature() {
+  const f = await createBriefFixture(db);
+  const feature = await f.feature('Saved cards');
+  await createPiObjective(db, {
+    ...f.scope,
+    text: 'Pay with a saved card',
+    commitment: 'committed',
+    bvPlanned: 8,
+    featureIds: [feature.id],
+  });
+  const raise = async (title: string, targetType: string, targetId: string) =>
+    (
+      await createTeamRisk(
+        db,
+        { ...f.scope, title, links: [{ targetType, targetId }] },
+        clock,
+      )
+    ).risk;
+  const direct = await raise('Direct', 'feature', feature.id);
+  const brief = async () => {
+    const { objectives, risks } = await getTeamPiBrief(db, f.scope, clock);
+    return {
+      objectiveFeatures: objectives.items.map((o) => o.features.length),
+      risks: Object.fromEntries(
+        risks.items.map((r) => [r.title, [r.links.length, r.mutationVersion]]),
+      ),
+    };
+  };
+  const impact = (query: object) =>
+    previewFeatureChangeImpact(db, feature.id, query);
+  return { ...f, saved: feature, raise, direct, brief, impact };
+}
+const titles = (risks: { title: string }[]) => risks.map((r) => r.title).sort();
+
+it('reconciles direct and inherited brief links when the Feature changes PI', async () => {
+  const f = await briefFeature();
+  const child = await f.work('Inherits', { featureId: f.saved.id });
+  const survivor = await f.work('Stays', { sprintId: f.sprints[0].id });
+  const remote = await f.work('Remote', {}, f.otherTeam.id);
+  const edge = async (from: { id: string }, to: { id: string }) =>
+    (
+      await createInternalDependency(db, {
+        fromWorkItemId: from.id,
+        toWorkItemId: to.id,
+      })
+    ).dependency.id;
+  const external = async (title: string, items: { id: string }[]) =>
+    (
+      await createExternalDependency(
+        db,
+        {
+          trainId: f.train.id,
+          piId: f.pi.id,
+          title,
+          provider: 'Acquirer',
+          workItemIds: items.map(({ id }) => id),
+        },
+        clock,
+      )
+    ).externalDependency.id;
+  await f.raise('Child', 'work_item', child.id);
+  await f.raise('Edge', 'internal_dependency', await edge(remote, child));
+  await f.raise(
+    'Kept edge',
+    'internal_dependency',
+    await edge(survivor, child),
+  );
+  await f.raise('Ext', 'external_dependency', await external('A', [child]));
+  await f.raise(
+    'Kept ext',
+    'external_dependency',
+    await external('B', [child, survivor]),
+  );
+  await removeWorkItem(db, child.id, { reason: 'Not needed anymore' });
+  await restoreWorkItem(db, child.id);
+
+  const p = await getFeaturePage(db, f.saved.id, clock);
+  expect(p.linkedObjectives).toMatchObject([
+    { text: 'Pay with a saved card', commitment: 'committed', bvPlanned: 8 },
+  ]);
+  expect(titles(p.linkedRisks)).toEqual(['Direct']);
+
+  const query = { targetPiId: f.nextPi.id };
+  const stale = await f.impact(query);
+  expect(stale.affectedObjectives).toHaveLength(1);
+  const affected = ['Child', 'Direct', 'Edge', 'Ext'];
+  expect(titles(stale.affectedRisks)).toEqual(affected);
+  expect(await f.impact({ piId: f.nextPi.id })).toEqual(stale);
+  await f.raise('Late', 'feature', f.saved.id);
+  const move = (expectedImpactPreviewRevision: string) =>
+    updateFeatureWithImpact(db, f.saved.id, {
+      piId: f.nextPi.id,
+      expectedImpactPreviewRevision,
+    });
+  await expect(move(stale.previewRevision)).rejects.toThrow(/preview/);
+  const before = await f.brief();
+  expect(Object.values(before.risks)).toEqual(
+    Array.from({ length: 7 }, () => [1, 1]),
+  );
+  await move((await f.impact(query)).previewRevision);
+  const after = await f.brief();
+  expect(after.objectiveFeatures).toEqual([0]);
+  for (const title of [...affected, 'Late']) {
+    expect(after.risks[title]![0], title).toBe(0);
+    expect(after.risks[title]![1], title).toBeGreaterThan(1);
+  }
+  for (const title of ['Kept edge', 'Kept ext'])
+    expect(after.risks[title], title).toEqual([1, 1]);
+});
+
+it('keeps brief links on a Project-only change and drops them on a Team change', async () => {
+  const f = await briefFeature();
+  const { id: targetProjectId } = await createProject(db, {
+    trainId: f.train.id,
+    name: 'Refunds',
+    color: '#CC5A7A',
+  });
+  expect(await f.impact({ targetProjectId })).toMatchObject({
+    affectedObjectives: [],
+    affectedRisks: [],
+  });
+  const before = await f.brief();
+  await updateFeatureWithImpact(db, f.saved.id, { projectId: targetProjectId });
+  expect(await f.brief()).toEqual(before);
+
+  const { previewRevision, affectedRisks } = await f.impact({
+    targetTeamId: f.otherTeam.id,
+  });
+  expect(titles(affectedRisks)).toEqual(['Direct']);
+  const move = (expectedImpactPreviewRevision: string) =>
+    updateFeatureWithImpact(db, f.saved.id, {
+      owningTeamId: f.otherTeam.id,
+      expectedImpactPreviewRevision,
+    });
+  await expect(move('a'.repeat(64))).rejects.toThrow(/preview/);
+  await move(previewRevision);
+  expect(await f.brief()).toEqual({
+    objectiveFeatures: [0],
+    risks: { Direct: [0, 2] },
+  });
+});
+
+it('deletes a Feature with brief links only against a current preview', async () => {
+  const f = await briefFeature();
+  await expect(deleteFeature(db, f.saved.id)).rejects.toMatchObject({
+    status: 409,
+  });
+  const { previewRevision } = await f.impact({ action: 'delete' });
+  await f.raise('Later', 'feature', f.saved.id);
+  const remove = (expectedImpactPreviewRevision: string) =>
+    deleteFeature(db, f.saved.id, { expectedImpactPreviewRevision });
+  await expect(remove(previewRevision)).rejects.toMatchObject({ status: 409 });
+  await remove((await f.impact({ action: 'delete' })).previewRevision);
+  expect(await f.brief()).toEqual({
+    objectiveFeatures: [0],
+    risks: { Direct: [0, 2], Later: [0, 2] },
+  });
+  const plain = await f.feature('No links');
+  expect(await deleteFeature(db, plain.id)).toEqual({ deletedId: plain.id });
+});
+
+it('detects a Team change that leaves the Feature timestamp unchanged', async () => {
+  const f = await createBriefFixture(db);
+  const { id } = await f.feature('No links');
+  const [row] = await db.select().from(features).where(eq(features.id, id));
+  const { previewRevision } = await previewFeatureChangeImpact(db, id, {
+    action: 'delete',
+  });
+  await db
+    .update(features)
+    .set({ owningTeamId: f.otherTeam.id, updatedAt: row!.updatedAt })
+    .where(eq(features.id, id));
+  await expect(
+    deleteFeature(db, id, { expectedImpactPreviewRevision: previewRevision }),
+  ).rejects.toMatchObject({ status: 409 });
 });

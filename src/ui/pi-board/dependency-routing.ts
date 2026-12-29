@@ -1,7 +1,14 @@
 type Point = { x: number; y: number };
 type Rect = Point & { width: number; height: number };
 type Anchor = Point & { nx: number; ny: number };
-type Line = { id: string; fromNodeId: string; toWorkItemId: string };
+type Line = {
+  id: string;
+  fromNodeId: string;
+  fromNodeType?: 'work_item' | 'cross_team_mirror' | 'external_dependency';
+} & (
+  | { toNodeType: 'work_item' | 'external_dependency'; toNodeId: string }
+  | { toWorkItemId: string }
+);
 
 export function getCardAnchors({ x, y, width, height }: Rect): Anchor[] {
   const anchors: Anchor[] = [];
@@ -51,7 +58,9 @@ export function routeDependencyConnectors<T extends Line>(
   const routes: (T & { d: string; head: string })[] = [];
   for (const line of lines) {
     const source = anchors.get(line.fromNodeId),
-      target = anchors.get(line.toWorkItemId);
+      target = anchors.get(
+        'toNodeId' in line ? line.toNodeId : line.toWorkItemId,
+      );
     if (!source || !target) continue;
     let bestScore = Infinity;
     let best: [Anchor, Anchor] | undefined;
