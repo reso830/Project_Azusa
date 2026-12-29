@@ -190,3 +190,13 @@ The final verification phase must be executable using `agent-07-feature-verifica
 - Avoid duplicating work already covered by existing infrastructure.
 
 Keep the task list practical, traceable, and appropriately sized for the feature's risk.
+
+## Writing Style (ASD-STE100)
+
+Write all prose outputs (generated tasks, verification instructions, and responses) in **ASD-STE100 (Simplified Technical English)** per Constitution Principle VI:
+
+- Use active voice. Use imperative mood for instructions and procedures (`Open`, `Click`, `Select`, `Type`, `Make sure that`).
+- Put one instruction in each procedural sentence (maximum 20 words). Keep descriptive sentences short (maximum 25 words).
+- Use full articles (`the`, `a`, `an`). Do not use telegraphic shorthand or slash-compressed lists (`A/B/C`).
+- Use one consistent word per meaning (for example, `Make sure that` instead of `verify`/`ensure`, `show` instead of `display`, `use` instead of `utilize`).
+- Keep exact code identifiers, file paths, commands, UI labels, and required keywords unchanged.

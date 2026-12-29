@@ -423,8 +423,9 @@ A skipped mandatory check cannot result in a successful verification verdict.
 
 After successful Feature Verification:
 
-- Prepare a concise UAT checklist based on the feature's acceptance criteria and Independent Tests.
-- Present the checklist to the operator.
+- Write a step-by-step Operator UAT procedure in **ASD-STE100 (Simplified Technical English)** based on the feature's acceptance criteria and Independent Tests.
+- Include concrete setup instructions, exact UI labels, exact expected results, and one imperative action per numbered step (no telegraphic shorthand).
+- Present the UAT procedure to the operator.
 - Wait for explicit operator acceptance.
 
 UAT is a human-owned acceptance activity. It is NOT automatically completed by passing automated tests.

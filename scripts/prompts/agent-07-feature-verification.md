@@ -196,7 +196,9 @@ Do not claim that the verification record applies to code committed after the re
 
 If all mandatory automated and manual verification checks pass:
 
-Prepare a concise UAT checklist based on the feature's acceptance criteria and Independent Tests.
+Write a step-by-step Operator UAT procedure in **ASD-STE100 (Simplified Technical English)** based on the feature's acceptance criteria and Independent Tests.
+
+Include concrete setup steps, exact UI labels, exact expected results, and one imperative action per numbered step (no telegraphic shorthand).
 
 UAT is an operator-owned acceptance activity.
 
@@ -262,6 +264,16 @@ Confirm the record was updated in tasks.md.
 
 ### UAT Handoff
 
-Provide the operator's UAT checklist if verification passed.
+Provide the step-by-step ASD-STE100 Operator UAT procedure if verification passed.
+
+## Writing Style (ASD-STE100)
+
+Write all prose outputs (verification records, findings, summaries, and Operator UAT procedures) in **ASD-STE100 (Simplified Technical English)** per Constitution Principle VI:
+
+- Use active voice. Use imperative mood for instructions and procedures (`Open`, `Click`, `Select`, `Type`, `Make sure that`).
+- Put one instruction in each procedural sentence (maximum 20 words). Keep descriptive sentences short (maximum 25 words).
+- Use full articles (`the`, `a`, `an`). Do not use telegraphic shorthand or slash-compressed lists (`A/B/C`).
+- Use one consistent word per meaning (for example, `Make sure that` instead of `verify`/`ensure`, `show` instead of `display`, `use` instead of `utilize`).
+- Keep exact code identifiers, file paths, commands, UI labels, and required verdict keywords (`Pass`, `Needs Changes`, `Blocked`) unchanged.
 
 Do not modify application functionality.
